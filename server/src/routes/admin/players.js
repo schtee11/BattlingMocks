@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { pool } from '../../db/pool.js';
 import { CURRENT_DRAFT_YEAR } from '../../config.js';
 import { adminAuth } from '../../middleware/adminAuth.js';
-import { importProspects, normalizePosition, PROSPECTS_PATH } from '../../db/seed.js';
+import { importProspects, normalizePosition, unrankMissing, nameKey, NAME_KEY_SQL, PROSPECTS_PATH } from '../../db/seed.js';
 import { fetchProspects, resetLogFlag } from '../../services/espnDraft.js';
 
 const router = Router();
@@ -53,7 +53,9 @@ router.post('/import-prospects', async (_req, res) => {
   try {
     const data = JSON.parse(readFileSync(PROSPECTS_PATH, 'utf8'));
     const result = await importProspects(data);
-    res.json(result);
+    // The file is a full board: anyone in this class not on it loses their rank.
+    const unranked = await unrankMissing(data.map((p) => p.name));
+    res.json({ ...result, unranked });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'import failed: ' + e.message });
@@ -159,6 +161,10 @@ router.post('/prospects/bulk-import', async (req, res) => {
 // supplied for players that don't yet exist are inserted. Rows without a
 // position for a name that doesn't exist are reported as not_found — we
 // won't guess a position.
+//
+// replace_board: true treats the upload as the complete consensus board (the
+// NFL Mock Draft Database CSV export): players of that class missing from it
+// are unranked, not deleted.
 router.post('/player-ranks/bulk-import', async (req, res) => {
   const body = req.body || {};
   const list = Array.isArray(body) ? body : body.ranks;
@@ -210,6 +216,7 @@ router.post('/player-ranks/bulk-import', async (req, res) => {
   let updated = 0;
   let inserted = 0;
   let unchanged = 0;
+  let unranked = 0;
   const notFound = [];
 
   try {
@@ -218,8 +225,9 @@ router.post('/player-ranks/bulk-import', async (req, res) => {
       // reaches back and rewrites a same-named 2026 player.
       const { rows } = await pool.query(
         `SELECT id, consensus_rank, draft_year, projected_round FROM players
-          WHERE LOWER(name) = LOWER($1) AND draft_year = $2 LIMIT 1`,
-        [row.name, row.draft_year]
+          WHERE ${NAME_KEY_SQL('name')} = $1 AND draft_year = $2
+          ORDER BY (LOWER(name) = LOWER($3)) DESC, id LIMIT 1`,
+        [nameKey(row.name), row.draft_year, row.name]
       );
       if (rows.length) {
         const cur = rows[0];
@@ -257,6 +265,10 @@ router.post('/player-ranks/bulk-import', async (req, res) => {
       }
     }
 
+    if (body.replace_board === true) {
+      unranked = await unrankMissing(clean.filter((r) => r.draft_year === defaultYear).map((r) => r.name), defaultYear);
+    }
+
     res.json({
       received: list.length,
       total: clean.length,
@@ -265,6 +277,7 @@ router.post('/player-ranks/bulk-import', async (req, res) => {
       unchanged,
       not_found_count: notFound.length,
       not_found: notFound.slice(0, 20),
+      unranked,
       invalid_count: invalid.length,
       invalid: invalid.slice(0, 10),
     });
@@ -317,7 +330,7 @@ async function searchEspnForHeadshot(name, school) {
     try {
       const r = await fetch(url, {
         headers: {
-          'User-Agent': 'MockDraftShowdown/1.0 (+https://mockdraftshowdown.com)',
+          'User-Agent': 'GMDesk/1.0 (+https://gmdesk.net)',
           Accept: 'application/json',
         },
       });

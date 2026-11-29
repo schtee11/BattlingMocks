@@ -303,10 +303,12 @@ export const api = {
       body: { prospects },
       adminKey: key,
     }),
-  bulkImportPlayerRanks: (key, ranks, { draft_year } = {}) =>
+  // replace_board: the upload is the full consensus board — players of that
+  // class missing from it get unranked.
+  bulkImportPlayerRanks: (key, ranks, { draft_year, replace_board = false } = {}) =>
     request('/api/admin/player-ranks/bulk-import', {
       method: 'POST',
-      body: { ranks, draft_year },
+      body: { ranks, draft_year, replace_board },
       adminKey: key,
     }),
   syncProspectsFromEspn: (key, { year = CURRENT_DRAFT_YEAR, limit = 400, dry = false } = {}) =>
@@ -333,6 +335,18 @@ export const api = {
       `/api/admin/sync/draft-order-all?year=${year}${dry ? '&dry=1' : ''}${includeR1 ? '&include_r1=1' : ''}`,
       { method: 'POST', adminKey: key }
     ),
+  // Projected 7-round order: live standings + every traded pick (Wikipedia).
+  syncProjectedOrder: (key, { year = CURRENT_DRAFT_YEAR, dry = false } = {}) =>
+    request(`/api/admin/sync/projected-order?year=${year}${dry ? '&dry=1' : ''}`, {
+      method: 'POST',
+      adminKey: key,
+    }),
+  // Roster-derived needs suggestions (read-only; save via adminSetTeamNeeds).
+  deriveTeamNeeds: (key, { year = CURRENT_DRAFT_YEAR, fresh = false } = {}) =>
+    request(`/api/admin/sync/derive-team-needs?year=${year}${fresh ? '&fresh=1' : ''}`, {
+      method: 'POST',
+      adminKey: key,
+    }),
   syncPicksFromEspn: (key, { year = CURRENT_DRAFT_YEAR, dry = false } = {}) =>
     request(`/api/admin/sync/picks?year=${year}${dry ? '&dry=1' : ''}`, {
       method: 'POST',

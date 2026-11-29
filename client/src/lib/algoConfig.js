@@ -72,6 +72,11 @@ export const ALGO_DEFAULTS = {
     CB:   1.08, // Tier 2B — modern passing-game CB premium
     TE:   1.04, // Tier 2C — elite TE premium (Bowers effect)
     // Tier 3 implicit 1.00: RB, IOL (G/C), DT (IDL), S, LB
+    // Specialists (on the board since the full 2027 consensus import) —
+    // teams almost never spend a pick on one before Day 3.
+    K:    0.60,
+    P:    0.60,
+    LS:   0.50,
   },
 
   // Master on/off switch for the roster-heatmap influence on picks. Defaults

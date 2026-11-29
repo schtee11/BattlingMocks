@@ -42,6 +42,11 @@ router.get('/', async (req, res) => {
       d.round,
       COALESCE(
         NULLIF(d.team_needs, ARRAY[]::TEXT[]),
+        -- same team's needs from another of its picks (a pick that just
+        -- changed hands has none of its own yet)
+        (SELECT d2.team_needs FROM draft_order d2
+          WHERE d2.team = d.team AND d2.draft_year = $1 AND cardinality(d2.team_needs) > 0
+          ORDER BY d2.pick_number LIMIT 1),
         (SELECT array_agg(tn.position ORDER BY tn.priority ASC)
            FROM team_needs tn
           WHERE tn.team_id = d.team AND tn.draft_year = $1)

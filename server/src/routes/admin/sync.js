@@ -5,6 +5,9 @@ import { CURRENT_DRAFT_YEAR } from '../../config.js';
 import { fetchRoundOne, fetchAllRounds, resetLogFlag } from '../../services/espnDraft.js';
 import { syncPicksOnce } from '../../services/draftSync.js';
 import { startPoller, stopPoller, getStatus as getPollerStatus } from '../../services/draftPoller.js';
+import { computeProjectedOrder } from '../../services/projectedOrder.js';
+import { deriveTeamNeeds } from '../../services/teamNeeds.js';
+import { seedDraftOrder } from '../../db/seed.js';
 
 const router = Router();
 router.use(adminAuth);
@@ -173,6 +176,65 @@ router.post('/sync/picks', async (req, res) => {
     res.json(summary);
   } catch (e) {
     console.error('[sync picks]', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ---------- Projected draft order ----------
+// POST /api/admin/sync/projected-order?year=<year>[&dry=1][&trades=auto|wikipedia|file]
+// ESPN only publishes the real order after the Super Bowl. Until then this
+// builds all 7 rounds from live standings plus every traded pick (scanned
+// from Wikipedia's draft article, falling back to pick-trades-<year>.json) —
+// "if the season ended today". Re-run weekly; switch to the ESPN syncs above
+// once the official order (with comp picks) is out. Rows beyond the
+// projected 224 picks are removed so the order stays contiguous.
+router.post('/sync/projected-order', async (req, res) => {
+  const year = parseInt(req.query.year, 10) || CURRENT_DRAFT_YEAR;
+  const dry = req.query.dry === '1';
+  const tradeSource = ['wikipedia', 'file'].includes(req.query.trades) ? req.query.trades : 'auto';
+  try {
+    const { standings, order, applied, trades_source, trades_source_url, trade_warnings } =
+      await computeProjectedOrder(year, { tradeSource });
+    const summary = {
+      year,
+      dry,
+      picks: order.length,
+      trades_applied: applied.length,
+      trades_source,
+      trades_source_url,
+      trade_warnings,
+      round1: order.filter((r) => r.round === 1).map((r) => ({ pick: r.pick_number, team: r.team, via: r.original_team })),
+      standings: standings.map((s) => `${s.team} ${s.wins}-${s.losses}${s.ties ? '-' + s.ties : ''}`),
+    };
+    if (dry) return res.json(summary);
+
+    await seedDraftOrder(order, year);
+    const { rowCount: removed } = await pool.query(
+      'DELETE FROM draft_order WHERE draft_year = $1 AND pick_number > $2',
+      [year, order.length]
+    );
+    res.json({ ...summary, upserted: order.length, removed });
+  } catch (e) {
+    console.error('[sync projected-order]', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ---------- Roster-derived team needs ----------
+// Runs the ESPN roster model (services/teamNeeds.js) and returns each team's
+// suggested needs with reasons. Read-only: the admin UI drops the result into
+// the Team Needs editor and the admin saves via POST /admin/team-needs.
+// Cached for an hour (a run makes ~1,500 ESPN requests).
+let needsCache = null;
+router.post('/sync/derive-team-needs', async (req, res) => {
+  const year = parseInt(req.query.year, 10) || CURRENT_DRAFT_YEAR;
+  try {
+    if (!needsCache || needsCache.year !== year || Date.now() - needsCache.at > 3600_000 || req.query.fresh === '1') {
+      needsCache = { year, at: Date.now(), data: await deriveTeamNeeds(year) };
+    }
+    res.json({ year, ...needsCache.data });
+  } catch (e) {
+    console.error('[sync derive-team-needs]', e);
     res.status(500).json({ error: e.message });
   }
 });

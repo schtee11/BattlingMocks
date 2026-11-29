@@ -3,7 +3,8 @@ import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { pool } from './pool.js';
 import { CURRENT_DRAFT_YEAR } from '../config.js';
-import { importProspects, seedDraftOrder, seedTeamNeeds } from './seed.js';
+import { createHash } from 'crypto';
+import { importProspects, seedDraftOrder, seedTeamNeeds, unrankMissing } from './seed.js';
 
 const SQL = `
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -602,6 +603,44 @@ async function seedSeason(year) {
     await pool.query('INSERT INTO schema_tasks (key) VALUES ($1) ON CONFLICT DO NOTHING', [key]);
     return `archived ${archived} stub players, restored ${reranked} ranks`;
   });
+
+  // Data-file refreshes. Seeding above only fills an EMPTY year, so a newer
+  // board or order committed mid-season would never reach a live database.
+  // These run once per file version (keyed by a content hash in
+  // schema_tasks): commit a regenerated file → it applies on the next deploy;
+  // redeploying the same file is a no-op.
+  const fileTask = async (name, fn) => {
+    const raw = JSON.stringify(readSeasonFile(name, year));
+    const key = `${name}-${year}-${createHash('sha1').update(raw).digest('hex').slice(0, 12)}`;
+    const { rows: done } = await pool.query('SELECT 1 FROM schema_tasks WHERE key = $1', [key]);
+    if (done.length) return null;
+    const msg = await fn(JSON.parse(raw));
+    await pool.query('INSERT INTO schema_tasks (key) VALUES ($1) ON CONFLICT DO NOTHING', [key]);
+    return msg;
+  };
+
+  // Consensus big board (scripts/import-big-board.js output). A full board:
+  // ranks follow the file and anyone in the class not on it is unranked.
+  await step('consensus board', () =>
+    fileTask('prospects', async (file) => {
+      const r = await importProspects(file, year);
+      const unranked = await unrankMissing(file.map((p) => p.name), year);
+      return `${r.added} added, ${r.updated} updated, ${unranked} unranked`;
+    })
+  );
+
+  // Projected 7-round order (scripts/build-projected-order.js output). Only
+  // while the year has no official order yet — once ESPN's order with comp
+  // picks is synced (more than 224 rows) this never touches it.
+  await step('projected order', () =>
+    fileTask('draft-order', async (order) => {
+      if (order.length !== 224) return `skipped (file has ${order.length} picks, expected 224)`;
+      if ((await countFor('draft_order', year)) > 224) return 'skipped (official order already synced)';
+      await seedDraftOrder(order, year);
+      await pool.query('DELETE FROM draft_order WHERE draft_year = $1 AND pick_number > 224', [year]);
+      return `applied ${order.length} picks`;
+    })
+  );
 
   // New season → reopen submissions. Only fires once per rollover (when the
   // stored year is behind), so a lock the admin sets mid-season sticks.

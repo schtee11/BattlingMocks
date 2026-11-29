@@ -22,6 +22,9 @@ const POS_MAP = {
   CB: 'CB', DB: 'CB',
   S: 'S', FS: 'S', SS: 'S',
   LB: 'LB', ILB: 'LB', OLB: 'LB', MLB: 'LB',
+  // Labels used by the NFL Mock Draft Database consensus export.
+  IDL: 'DT', SAF: 'S', OL: 'IOL',
+  K: 'K', PK: 'K', P: 'P', LS: 'LS',
 };
 
 export function normalizePosition(p) {
@@ -41,6 +44,20 @@ function text(v) {
   return s || null;
 }
 
+// Name matching ignores case, punctuation and generational suffixes, so a
+// board's "CJ Heard" / "Damon Wilson Jr." finds the stored "C.J. Heard" /
+// "Damon Wilson II" instead of creating a duplicate player. nameKey() and
+// NAME_KEY_SQL(col) must produce the same key.
+export function nameKey(name) {
+  return String(name || '')
+    .trim()
+    .replace(/\s+(jr|sr|ii|iii|iv|v)\.?$/i, '')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+}
+export const NAME_KEY_SQL = (col) =>
+  `regexp_replace(lower(regexp_replace(trim(${col}), '\\s+(jr|sr|ii|iii|iv|v)\\.?$', '', 'i')), '[^a-z]', '', 'g')`;
+
 // Players are scoped by draft_year: a name only matches an existing row in
 // the same draft class, so a prospect who returned to school (or shares a
 // name with a past prospect) gets a fresh row for the new year instead of
@@ -59,9 +76,10 @@ export async function importProspects(prospects, draftYear = CURRENT_DRAFT_YEAR)
     const rank = Number.isFinite(rankNum) && rankNum > 0 ? rankNum : null;
 
     const { rows } = await pool.query(
-      `SELECT id, position, school, headshot_url, consensus_rank FROM players
-        WHERE LOWER(name) = LOWER($1) AND draft_year = $2 LIMIT 1`,
-      [name, draftYear]
+      `SELECT id, name, position, school, headshot_url, consensus_rank FROM players
+        WHERE ${NAME_KEY_SQL('name')} = $1 AND draft_year = $2
+        ORDER BY (LOWER(name) = LOWER($3)) DESC, id LIMIT 1`,
+      [nameKey(name), draftYear, name]
     );
     if (rows.length) {
       const cur = rows[0];
@@ -70,15 +88,16 @@ export async function importProspects(prospects, draftYear = CURRENT_DRAFT_YEAR)
       const nextSchool = school ?? cur.school;
       const nextRank = rank ?? cur.consensus_rank;
       if (
-        cur.position === position && cur.school === nextSchool &&
+        cur.name === name && cur.position === position && cur.school === nextSchool &&
         cur.headshot_url === nextHeadshot && cur.consensus_rank === nextRank
       ) {
         unchanged++;
       } else {
+        // The source's spelling becomes canonical ("C.J. Heard" → "CJ Heard").
         await pool.query(
-          `UPDATE players SET position = $1, school = $2, headshot_url = $3, consensus_rank = $4
-            WHERE id = $5`,
-          [position, nextSchool, nextHeadshot, nextRank, cur.id]
+          `UPDATE players SET name = $1, position = $2, school = $3, headshot_url = $4, consensus_rank = $5
+            WHERE id = $6`,
+          [name, position, nextSchool, nextHeadshot, nextRank, cur.id]
         );
         updated++;
       }
@@ -94,6 +113,21 @@ export async function importProspects(prospects, draftYear = CURRENT_DRAFT_YEAR)
   return { added, updated, unchanged, total: prospects.length };
 }
 
+// A full consensus board replaces the previous one: players of that class who
+// are no longer on it keep their row (mocks may reference them) but lose
+// their rank, so they sink below everyone ranked.
+export async function unrankMissing(names, draftYear = CURRENT_DRAFT_YEAR) {
+  const keys = [...new Set(names.map(nameKey).filter(Boolean))];
+  if (!keys.length) return 0;
+  const { rowCount } = await pool.query(
+    `UPDATE players SET consensus_rank = NULL
+      WHERE draft_year = $1 AND consensus_rank IS NOT NULL
+        AND ${NAME_KEY_SQL('name')} <> ALL($2::text[])`,
+    [draftYear, keys]
+  );
+  return rowCount;
+}
+
 export async function seedDraftOrder(order, draftYear = CURRENT_DRAFT_YEAR) {
   for (const row of order) {
     const needs = Array.isArray(row.team_needs) ? row.team_needs : [];
@@ -104,9 +138,16 @@ export async function seedDraftOrder(order, draftYear = CURRENT_DRAFT_YEAR) {
        ON CONFLICT (pick_number, draft_year) DO UPDATE
          SET team = EXCLUDED.team,
              team_name = EXCLUDED.team_name,
-             team_needs = EXCLUDED.team_needs,
+             -- Needs belong to the team, not the slot: keep a row's needs
+             -- while its owner is unchanged, drop them when the pick changes
+             -- hands so the new owner's needs resolve (routes/draftOrder.js).
+             team_needs = CASE WHEN cardinality(EXCLUDED.team_needs) > 0 THEN EXCLUDED.team_needs
+                               WHEN draft_order.team = EXCLUDED.team THEN draft_order.team_needs
+                               ELSE ARRAY[]::TEXT[] END,
              round = EXCLUDED.round,
-             original_team_id = COALESCE(EXCLUDED.original_team_id, draft_order.original_team_id),
+             original_team_id = CASE WHEN draft_order.team = EXCLUDED.team
+                                     THEN COALESCE(EXCLUDED.original_team_id, draft_order.original_team_id)
+                                     ELSE EXCLUDED.original_team_id END,
              updated_at = NOW()`,
       [row.pick_number, row.team, row.team_name, needs, round, draftYear, row.original_team || null]
     );

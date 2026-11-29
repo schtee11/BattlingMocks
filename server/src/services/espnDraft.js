@@ -8,7 +8,7 @@
 // Each pick has: { pick, overall, round, team: "Chiefs",
 //                  displayName, position, college, link: "/name/kc/..." }
 
-const UA = 'MockDraftShowdown/1.0 (+https://mockdraftshowdown.com)';
+const UA = 'GMDesk/1.0 (+https://gmdesk.net)';
 
 let loggedRaw = false;
 

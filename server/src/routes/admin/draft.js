@@ -88,6 +88,22 @@ router.post('/team-needs', async (req, res) => {
         [cleaned, team, CURRENT_DRAFT_YEAR]
       );
       updated += rowCount;
+      // Mirror into team_needs (read by /api/teams and as the draft-order
+      // fallback): top two = priority 1, next two = 2, rest = 3.
+      const { rows: nameRows } = await client.query(
+        'SELECT team_name FROM team_needs WHERE team_id = $1 ORDER BY draft_year DESC LIMIT 1',
+        [team]
+      );
+      const teamName = nameRows[0]?.team_name || team;
+      await client.query('DELETE FROM team_needs WHERE team_id = $1 AND draft_year = $2', [team, CURRENT_DRAFT_YEAR]);
+      for (const [i, pos] of cleaned.entries()) {
+        await client.query(
+          `INSERT INTO team_needs (team_id, team_name, position, priority, draft_year)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (team_id, position, draft_year) DO UPDATE SET priority = EXCLUDED.priority, updated_at = NOW()`,
+          [team, teamName, pos, i < 2 ? 1 : i < 4 ? 2 : 3, CURRENT_DRAFT_YEAR]
+        );
+      }
     }
     await client.query('COMMIT');
     res.json({ ok: true, rows_updated: updated });

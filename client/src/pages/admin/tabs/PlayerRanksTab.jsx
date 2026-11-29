@@ -3,15 +3,17 @@ import toast from 'react-hot-toast';
 import { api, invalidateCache } from '../../../lib/api.js';
 import { Card } from '../../../components/ui/Card.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
-import { CURRENT_DRAFT_YEAR } from '../../../lib/draftYear.js';
+import { CURRENT_DRAFT_YEAR as DRAFT_YEAR } from '../../../lib/draftYear.js';
 
 export default function PlayerRanksTab({ adminKey, refresh }) {
   const [rankCsvText, setRankCsvText] = useState('');
   const [rankCsvFileName, setRankCsvFileName] = useState('');
-  const [rankDraftYear, setRankDraftYear] = useState(CURRENT_DRAFT_YEAR);
+  const [rankDraftYear, setRankDraftYear] = useState(DRAFT_YEAR);
   const [rankPreview, setRankPreview] = useState(null); // { rows, errors }
   const [rankBusy, setRankBusy] = useState(false);
   const [rankResult, setRankResult] = useState(null);
+  // A full consensus board export should unrank players who fell off it.
+  const [replaceBoard, setReplaceBoard] = useState(true);
 
   // Parse a CSV (or TSV) into rank rows. Accepts flexible header names:
   // rank | consensus_rank | overall_rank, name | player | player_name,
@@ -125,11 +127,13 @@ export default function PlayerRanksTab({ adminKey, refresh }) {
     try {
       const r = await api.bulkImportPlayerRanks(adminKey, preview.rows, {
         draft_year: Number(rankDraftYear) || undefined,
+        replace_board: replaceBoard,
       });
       toast.dismiss(id);
       toast.success(
         `Updated ${r.updated} · inserted ${r.inserted} · unchanged ${r.unchanged}` +
-        (r.not_found_count ? ` · ${r.not_found_count} not found` : '')
+        (r.not_found_count ? ` · ${r.not_found_count} not found` : '') +
+        (r.unranked ? ` · ${r.unranked} unranked` : '')
       );
       setRankResult(r);
       invalidateCache('players');
@@ -157,7 +161,9 @@ export default function PlayerRanksTab({ adminKey, refresh }) {
             <h3 className="font-semibold text-text-primary">Upload Player Ranks</h3>
             <p className="text-text-muted text-[11.5px] mt-0.5 leading-relaxed">
               Upload a CSV to upsert <code className="text-accent font-mono">consensus_rank</code> on
-              existing players (matched case-insensitive by name). Required columns:{' '}
+              this draft year's players (matched case-insensitive by name; last year's class is
+              never touched). The NFL Mock Draft Database consensus CSV export works as-is.
+              Required columns:{' '}
               <code className="text-accent font-mono">name</code>,{' '}
               <code className="text-accent font-mono">rank</code>. Optional:{' '}
               <code className="text-accent font-mono">position</code>,{' '}
@@ -166,7 +172,18 @@ export default function PlayerRanksTab({ adminKey, refresh }) {
               will insert new players when the name isn't found.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4 flex-wrap">
+            <label
+              className="caption inline-flex items-center gap-1.5 cursor-pointer"
+              title="Clears the rank of this year's players who aren't in the file. Players are kept, just unranked."
+            >
+              <input
+                type="checkbox"
+                checked={replaceBoard}
+                onChange={(e) => setReplaceBoard(e.target.checked)}
+              />
+              Full board
+            </label>
             <label className="caption">
               Draft Year
               <input
@@ -209,7 +226,7 @@ export default function PlayerRanksTab({ adminKey, refresh }) {
             setRankPreview(null);
             setRankResult(null);
           }}
-          placeholder={'rank,name,position,school\n1,Cam Ward,QB,Miami (FL)\n2,Travis Hunter,WR,Colorado'}
+          placeholder={'rank,name,position,school\n1,Jeremiah Smith,WR,Ohio State\n2,Drew Mestemaker,QB,Oklahoma State'}
           className="w-full bg-bg-deep border border-border-focus rounded px-3 py-2 text-text-primary text-[12px] font-mono h-40 mb-3"
           spellCheck={false}
           aria-label="CSV contents"

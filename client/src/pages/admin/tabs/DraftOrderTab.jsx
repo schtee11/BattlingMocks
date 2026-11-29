@@ -4,12 +4,12 @@ import { api, invalidateCache } from '../../../lib/api.js';
 import { Card } from '../../../components/ui/Card.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { TeamLogo } from '../../../components/ui/TeamLogo.jsx';
-import { CURRENT_DRAFT_YEAR } from '../../../lib/draftYear.js';
+import { CURRENT_DRAFT_YEAR as DRAFT_YEAR } from '../../../lib/draftYear.js';
 
 export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh }) {
   // Scope selector that drives which sync handler runs.
   // 'r1' → Round 1 overwrite (hand-curated teams). 'r2r7' → rounds 2-7 only.
-  const [orderSyncScope, setOrderSyncScope] = useState('r1');
+  const [orderSyncScope, setOrderSyncScope] = useState('projected');
   const [syncing, setSyncing] = useState(false);
 
   async function syncDraftOrderFromEspn(dry) {
@@ -64,9 +64,37 @@ export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh
     }
   }
 
+  async function syncProjectedOrder(dry) {
+    if (syncing) return;
+    setSyncing(true);
+    const id = toast.loading(dry ? 'Building projected order…' : 'Writing projected order…');
+    try {
+      const r = await api.syncProjectedOrder(adminKey, { year: syncYear, dry });
+      toast.dismiss(id);
+      // eslint-disable-next-line no-console
+      console.log('[sync projected-order] result', r);
+      const top = (r.round1 || []).slice(0, 5).map((p) => `${p.pick}.${p.team}${p.via ? '/' + p.via : ''}`).join(' ');
+      const src = r.trades_source === 'wikipedia' ? 'Wikipedia' : 'saved file';
+      for (const w of r.trade_warnings || []) toast(w, { duration: 12000, icon: '⚠' });
+      if (dry) {
+        toast(`Preview: ${r.picks} picks, ${r.trades_applied} traded picks (${src}) · ${top}`, { duration: 10000 });
+      } else {
+        toast.success(`Projected order saved: ${r.upserted} picks, ${r.trades_applied} traded picks (${src}) · ${top}`);
+        invalidateCache('draft-order');
+        refresh?.();
+      }
+    } catch (e) {
+      toast.dismiss(id);
+      toast.error(e.message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   // Dispatcher used by the unified Draft Order tab form. Delegates to the
   // existing R1 / R2-R7 handlers based on the selected scope.
   function runOrderSync(dry) {
+    if (orderSyncScope === 'projected') return syncProjectedOrder(dry);
     if (orderSyncScope === 'r2r7') return syncAllRoundsFromEspn(dry);
     return syncDraftOrderFromEspn(dry);
   }
@@ -75,10 +103,13 @@ export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh
     <div className="space-y-4">
       <Card className="p-4">
         <div className="mb-3">
-          <h3 className="font-semibold text-text-primary">Sync draft order from ESPN</h3>
+          <h3 className="font-semibold text-text-primary">Sync draft order</h3>
           <p className="text-text-muted text-xs mt-0.5">
-            R1 overwrites team abbr + name (team needs preserved). R2–R7 pulls
-            rounds 2-7 and leaves R1 untouched. Preview fetches without writing.
+            <strong>Projected</strong> rebuilds all 7 rounds from live standings plus every
+            traded pick, scanned from Wikipedia&apos;s draft article (falls back to
+            server/src/data/pick-trades-YYYY.json; add corrections under &quot;manual&quot; there).
+            Re-run it weekly during the season. ESPN publishes the official order after the Super Bowl; from then on use
+            R1 / R2–R7, which include comp picks. Preview fetches without writing.
           </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
@@ -87,7 +118,7 @@ export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh
             <input
               type="number"
               value={syncYear}
-              onChange={(e) => setSyncYear(parseInt(e.target.value, 10) || CURRENT_DRAFT_YEAR)}
+              onChange={(e) => setSyncYear(parseInt(e.target.value, 10) || DRAFT_YEAR)}
               className="w-20 bg-bg-deep border border-border-focus rounded px-2 py-1.5 text-text-primary text-sm font-mono"
             />
           </div>
@@ -95,6 +126,7 @@ export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh
             <label className="text-[11px] text-text-muted font-display uppercase tracking-wide">Scope</label>
             <div className="flex rounded-md border border-border-focus overflow-hidden">
               {[
+                { id: 'projected', label: 'Projected' },
                 { id: 'r1', label: 'R1 only' },
                 { id: 'r2r7', label: 'R2–R7' },
               ].map((opt) => (
@@ -137,6 +169,31 @@ function TeamNeedsCard({ adminKey }) {
   const [needsMap, setNeedsMap] = useState({}); // team → comma-separated string
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [reasons, setReasons] = useState({}); // team → [{position, reason}]
+
+  async function derive() {
+    if (!adminKey || busy) return;
+    setBusy(true);
+    const id = toast.loading('Reading ESPN rosters (depth charts, ages, contracts)…');
+    try {
+      const r = await api.deriveTeamNeeds(adminKey);
+      const map = { ...needsMap };
+      const why = {};
+      for (const t of r.teams || []) {
+        if (!(t.team in map)) continue;
+        map[t.team] = t.needs.join(', ');
+        why[t.team] = t.detail.slice(0, t.needs.length);
+      }
+      setNeedsMap(map);
+      setReasons(why);
+      setDirty(true);
+      toast.success(`Suggested needs for ${Object.keys(why).length} teams from ${r.season} rosters. Review, then Save.`, { id });
+    } catch (e) {
+      toast.error(e.message || 'Derive failed', { id });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     if (!adminKey) return;
@@ -225,11 +282,17 @@ function TeamNeedsCard({ adminKey }) {
           <p className="text-text-muted text-xs mt-0.5">
             Propagates to every draft_order row for that team across all 7 rounds.
             The team-mock bot uses these to weight BPA picks toward positions of need.
+            <strong> Derive from rosters</strong> scores every starter on ESPN depth charts by
+            draft pedigree / pay, contract end and age, and fills in suggestions (not saved
+            until you click Save).
           </p>
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" onClick={load} disabled={busy}>
             Reload
+          </Button>
+          <Button size="sm" variant="secondary" onClick={derive} disabled={busy}>
+            Derive from rosters
           </Button>
           <Button size="sm" onClick={saveAll} disabled={busy || !dirty}>
             {busy ? 'Saving…' : dirty ? 'Save Needs' : 'Saved'}
@@ -238,8 +301,9 @@ function TeamNeedsCard({ adminKey }) {
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
         {teamsInOrder.map(({ team, firstPick }) => (
-          <div key={team} className="flex items-center gap-2 p-2 rounded-md border border-border-subtle bg-bg-surface/40">
-            <span className="font-mono text-[10px] text-text-muted w-6 text-right shrink-0">
+          <div key={team} className="p-2 rounded-md border border-border-subtle bg-bg-surface/40">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] text-text-muted w-6 text-right shrink-0">
               #{firstPick}
             </span>
             <TeamLogo abbr={team} size="xs" />
@@ -252,6 +316,16 @@ function TeamNeedsCard({ adminKey }) {
               placeholder="QB, WR, OT, EDGE"
               className="flex-1 bg-bg-deep border border-border-focus rounded px-2 py-1 text-text-primary text-xs uppercase min-w-0"
             />
+          </div>
+          {reasons[team]?.length > 0 && (
+            <ul className="mt-1 ml-8 text-[11px] text-text-muted leading-snug">
+              {reasons[team].map((d) => (
+                <li key={d.position}>
+                  <span className="font-mono text-text-secondary">{d.position}</span> {d.reason}
+                </li>
+              ))}
+            </ul>
+          )}
           </div>
         ))}
       </div>
