@@ -21,6 +21,7 @@ import predictive from './routes/predictive.js';
 import analytics from './routes/analytics.js';
 import boards from './routes/boards.js';
 import predictionMocks from './routes/predictionMocks.js';
+import offseasons from './routes/offseasons.js';
 import { pool } from './db/pool.js';
 import { CURRENT_DRAFT_YEAR } from './config.js';
 
@@ -156,6 +157,7 @@ app.use('/api/predictive', predictive);
 app.use('/api/analytics', analytics);
 app.use('/api/boards', boards);
 app.use('/api/prediction-mocks', predictionMocks);
+app.use('/api/offseasons', offseasons);
 
 // Catch-all 404 — log the path so Railway deploy logs show exactly what
 // route missed. Critical for debugging the "POST /api/team-mocks 404"

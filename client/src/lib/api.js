@@ -262,6 +262,10 @@ export const api = {
   getBoardTop50: (id) => request(`/api/boards/${id}/top50`),
 
   // Prediction mocks (Phase 9) — DB-backed sandbox R1 mocks, up to 10 per user
+  listOffseasons: (team) => request(`/api/offseasons?team=${encodeURIComponent(team)}`),
+  createOffseason: (body) => request('/api/offseasons', { method: 'POST', body }),
+  updateOffseason: (id, body) => request(`/api/offseasons/${id}`, { method: 'PUT', body }),
+  deleteOffseason: (id) => request(`/api/offseasons/${id}`, { method: 'DELETE' }),
   listPredictionMocks: () => request('/api/prediction-mocks'),
   savePredictionMock: (name, picks, draftOrder) =>
     request('/api/prediction-mocks', {

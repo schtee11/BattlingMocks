@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { pool } from '../db/pool.js';
 import { CURRENT_DRAFT_YEAR } from '../config.js';
-import { getCapSettings, loadContracts, teamCapSummary } from '../services/contracts.js';
+import { getCapSettings, loadContracts, tagEstimates, teamCapSummary } from '../services/contracts.js';
 
 const router = Router();
 
@@ -90,6 +90,7 @@ router.get('/:id/cap', async (req, res) => {
       ...summary,
       cap_note: admin?.note || null,
       otc_cap_projection: otc,
+      tag_estimates: tagEstimates(data.tag_shares, capLimit),
       source: data.source,
       source_url: data.source_url,
       fetched_at: data.fetched_at,

@@ -149,7 +149,12 @@ export function buildContractsFile(rows, { season = CURRENT_DRAFT_YEAR, fetchedA
       for (let y = season; y <= lastYear; y++) cap[y] = { cap: base.apy };
     }
     if (!team) { unmatched.add(r.team); continue; }
-    players.push({ ...base, team, est, cap });
+    // Bonus proration parked in void years. It isn't a cap number in any
+    // real season, but it accelerates into dead money if the player is cut.
+    const voidBonus = hist
+      .filter((h) => Number(h.year) > lastYear)
+      .reduce((a, h) => a + num(h.prorated_bonus) + num(h.option_bonus), 0);
+    players.push({ ...base, team, est, cap, ...(voidBonus ? { void: voidBonus } : {}) });
   }
 
   const capYears = [season, season + 1, season + 2];
@@ -159,6 +164,7 @@ export function buildContractsFile(rows, { season = CURRENT_DRAFT_YEAR, fetchedA
     source_url: NFLVERSE_CONTRACTS_URL,
     fetched_at: fetchedAt,
     otc_cap_projection: impliedCaps(active, capYears),
+    tag_shares: tagShares(rows, season),
     players: players.sort((a, b) => (b.cap[season]?.cap ?? 0) - (a.cap[season]?.cap ?? 0)),
     pending_free_agents: pending.sort((a, b) => b.apy - a.apy),
     unmatched_teams: [...unmatched].filter(Boolean),
@@ -222,6 +228,65 @@ export async function getCapSettings(season = CURRENT_DRAFT_YEAR) {
     if (e.code !== '42703') console.warn('[contracts] cap settings read failed:', e.message);
   }
   return null;
+}
+
+// Franchise tag groups. The NFL sets one tag figure per group; offensive
+// linemen share one, and so do kickers and punters.
+const TAG_GROUP = {
+  QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE',
+  LT: 'OL', LG: 'OL', C: 'OL', RG: 'OL', RT: 'OL', OL: 'OL', OT: 'OL', IOL: 'OL', G: 'OL',
+  IDL: 'DT', DT: 'DT', ED: 'DE', EDGE: 'DE', DE: 'DE', LB: 'LB', ILB: 'LB', OLB: 'LB',
+  CB: 'CB', S: 'S', FS: 'S', SS: 'S', K: 'KP', P: 'KP',
+};
+export const tagGroup = (pos) => TAG_GROUP[String(pos || '').toUpperCase()] || null;
+
+// Franchise tag share of the cap per group, the way the CBA computes it:
+// for each of the previous five seasons, the five largest cap numbers at the
+// group as a share of that season's cap; the tag is the average share times
+// the new cap. Uses every contract row (active or not), because past seasons
+// belong to contracts that have since ended.
+export function tagShares(rows, season) {
+  const years = [1, 2, 3, 4, 5].map((k) => season - k);
+  const caps = impliedCaps(rows, years);
+  // One cap number per player per year: a renegotiated deal repeats years.
+  const seen = new Map();
+  for (const r of rows) {
+    const g = tagGroup(r.position);
+    if (!g) continue;
+    for (const h of r.season_history || []) {
+      const y = Number(h?.year);
+      if (!caps[y] || !(h.cap_number > 0)) continue;
+      const key = `${r.otc_id ?? r.player}|${y}`;
+      const prev = seen.get(key);
+      if (!prev || (r.year_signed ?? 0) > prev.signed) seen.set(key, { g, y, cap: h.cap_number * 1e6, signed: r.year_signed ?? 0 });
+    }
+  }
+  const byGroupYear = new Map();
+  for (const v of seen.values()) {
+    const k = `${v.g}|${v.y}`;
+    if (!byGroupYear.has(k)) byGroupYear.set(k, []);
+    byGroupYear.get(k).push(v.cap);
+  }
+  const shares = new Map();
+  for (const [k, list] of byGroupYear) {
+    const [g, y] = k.split('|');
+    const top = list.sort((a, b) => b - a).slice(0, 5);
+    if (top.length < 5) continue;
+    const share = top.reduce((a, b) => a + b, 0) / 5 / caps[y];
+    if (!shares.has(g)) shares.set(g, []);
+    shares.get(g).push(share);
+  }
+  const out = {};
+  for (const [g, list] of shares) out[g] = Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 1e5) / 1e5;
+  return out;
+}
+
+// Tag figures in dollars for a cap limit, rounded to $10K.
+export function tagEstimates(shares, capLimit) {
+  const out = {};
+  if (!shares || !capLimit) return out;
+  for (const [g, s] of Object.entries(shares)) out[g] = Math.round((s * capLimit) / 1e4) * 1e4;
+  return out;
 }
 
 // How many contracts count against the cap. In the offseason only the 51

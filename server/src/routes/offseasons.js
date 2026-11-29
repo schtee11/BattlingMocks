@@ -1,0 +1,103 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { pool } from '../db/pool.js';
+import { CURRENT_DRAFT_YEAR } from '../config.js';
+import { requireAuth } from '../middleware/requireAuth.js';
+import { validate } from '../middleware/validate.js';
+
+// Offseason saves (GM Desk Phase 2). The server stores each save's move log
+// as-is; the cap math runs in the client by replaying the log over the
+// season's contracts. Validation here keeps the log well formed and bounded.
+
+const router = Router();
+const MAX_SAVES = 30;
+const MAX_MOVES = 300;
+
+const money = z.number().finite().min(0).max(1_000_000_000);
+const key = z.union([z.string().max(120), z.number().int()]);
+const move = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('release'), player: key, postJune1: z.boolean().optional() }),
+  z.object({ type: z.literal('restructure'), player: key, amount: money }),
+  z.object({ type: z.literal('extend'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money, convert: z.boolean().optional() }),
+  z.object({ type: z.literal('resign'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money }),
+  z.object({ type: z.literal('tag'), player: key }),
+]).and(z.object({ at: z.string().max(40).optional() }).passthrough());
+
+const team = z.string().regex(/^[A-Z]{2,3}$/);
+const name = z.string().trim().min(1).max(80);
+const idParam = validate({ params: z.object({ id: z.coerce.number().int().positive() }) });
+
+const SELECT = 'SELECT id, team, season, name, moves, created_at, updated_at FROM offseason_saves';
+
+// GET /api/offseasons?team=NYJ — the user's saves for the current season.
+router.get('/', requireAuth, async (req, res) => {
+  try {
+    const t = typeof req.query.team === 'string' ? req.query.team.toUpperCase() : null;
+    const params = [req.userId, CURRENT_DRAFT_YEAR];
+    if (t) params.push(t);
+    const { rows } = await pool.query(
+      `${SELECT} WHERE user_id = $1 AND season = $2 ${t ? 'AND team = $3' : ''} ORDER BY updated_at DESC`,
+      params
+    );
+    res.json(rows);
+  } catch (e) {
+    console.error('[offseasons:list]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// POST /api/offseasons — create a save.
+router.post('/', requireAuth, validate({ body: z.object({ team, name, moves: z.array(move).max(MAX_MOVES).optional() }) }), async (req, res) => {
+  try {
+    const { rows: [{ n }] } = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM offseason_saves WHERE user_id = $1 AND season = $2',
+      [req.userId, CURRENT_DRAFT_YEAR]
+    );
+    if (n >= MAX_SAVES) return res.status(409).json({ error: `you can keep up to ${MAX_SAVES} offseasons; delete one first` });
+    const { rows } = await pool.query(
+      `INSERT INTO offseason_saves (user_id, team, season, name, moves) VALUES ($1, $2, $3, $4, $5::jsonb)
+       RETURNING id, team, season, name, moves, created_at, updated_at`,
+      [req.userId, req.body.team, CURRENT_DRAFT_YEAR, req.body.name, JSON.stringify(req.body.moves || [])]
+    );
+    res.status(201).json(rows[0]);
+  } catch (e) {
+    console.error('[offseasons:create]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// PUT /api/offseasons/:id — rename and/or replace the move log.
+router.put('/:id', requireAuth, idParam, validate({ body: z.object({ name: name.optional(), moves: z.array(move).max(MAX_MOVES).optional() }) }), async (req, res) => {
+  try {
+    const { name: n, moves } = req.body;
+    if (n === undefined && moves === undefined) return res.status(400).json({ error: 'nothing to update' });
+    const { rows } = await pool.query(
+      `UPDATE offseason_saves
+          SET name = COALESCE($3, name),
+              moves = COALESCE($4::jsonb, moves),
+              updated_at = NOW()
+        WHERE id = $1 AND user_id = $2
+        RETURNING id, team, season, name, moves, created_at, updated_at`,
+      [req.params.id, req.userId, n ?? null, moves ? JSON.stringify(moves) : null]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'not found' });
+    res.json(rows[0]);
+  } catch (e) {
+    console.error('[offseasons:update]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// DELETE /api/offseasons/:id
+router.delete('/:id', requireAuth, idParam, async (req, res) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM offseason_saves WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
+    if (!rowCount) return res.status(404).json({ error: 'not found' });
+    res.status(204).end();
+  } catch (e) {
+    console.error('[offseasons:delete]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+export default router;

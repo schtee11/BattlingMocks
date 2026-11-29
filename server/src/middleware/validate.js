@@ -12,7 +12,8 @@ export function validate(schemas) {
       next();
     } catch (e) {
       if (e instanceof ZodError) {
-        const messages = e.errors.map((err) => {
+        // Zod 4 names the list `issues` (Zod 3 called it `errors`).
+        const messages = (e.issues || e.errors || []).map((err) => {
           const path = err.path.join('.');
           return path ? `${path}: ${err.message}` : err.message;
         });

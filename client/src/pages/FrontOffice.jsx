@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useMyTeam } from '../hooks/useMyTeam.js';
+import { useAuth } from '../hooks/useAuth.js';
+import { useOffseason } from '../hooks/useOffseason.js';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import { TEAMS, teamName } from '../lib/teams.js';
 import { CURRENT_DRAFT_YEAR } from '../lib/draftYear.js';
@@ -26,6 +28,9 @@ export default function FrontOffice() {
   const tab = params.get('tab') === 'cap' ? 'cap' : 'overview';
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
+  const { user } = useAuth();
+  const capData = cap.team === team ? cap.data : null;
+  const off = useOffseason(team, capData, user);
 
   usePageMeta({
     title: team ? `${teamName(team)} front office` : 'Front office',
@@ -85,7 +90,6 @@ export default function FrontOffice() {
   const openDraft = () => navigate('/team-mock', { state: { team } });
 
   const showTab = (t) => setParams(t === 'cap' ? { tab: 'cap' } : {}, { replace: true });
-  const capData = cap.team === team ? cap.data : null;
 
   const draftFigures = loading ? [] : [
     { label: 'Draft picks', value: picks.length },
@@ -99,7 +103,7 @@ export default function FrontOffice() {
       <TeamMasthead
         team={team}
         subtitle={`${TEAMS[team].conf} ${TEAMS[team].div}, ${CURRENT_DRAFT_YEAR} offseason`}
-        figures={tab === 'cap' ? capFigures(capData) : draftFigures}
+        figures={tab === 'cap' ? capFigures(capData, off.loading ? null : off.result) : draftFigures}
       >
         <MastheadTabs tabs={[
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
@@ -108,7 +112,7 @@ export default function FrontOffice() {
         ]} />
       </TeamMasthead>
 
-      {tab === 'cap' ? <CapTab cap={capData} error={cap.team === team ? cap.error : null} /> : (
+      {tab === 'cap' ? <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} /> : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel
           title="Draft capital"

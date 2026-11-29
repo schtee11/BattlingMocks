@@ -434,6 +434,21 @@ CREATE TABLE IF NOT EXISTS contract_snapshots (
 );
 CREATE INDEX IF NOT EXISTS idx_contract_snapshots_season ON contract_snapshots(season, fetched_at DESC);
 ALTER TABLE draft_settings ADD COLUMN IF NOT EXISTS cap_settings JSONB DEFAULT '{}'::jsonb;
+
+-- GM Desk Phase 2: offseason saves. A save is a team's ordered move log
+-- (release, restructure, extend, re-sign, tag); the client replays it over
+-- the season's contracts to get the cap state, so undo is just a shorter log.
+CREATE TABLE IF NOT EXISTS offseason_saves (
+  id SERIAL PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  team VARCHAR(5) NOT NULL,
+  season INTEGER NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  moves JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_offseason_saves_user ON offseason_saves(user_id, season, updated_at DESC);
 `.replaceAll('__YEAR__', String(CURRENT_DRAFT_YEAR));
 
 // Split the migration SQL into individual statements and run them one at a

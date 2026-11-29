@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildContractsFile, teamCapSummary, teamIdFromOtc, impliedCaps } from '../src/services/contracts.js';
+import { buildContractsFile, teamCapSummary, teamIdFromOtc, impliedCaps, tagEstimates, tagGroup, tagShares } from '../src/services/contracts.js';
 
 const season = (year, team, cap, extra = {}) => ({
   year: String(year), team, base_salary: cap * 0.6, prorated_bonus: cap * 0.4, option_bonus: 0,
@@ -61,9 +61,42 @@ test('buildContractsFile keeps live 2027 contracts, estimates missing breakdowns
 
   assert.equal(f.players.find((p) => p.name === 'Traded Guy').team, 'NYJ');
 
+  assert.equal(gw.void, undefined, 'no void years, no void field');
+
   assert.deepEqual(f.pending_free_agents.map((p) => p.name), ['Void Years', 'Vet Expiring']);
   assert.equal(f.pending_free_agents[1].capLast, 5_000_000);
   assert.deepEqual(f.unmatched_teams, []);
+});
+
+test('void-year proration is carried on live contracts for dead money', () => {
+  const r = [{ player: 'Cap Trick', position: 'QB', team: 'Jets', is_active: true, year_signed: 2026, years: 2, apy: 30, value: 60, guaranteed: 40, otc_id: 9,
+    season_history: [season(2026, 'Jets', 20), season(2027, 'Jets', 30),
+      season(2028, 'Jets', 6, { base_salary: 0, prorated_bonus: 5, option_bonus: 1, cash_paid: 0 }),
+      season(2029, 'Jets', 6, { base_salary: 0, prorated_bonus: 5, option_bonus: 1, cash_paid: 0 })] }];
+  const p = buildContractsFile(r, { season: 2027 }).players[0];
+  assert.equal(p.lastYear, 2027);
+  assert.deepEqual(Object.keys(p.cap), ['2027']);
+  assert.equal(p.void, 12_000_000);
+});
+
+test('tagShares averages the top-five share of the cap over five seasons', () => {
+  // Cap is 200 in every past season (cap_number 20 at 10%). Five QBs at 20,
+  // 20, 20, 20, 30 in 2026 only => share (110/5)/200 = 0.11 for that year.
+  const r = [];
+  let id = 100;
+  for (const y of [2022, 2023, 2024, 2025, 2026]) {
+    r.push({ player: `Anchor${y}`, position: 'LS', otc_id: id++, year_signed: y, season_history: [season(y, 'Jets', 20, { cap_percent: 0.1 })] });
+  }
+  for (const m of [20, 20, 20, 20, 30]) {
+    r.push({ player: `QB${m}${id}`, position: 'QB', otc_id: id++, year_signed: 2026, season_history: [season(2026, 'Jets', m)] });
+  }
+  // A superseded contract repeating 2026 for the same player is ignored.
+  r.push({ player: 'dup', position: 'QB', otc_id: id - 1, year_signed: 2020, season_history: [season(2026, 'Jets', 99)] });
+  const shares = tagShares(r, 2027);
+  assert.deepEqual(shares, { QB: 0.11 });
+  assert.deepEqual(tagEstimates(shares, 300e6), { QB: 33e6 });
+  assert.equal(tagGroup('IDL'), 'DT');
+  assert.equal(tagGroup('LS'), null);
 });
 
 test('impliedCaps recovers the cap from cap_number / cap_percent', () => {

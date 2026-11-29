@@ -176,6 +176,20 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .data-table tbody tr:hover td { background: rgb(var(--text-primary-rgb) / 0.025); }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Form fields and segmented choices (move dialogs, offseason bar). */
+.field {
+  height: 36px; padding: 0 10px; border-radius: 6px;
+  background: var(--bg-deep); color: var(--text-primary);
+  border: 1px solid var(--border-focus); font-size: 14px;
+  font-variant-numeric: tabular-nums; min-width: 0;
+}
+.field:focus-visible { outline: 2px solid var(--brand, #f2b705); outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid var(--border-focus); border-radius: 6px; overflow: hidden; }
+.seg > button { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.seg > button + button { border-left: 1px solid var(--border-focus); }
+.seg > button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-deep); }
+.seg > button:disabled { opacity: 0.4; cursor: not-allowed; }
+
 /* =========================================================================
    MOTION: functional only. .route-fade / .stagger kept as no-ops.
    ========================================================================= */
