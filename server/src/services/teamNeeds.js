@@ -21,7 +21,7 @@
 // throttled; expect 30-90s.
 
 const ESPN = 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl';
-const HEADERS = { 'User-Agent': 'BattlingMocks/1.0 (team-needs)', Accept: 'application/json' };
+const HEADERS = { 'User-Agent': 'GMDesk/1.0 (team-needs)', Accept: 'application/json' };
 const ESPN_TO_APP = { WSH: 'WAS', JAC: 'JAX', LA: 'LAR' };
 
 // Depth-chart slot → [group, weight]. 3-4 and 4-3 fronts label the same

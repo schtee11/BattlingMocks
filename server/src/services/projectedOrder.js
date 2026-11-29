@@ -96,7 +96,7 @@ export async function getPickTrades(year, { source = 'auto' } = {}) {
 export async function fetchStandings(draftYear) {
   const season = draftYear - 1;
   const url = `https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${season}`;
-  const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'MockDraftShowdown/1.0' } });
+  const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'GMDesk/1.0' } });
   if (!r.ok) throw new Error(`ESPN standings HTTP ${r.status}`);
   const data = await r.json();
 

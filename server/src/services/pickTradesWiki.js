@@ -231,7 +231,7 @@ export async function fetchWikiTrades(year) {
   const page = `${year}_NFL_draft`;
   const url = `https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=wikitext%7Crevid&format=json&formatversion=2`;
   const r = await fetch(url, {
-    headers: { 'User-Agent': 'BattlingMocks/1.0 (NFL mock draft site; draft-order sync)', Accept: 'application/json' },
+    headers: { 'User-Agent': 'GMDesk/1.0 (NFL offseason simulator; draft-order sync)', Accept: 'application/json' },
   });
   if (!r.ok) throw new Error(`Wikipedia HTTP ${r.status}`);
   const j = await r.json();
