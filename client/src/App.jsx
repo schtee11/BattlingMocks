@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import Navbar from './components/Navbar.jsx';
+import Navbar, { HIDE_TABBAR } from './components/Navbar.jsx';
 import Home from './pages/Home.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { Skeleton } from './components/ui/Skeleton.jsx';
@@ -20,6 +20,8 @@ const Settings = lazy(() => import('./pages/Settings.jsx'));
 const BigBoard = lazy(() => import('./pages/BigBoard.jsx'));
 const Guide = lazy(() => import('./pages/Guide.jsx'));
 const About = lazy(() => import('./pages/About.jsx'));
+const FrontOffice = lazy(() => import('./pages/FrontOffice.jsx'));
+const League = lazy(() => import('./pages/League.jsx'));
 
 function RouteLoader() {
   return (
@@ -40,12 +42,14 @@ export default function App() {
   return (
     <div className="h-full flex flex-col text-text-primary">
       <Navbar />
-      <div className="flex-1 min-h-0">
+      <div className={`flex-1 min-h-0 ${HIDE_TABBAR.includes(location.pathname) ? '' : 'max-md:pb-[calc(58px+env(safe-area-inset-bottom,0px))]'}`}>
       <ErrorBoundary key={location.pathname}>
         <div className="route-fade h-full">
           <Suspense fallback={<RouteLoader />}>
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/office" element={<FrontOffice />} />
+              <Route path="/league" element={<League />} />
               <Route path="/join" element={<Join />} />
               <Route path="/draft" element={<Draft />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />

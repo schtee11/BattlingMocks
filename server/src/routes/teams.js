@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { pool } from '../db/pool.js';
 import { CURRENT_DRAFT_YEAR } from '../config.js';
+import { getCapSettings, loadContracts, teamCapSummary } from '../services/contracts.js';
 
 const router = Router();
 
@@ -64,6 +65,37 @@ router.get('/', async (_req, res) => {
     res.json(enriched);
   } catch (e) {
     console.error('[teams]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// GET /api/teams/:id/cap — the team's contracts for the cap season, cap
+// commitments (top 51), cap space against the cap limit, and its pending
+// free agents. The cap limit is the admin's projection when one is set,
+// otherwise OverTheCap's projection carried in the contracts data.
+router.get('/:id/cap', async (req, res) => {
+  try {
+    const team = String(req.params.id || '').toUpperCase();
+    if (!loadTeams().some((t) => t.id === team)) return res.status(404).json({ error: 'unknown team' });
+    const season = CURRENT_DRAFT_YEAR;
+    const data = await loadContracts(season);
+    if (!data) return res.status(503).json({ error: `no contract data for ${season} yet` });
+    const admin = await getCapSettings(season);
+    const otc = data.otc_cap_projection?.[season] ?? null;
+    const capLimit = admin?.cap_limit ?? otc;
+    const capSource = admin ? 'admin' : otc ? 'otc' : null;
+    const summary = teamCapSummary(data, team, { season, capLimit, capSource });
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({
+      ...summary,
+      cap_note: admin?.note || null,
+      otc_cap_projection: otc,
+      source: data.source,
+      source_url: data.source_url,
+      fetched_at: data.fetched_at,
+    });
+  } catch (e) {
+    console.error('[teams/cap]', e);
     res.status(500).json({ error: 'server error' });
   }
 });

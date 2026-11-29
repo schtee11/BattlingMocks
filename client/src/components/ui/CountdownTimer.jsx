@@ -48,8 +48,8 @@ export function CountdownTimer({ target, label, onExpire, compact = false }) {
     ? 'font-mono font-bold text-xl md:text-2xl tabular text-text-primary leading-none'
     : 'font-mono font-bold text-4xl md:text-5xl tabular text-text-primary leading-none';
   const labelClass = compact
-    ? 'caption mt-0.5 text-[11px]'
-    : 'caption mt-2 text-[11px]';
+    ? 'caption mt-0.5 text-xs'
+    : 'caption mt-2 text-xs';
 
   return (
     <div className="text-center">
@@ -65,7 +65,7 @@ export function CountdownTimer({ target, label, onExpire, compact = false }) {
                 : {
                     background: 'rgba(255,255,255,0.02)',
                     borderColor: 'var(--border-subtle)',
-                    boxShadow: '0 0 0 1px rgba(0,229,255,0.04) inset',
+                    
                   }
             }
           >

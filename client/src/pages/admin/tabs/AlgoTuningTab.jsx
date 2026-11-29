@@ -39,7 +39,7 @@ export default function AlgoTuningTab({ adminKey }) {
             }}
             className="w-20 bg-bg-deep border border-border-focus rounded px-2 py-1 text-text-primary text-xs font-mono text-right"
           />
-          {pct && <span className="text-text-muted text-[11px]">%</span>}
+          {pct && <span className="text-text-muted text-xs">%</span>}
         </div>
       </label>
     );
@@ -91,16 +91,16 @@ export default function AlgoTuningTab({ adminKey }) {
               </div>
             </div>
             <div className="space-y-3">
-              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-1">Scoring curve</div>
+              <div className="font-display text-xs font-semibold text-text-muted mb-1">Scoring curve</div>
               {algoField('decayRate', 'Decay rate (higher = top players dominate more)', { step: 0.005, min: 0.005, max: 0.15 })}
-              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mt-4 mb-1">Positional needs boost</div>
+              <div className="font-display text-xs font-semibold text-text-muted mt-4 mb-1">Positional needs boost</div>
               {algoField('needsBoost1', '1st need boost', { pct: true, min: 0, max: 100 })}
               {algoField('needsBoost2', '2nd need boost', { pct: true, min: 0, max: 100 })}
               {algoField('needsBoost3', '3rd need boost', { pct: true, min: 0, max: 100 })}
-              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mt-4 mb-1">
+              <div className="font-display text-xs font-semibold text-text-muted mt-4 mb-1">
                 Hard fall caps <span className="normal-case tracking-normal font-normal text-text-muted">(player gets score ×boost after falling maxFall picks past their rank)</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-[11px] text-text-muted font-display uppercase tracking-wide mb-1">
+              <div className="grid grid-cols-3 gap-2 text-xs text-text-muted font-display mb-1">
                 <span>Rank range</span><span className="text-center">Max fall</span><span className="text-center">Boost ×</span>
               </div>
               {[
@@ -110,7 +110,7 @@ export default function AlgoTuningTab({ adminKey }) {
               ].map(([rankKey, fallKey, boostKey, prefix]) => (
                 <div key={rankKey} className="grid grid-cols-3 gap-2 items-center">
                   <div className="flex items-center gap-1">
-                    <span className="text-[11px] text-text-secondary font-mono">{prefix}</span>
+                    <span className="text-xs text-text-secondary font-mono">{prefix}</span>
                     <input
                       type="number"
                       step={1}

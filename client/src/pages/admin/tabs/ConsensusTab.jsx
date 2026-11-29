@@ -80,10 +80,10 @@ export default function ConsensusTab({ order }) {
       {/* ── MAIN: Team Pick Breakdown ── */}
       <Card className="p-5">
         <div className="mb-4">
-          <h3 className="font-display font-semibold text-text-primary text-sm uppercase tracking-[0.12em]">
+          <h3 className="font-display font-semibold text-text-primary text-sm">
             Team Pick Breakdown
           </h3>
-          <p className="text-text-muted text-[11px] mt-0.5">
+          <p className="text-text-muted text-xs mt-0.5">
             Select a team to see top player choices at every pick slot across all 7-round team mocks
           </p>
         </div>
@@ -98,7 +98,7 @@ export default function ConsensusTab({ order }) {
                 <button
                   key={o.team}
                   onClick={() => selectConsensusTeam(o.team)}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-display font-semibold uppercase transition-all ${
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-xs font-display font-semibold uppercase transition-all ${
                     consensusTeam === o.team
                       ? 'border-accent/60 bg-accent/[0.08] text-text-primary'
                       : 'border-border-subtle text-text-secondary hover:text-text-primary hover:border-border-focus'
@@ -110,7 +110,7 @@ export default function ConsensusTab({ order }) {
               ))}
           </div>
         ) : (
-          <p className="text-text-muted text-[11px] mb-4">Load the Draft Order tab first to populate teams.</p>
+          <p className="text-text-muted text-xs mb-4">Load the Draft Order tab first to populate teams.</p>
         )}
 
         {/* No team selected */}
@@ -135,7 +135,7 @@ export default function ConsensusTab({ order }) {
         {/* Pick breakdown grouped by round */}
         {consensusTeam && !consensusTeamLoading && consensusTeamData?.picks?.length > 0 && (
           <div className="space-y-5">
-            <p className="text-text-muted text-[11px]">
+            <p className="text-text-muted text-xs">
               <span className="text-text-primary font-semibold">{consensusTeamData.total_team_mocks}</span>{' '}
               GM{consensusTeamData.total_team_mocks !== 1 ? 's' : ''} drafted {consensusTeam}
             </p>
@@ -147,7 +147,7 @@ export default function ConsensusTab({ order }) {
                   <div key={round}>
                     {/* Round header */}
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="font-display font-bold text-[11px] uppercase tracking-[0.18em] text-text-muted px-2 py-0.5 rounded border border-border-subtle">
+                      <span className="font-display font-bold text-xs text-text-muted px-2 py-0.5 rounded border border-border-subtle">
                         Round {round}
                       </span>
                       <div className="flex-1 h-px bg-border-subtle" />
@@ -172,7 +172,7 @@ export default function ConsensusTab({ order }) {
                                   <PositionBadge position={p.position} />
                                   <div className="min-w-0 flex-1">
                                     <div className="text-[12px] font-semibold text-text-primary truncate">{p.name}</div>
-                                    <div className="text-[11px] text-text-muted truncate">{p.school}</div>
+                                    <div className="text-xs text-text-muted truncate">{p.school}</div>
                                   </div>
                                   <div className="w-24 shrink-0">
                                     <div className="h-1 w-full rounded-full bg-white/[0.06]">
@@ -200,7 +200,7 @@ export default function ConsensusTab({ order }) {
                                 else next.add(round);
                                 return next;
                               })}
-                              className="flex items-center gap-1 mt-1 px-1 text-[11px] text-text-muted hover:text-text-primary transition-colors"
+                              className="flex items-center gap-1 mt-1 px-1 text-xs text-text-muted hover:text-text-primary transition-colors"
                             >
                               <svg
                                 className={`w-3 h-3 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
@@ -231,10 +231,10 @@ export default function ConsensusTab({ order }) {
       {/* ── Most Picked Players (all team mocks) ── */}
       <Card className="p-5">
         <div className="mb-4">
-          <h3 className="font-display font-semibold text-text-primary text-sm uppercase tracking-[0.12em]">
+          <h3 className="font-display font-semibold text-text-primary text-sm">
             Most Picked Players
           </h3>
-          <p className="text-text-muted text-[11px] mt-0.5">
+          <p className="text-text-muted text-xs mt-0.5">
             {consensusR1
               ? `Players drafted most often across ${consensusR1.total_mocks} team mock${consensusR1.total_mocks !== 1 ? 's' : ''} · all rounds`
               : 'Most-drafted players across all saved team mocks'}
@@ -246,7 +246,7 @@ export default function ConsensusTab({ order }) {
           <div className="flex flex-wrap gap-1.5 mb-4">
             <button
               onClick={() => setConsensusPosFilter('ALL')}
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-display font-semibold uppercase tracking-[0.1em] border transition-all ${
+              className={`px-2.5 py-0.5 rounded-full text-xs font-display font-semibold uppercase tracking-[0.1em] border transition-all ${
                 consensusPosFilter === 'ALL'
                   ? 'bg-accent/[0.15] border-accent/50 text-accent'
                   : 'border-border-subtle text-text-muted hover:text-text-primary hover:border-border-focus'
@@ -261,7 +261,7 @@ export default function ConsensusTab({ order }) {
                 <button
                   key={pos}
                   onClick={() => setConsensusPosFilter(pos)}
-                  className="px-2.5 py-0.5 rounded-full text-[11px] font-display font-semibold uppercase tracking-[0.1em] border transition-all"
+                  className="px-2.5 py-0.5 rounded-full text-xs font-display font-semibold border transition-all"
                   style={isActive
                     ? { backgroundColor: `${hex}22`, borderColor: `${hex}88`, color: hex }
                     : { borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }
@@ -304,16 +304,16 @@ export default function ConsensusTab({ order }) {
               return (
                 <div key={p.id} className="py-3 hover:bg-white/[0.02] rounded px-1">
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-[11px] text-text-muted w-5 text-right shrink-0">{i + 1}</span>
+                    <span className="font-mono text-xs text-text-muted w-5 text-right shrink-0">{i + 1}</span>
                     <PlayerHeadshot url={p.headshot_url} name={p.name} position={p.position} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-[12px] font-semibold text-text-primary">{p.name}</span>
                         <PositionBadge position={p.position} />
-                        <span className="text-text-muted text-[11px]">{p.school}</span>
+                        <span className="text-text-muted text-xs">{p.school}</span>
                         {rankChip && (
                           <span
-                            className="text-[11px] font-mono px-1.5 py-px rounded"
+                            className="text-xs font-mono px-1.5 py-px rounded"
                             style={{ backgroundColor: `${rankChip.color}18`, color: rankChip.color, border: `1px solid ${rankChip.color}44` }}
                           >
                             {rankChip.label}
@@ -327,11 +327,11 @@ export default function ConsensusTab({ order }) {
                             style={{ width: `${pct}%`, backgroundColor: hex, boxShadow: `0 0 6px -1px ${hex}66` }}
                           />
                         </div>
-                        <span className="font-mono text-[11px] font-semibold tabular-nums shrink-0" style={{ color: hex }}>
+                        <span className="font-mono text-xs font-semibold tabular-nums shrink-0" style={{ color: hex }}>
                           {pct}%
                         </span>
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-text-muted tabular-nums">
+                      <div className="mt-1 font-mono text-xs text-text-muted tabular-nums">
                         Drafted in {p.pick_count} of {consensusR1.total_mocks} mocks
                         {' · '}Avg pick: #{p.avg_pick}
                         {p.earliest_pick != null && p.latest_pick != null && (
@@ -350,10 +350,10 @@ export default function ConsensusTab({ order }) {
       {/* ── Position Distribution ── */}
       <Card className="p-5">
         <div className="mb-4">
-          <h3 className="font-display font-semibold text-text-primary text-sm uppercase tracking-[0.12em]">
+          <h3 className="font-display font-semibold text-text-primary text-sm">
             Position Distribution
           </h3>
-          <p className="text-text-muted text-[11px] mt-0.5">
+          <p className="text-text-muted text-xs mt-0.5">
             All user picks across completed team mocks
             {consensusPos?.total_r1_picks > 0 && ` · ${consensusPos.total_r1_picks.toLocaleString()} total picks`}
           </p>
@@ -389,7 +389,7 @@ export default function ConsensusTab({ order }) {
                       }}
                     />
                   </div>
-                  <span className="font-mono text-[11px] text-text-muted tabular-nums w-24 text-right shrink-0">
+                  <span className="font-mono text-xs text-text-muted tabular-nums w-24 text-right shrink-0">
                     {Math.round(pct)}% · {pos.pick_count} picks
                   </span>
                 </div>

@@ -213,7 +213,7 @@ export default function ProspectsTab({ adminKey, syncYear, players, refresh }) {
             onChange={(e) => setNewP({ ...newP, position: e.target.value.toUpperCase() })}
             placeholder="Pos"
             aria-label="Prospect position"
-            className="bg-bg-deep border border-border-focus rounded px-2 py-2 text-sm uppercase"
+            className="bg-bg-deep border border-border-focus rounded px-2 py-2 text-sm"
           />
           <input
             value={newP.school}
@@ -233,7 +233,7 @@ export default function ProspectsTab({ adminKey, syncYear, players, refresh }) {
           autoComplete="off"
           className="w-full bg-bg-deep border border-border-focus rounded px-2 py-2 text-sm mb-2"
         />
-        <div className="text-[11px] text-text-muted mb-2">
+        <div className="text-xs text-text-muted mb-2">
           Click a headshot to paste a URL (or leave blank to remove).
         </div>
         <ul className="max-h-[50vh] overflow-y-auto divide-y divide-border-subtle">
@@ -290,12 +290,12 @@ export default function ProspectsTab({ adminKey, syncYear, players, refresh }) {
         }
       >
         <p className="mb-3">
-          Paste a JSON array of prospects. Required fields: <code className="text-accent font-mono text-[11px]">name</code>,{' '}
-          <code className="text-accent font-mono text-[11px]">position</code>. Optional:{' '}
-          <code className="text-accent font-mono text-[11px]">school</code>,{' '}
-          <code className="text-accent font-mono text-[11px]">headshot_url</code>.
+          Paste a JSON array of prospects. Required fields: <code className="text-accent font-mono text-xs">name</code>,{' '}
+          <code className="text-accent font-mono text-xs">position</code>. Optional:{' '}
+          <code className="text-accent font-mono text-xs">school</code>,{' '}
+          <code className="text-accent font-mono text-xs">headshot_url</code>.
         </p>
-        <p className="mb-3 text-text-muted text-[11px]">
+        <p className="mb-3 text-text-muted text-xs">
           Existing players (matched case-insensitive by name) get updated. No deletes.
         </p>
         <textarea

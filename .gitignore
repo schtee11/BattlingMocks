@@ -4,3 +4,7 @@ dist
 .env.local
 .DS_Store
 *.log
+
+# Impeccable runtime captures (working material)
+.impeccable/review/
+.impeccable/mocks/

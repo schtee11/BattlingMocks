@@ -11,7 +11,7 @@ function applyTheme(theme) {
     localStorage.setItem('theme', theme);
   } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f5f7' : '#0d1015');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f7f9' : '#0b111a');
 }
 
 export function useTheme() {

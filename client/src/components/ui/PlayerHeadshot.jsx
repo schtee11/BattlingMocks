@@ -3,7 +3,7 @@ import { posHex } from '../../lib/positions.js';
 import { playerImageUrl } from '../../lib/api.js';
 
 const SIZES = {
-  xs: { box: 'w-7 h-7', text: 'text-[11px]' },
+  xs: { box: 'w-7 h-7', text: 'text-xs' },
   sm: { box: 'w-9 h-9', text: 'text-[12px]' },
   md: { box: 'w-12 h-12', text: 'text-[14px]' },
   lg: { box: 'w-16 h-16', text: 'text-[18px]' },

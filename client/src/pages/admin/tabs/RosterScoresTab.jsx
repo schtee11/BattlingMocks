@@ -323,18 +323,18 @@ export default function RosterScoresTab({ adminKey }) {
                 Influence bot picks
               </span>
             </label>
-            <span className={`text-[11px] font-display uppercase tracking-[0.14em] ${enabled ? 'text-emerald-300' : 'text-text-muted'}`}>
+            <span className={`text-xs font-display uppercase tracking-[0.14em] ${enabled ? 'text-emerald-300' : 'text-text-muted'}`}>
               {enabled ? 'On' : 'Off'}
             </span>
           </div>
-          <div className="text-[11px] font-mono text-text-muted">
+          <div className="text-xs font-mono text-text-muted">
             {filled}/{total} cells filled
             {filled < total ? ' — finish the grid before enabling' : ' — all clear ✓'}
           </div>
         </div>
 
         {/* Legend */}
-        <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-text-muted font-mono">
+        <div className="mt-3 flex flex-wrap gap-3 text-xs text-text-muted font-mono">
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-emerald-500/40" /> 9–10 Elite</span>
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-emerald-500/20" /> 7–8 Starter</span>
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-yellow-500/20" /> 5–6 Average</span>
@@ -347,14 +347,14 @@ export default function RosterScoresTab({ adminKey }) {
       <Card className="p-4">
         <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
           <div>
-            <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">Position weights</div>
-            <p className="text-text-muted text-[11px] mt-1 max-w-2xl leading-relaxed">
+            <div className="font-display text-xs font-semibold text-text-muted">Position weights</div>
+            <p className="text-text-muted text-xs mt-1 max-w-2xl leading-relaxed">
               0.0–2.0 per position. A deficient position (score 1) at weight 1.0
               applies the full max boost; lower weight = that position matters
               less to draft priority.
             </p>
           </div>
-          <label className="flex items-center gap-2 text-[11px] text-text-secondary">
+          <label className="flex items-center gap-2 text-xs text-text-secondary">
             <span>Max boost ×</span>
             <input
               type="number"
@@ -374,7 +374,7 @@ export default function RosterScoresTab({ adminKey }) {
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
           {POSITIONS.map(([code, label, full]) => (
             <label key={code} className="flex items-center justify-between gap-2 bg-bg-deep/60 rounded px-2 py-1.5" title={full}>
-              <span className="text-[11px] text-text-secondary font-mono">{label}</span>
+              <span className="text-xs text-text-secondary font-mono">{label}</span>
               <input
                 type="number"
                 step={0.05}
@@ -382,7 +382,7 @@ export default function RosterScoresTab({ adminKey }) {
                 max={2}
                 value={weights[code] ?? 0}
                 onChange={(e) => setWeight(code, e.target.value)}
-                className="w-14 bg-bg-deep border border-border-focus rounded px-1.5 py-0.5 text-text-primary text-[11px] font-mono text-right"
+                className="w-14 bg-bg-deep border border-border-focus rounded px-1.5 py-0.5 text-text-primary text-xs font-mono text-right"
               />
             </label>
           ))}
@@ -397,15 +397,15 @@ export default function RosterScoresTab({ adminKey }) {
               {POSITIONS.map(([code, label, full]) => (
                 <th
                   key={code}
-                  className="px-1 py-2 font-display text-center text-[11px] tracking-wide"
+                  className="px-1 py-2 font-display text-center text-xs"
                   title={full}
                 >
                   {label}
                 </th>
               ))}
-              <th className="px-2 py-2 font-display text-center text-[11px]">Off</th>
-              <th className="px-2 py-2 font-display text-center text-[11px]">Def</th>
-              <th className="px-2 py-2 font-display text-center text-[11px]">Overall</th>
+              <th className="px-2 py-2 font-display text-center text-xs">Off</th>
+              <th className="px-2 py-2 font-display text-center text-xs">Def</th>
+              <th className="px-2 py-2 font-display text-center text-xs">Overall</th>
             </tr>
           </thead>
           <tbody>
@@ -420,7 +420,7 @@ export default function RosterScoresTab({ adminKey }) {
                   <td className="px-2 py-1 sticky left-0 bg-bg-surface z-10">
                     <div className="flex items-center gap-2">
                       <TeamLogo abbr={teamId} size="xs" />
-                      <span className="text-text-secondary text-[11px] truncate">{teamName}</span>
+                      <span className="text-text-secondary text-xs truncate">{teamName}</span>
                     </div>
                   </td>
                   {POSITIONS.map(([code]) => {
@@ -439,13 +439,13 @@ export default function RosterScoresTab({ adminKey }) {
                       </td>
                     );
                   })}
-                  <td className="px-2 py-1 text-center text-text-muted font-mono text-[11px]">
+                  <td className="px-2 py-1 text-center text-text-muted font-mono text-xs">
                     {sum.off == null ? '—' : sum.off.toFixed(2)}
                   </td>
-                  <td className="px-2 py-1 text-center text-text-muted font-mono text-[11px]">
+                  <td className="px-2 py-1 text-center text-text-muted font-mono text-xs">
                     {sum.def == null ? '—' : sum.def.toFixed(2)}
                   </td>
-                  <td className="px-2 py-1 text-center text-text-primary font-mono text-[11px] font-semibold">
+                  <td className="px-2 py-1 text-center text-text-primary font-mono text-xs font-semibold">
                     {sum.overall == null ? '—' : sum.overall.toFixed(2)}
                   </td>
                 </tr>

@@ -106,10 +106,10 @@ function PickSlotInner({ slot, team, player, onClear, onClick, isActive, isConfi
 
       {/* Text column */}
       <div className="flex-1 min-w-0 leading-tight">
-        <div className="caption text-[11px] tracking-[0.22em] truncate">
+        <div className="caption text-xs tracking-[0.22em] truncate">
           <span>{team?.team || '—'}</span>
           {team?.team_name && (
-            <span className="ml-1.5 text-text-muted normal-case tracking-normal font-sans font-normal text-[11px] hidden md:inline">
+            <span className="ml-1.5 text-text-muted normal-case tracking-normal font-sans font-normal text-xs hidden md:inline">
               {team.team_name}
             </span>
           )}
@@ -118,17 +118,17 @@ function PickSlotInner({ slot, team, player, onClear, onClick, isActive, isConfi
           <div className="flex items-center gap-2 mt-1">
             <div className="text-text-primary font-semibold truncate text-[14px]">{player.name}</div>
             <PositionBadge position={player.position} />
-            <div className="text-[11px] text-text-muted truncate hidden lg:block">{player.school}</div>
+            <div className="text-xs text-text-muted truncate hidden lg:block">{player.school}</div>
           </div>
         ) : (
-          <div className="caption text-text-muted text-[11px] mt-1">Select player</div>
+          <div className="caption text-text-muted text-xs mt-1">Select player</div>
         )}
         {/* Team needs — only shown on empty slots. Once the user makes a
             pick for this team, the needs collapse so the filled row stays
             focused on the player. */}
         {!player && Array.isArray(team?.team_needs) && team.team_needs.length > 0 && (
           <div className="flex items-center gap-1 mt-1 flex-wrap">
-            <span className="caption text-[11px] text-text-muted shrink-0">Needs</span>
+            <span className="caption text-xs text-text-muted shrink-0">Needs</span>
             {team.team_needs.slice(0, 4).map((need) => {
               const done = satisfiedNeeds.length > 0 && satisfiedNeeds.split(',').includes(need);
               return (

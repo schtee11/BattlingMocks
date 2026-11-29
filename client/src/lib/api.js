@@ -190,6 +190,7 @@ export const api = {
   },
   // Phase 6: enterprise upgrade endpoints
   getTeams: () => cached('teams', 5 * 60_000, () => request('/api/teams')),
+  getTeamCap: (team) => cached(`team-cap-${team}`, 5 * 60_000, () => request(`/api/teams/${encodeURIComponent(team)}/cap`)),
   getPlayerById: (id) => cached(`player-${id}`, 5 * 60_000, () => request(`/api/players/${id}`)),
   getUserProfile: (userId) => request(`/api/users/${userId}/profile`),
   getPredictiveLive: ({ fresh = false } = {}) => {
@@ -289,6 +290,9 @@ export const api = {
     request('/api/admin/algo-config', { method: 'PUT', body: config, adminKey: key }),
   adminResetAlgoConfig: (key) =>
     request('/api/admin/algo-config', { method: 'DELETE', adminKey: key }),
+  adminGetCapSettings: (key) => request('/api/admin/cap-settings', { adminKey: key }),
+  adminSetCapSettings: (key, body) => request('/api/admin/cap-settings', { method: 'PUT', body, adminKey: key }),
+  adminSyncContracts: (key, { dry = false } = {}) => request(`/api/admin/sync/contracts${dry ? '?dry=1' : ''}`, { method: 'POST', adminKey: key }),
   adminListUsers: (key) => request('/api/admin/users', { adminKey: key }),
   addPlayer: (key, p) => request('/api/admin/players', { method: 'POST', body: p, adminKey: key }),
   updatePlayer: (key, id, p) =>

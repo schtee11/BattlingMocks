@@ -156,7 +156,7 @@ export default function Settings() {
         <div className="flex items-center gap-4">
           <Avatar url={user.avatar_url} name={user.display_name} size="md" />
           <div className="min-w-0 flex-1">
-            <div className="font-display uppercase tracking-[0.14em] text-[11px] text-text-muted">
+            <div className="font-display text-xs text-text-muted">
               Signed in as
             </div>
             <div className="font-display text-[18px] text-text-primary truncate">
@@ -221,10 +221,10 @@ export default function Settings() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-display uppercase tracking-[0.12em] text-[12px] text-text-primary">
+                    <div className="font-display text-[12px] text-text-primary">
                       {meta.label}
                     </div>
-                    <div className="text-[11px] text-text-muted truncate">
+                    <div className="text-xs text-text-muted truncate">
                       {ident.email || 'Linked'}
                     </div>
                   </div>
@@ -263,10 +263,10 @@ export default function Settings() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-display uppercase tracking-[0.12em] text-[12px] text-text-secondary">
+                    <div className="font-display text-[12px] text-text-secondary">
                       {meta.label}
                     </div>
-                    <div className="text-[11px] text-text-muted">Not linked</div>
+                    <div className="text-xs text-text-muted">Not linked</div>
                   </div>
                   <Button
                     variant="secondary"

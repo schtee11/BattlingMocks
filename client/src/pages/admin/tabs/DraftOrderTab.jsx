@@ -114,7 +114,7 @@ export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2">
-            <label className="text-[11px] text-text-muted font-display uppercase tracking-wide">Year</label>
+            <label className="text-xs text-text-muted font-display">Year</label>
             <input
               type="number"
               value={syncYear}
@@ -123,7 +123,7 @@ export default function DraftOrderTab({ adminKey, syncYear, setSyncYear, refresh
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-[11px] text-text-muted font-display uppercase tracking-wide">Scope</label>
+            <label className="text-xs text-text-muted font-display">Scope</label>
             <div className="flex rounded-md border border-border-focus overflow-hidden">
               {[
                 { id: 'projected', label: 'Projected' },
@@ -303,22 +303,22 @@ function TeamNeedsCard({ adminKey }) {
         {teamsInOrder.map(({ team, firstPick }) => (
           <div key={team} className="p-2 rounded-md border border-border-subtle bg-bg-surface/40">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-text-muted w-6 text-right shrink-0">
+            <span className="font-mono text-xs text-text-muted w-6 text-right shrink-0">
               #{firstPick}
             </span>
             <TeamLogo abbr={team} size="xs" />
-            <span className="font-display font-bold text-[11px] uppercase tracking-wide text-text-primary w-10 shrink-0">
+            <span className="font-display font-bold text-xs text-text-primary w-10 shrink-0">
               {team}
             </span>
             <input
               value={needsMap[team] || ''}
               onChange={(e) => updateNeeds(team, e.target.value)}
               placeholder="QB, WR, OT, EDGE"
-              className="flex-1 bg-bg-deep border border-border-focus rounded px-2 py-1 text-text-primary text-xs uppercase min-w-0"
+              className="flex-1 bg-bg-deep border border-border-focus rounded px-2 py-1 text-text-primary text-xs min-w-0"
             />
           </div>
           {reasons[team]?.length > 0 && (
-            <ul className="mt-1 ml-8 text-[11px] text-text-muted leading-snug">
+            <ul className="mt-1 ml-8 text-xs text-text-muted leading-snug">
               {reasons[team].map((d) => (
                 <li key={d.position}>
                   <span className="font-mono text-text-secondary">{d.position}</span> {d.reason}

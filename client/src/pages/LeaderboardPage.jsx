@@ -167,11 +167,11 @@ export default function LeaderboardPage() {
             </div>
           </div>
           <div className="text-right">
-            <div className="caption text-[11px]">Percentile</div>
+            <div className="caption text-xs">Percentile</div>
             <div className="font-mono font-bold text-3xl tabular text-gold mt-1">
               {myRow.percentile}%
             </div>
-            <div className="text-[11px] text-text-muted mt-0.5">
+            <div className="text-xs text-text-muted mt-0.5">
               Higher than {myRow.percentile}% of scouts
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function LeaderboardPage() {
         <Card className="banner-error p-4 mb-4 flex items-start justify-between gap-3 flex-wrap">
           <div>
             <div
-              className="font-display font-bold uppercase tracking-[0.12em] text-[12px]"
+              className="font-display font-bold text-[12px]"
               style={{ color: 'var(--error-text)' }}
             >
               Couldn't load the leaderboard
@@ -217,12 +217,12 @@ export default function LeaderboardPage() {
                 <div className="caption">#{e.rank}</div>
                 <div className="font-display font-bold text-text-primary text-[18px] mt-1 truncate">
                   {prettyName(e.display_name)}
-                  {me && <span className="ml-2 text-[11px] text-accent">YOU</span>}
+                  {me && <span className="ml-2 text-xs text-accent">YOU</span>}
                 </div>
                 <div className="font-mono font-bold text-4xl tabular text-gold mt-3">
                   {e.total_score}
                 </div>
-                <div className="text-[11px] text-text-muted mt-1">
+                <div className="text-xs text-text-muted mt-1">
                   {e.picks_correct}/32 correct · {e.exact_picks} exact
                 </div>
               </Card>
@@ -307,7 +307,7 @@ export default function LeaderboardPage() {
                             {prettyName(e.display_name)}
                           </span>
                           {me && (
-                            <span className="font-display uppercase tracking-[0.14em] text-[11px] text-accent shrink-0">
+                            <span className="font-display text-xs text-accent shrink-0">
                               You
                             </span>
                           )}

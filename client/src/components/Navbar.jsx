@@ -1,245 +1,186 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import { useMyTeam } from '../hooks/useMyTeam.js';
 import { prettyName } from '../lib/displayName.js';
 import { BRAND_NAME } from '../lib/brand.js';
+import { TEAMS } from '../lib/teams.js';
 import { ThemeToggle } from './ThemeToggle.jsx';
 import { Avatar } from './ui/Avatar.jsx';
+import { TeamLogo } from './ui/TeamLogo.jsx';
+import { TeamPicker } from './TeamPicker.jsx';
 
-// Information architecture. Tools first; the draft-night prediction contest
-// lives under "Contests". Desktop and mobile both render from these lists.
-// (GM Suite modules join PRIMARY as they ship — no placeholder entries.)
-const PRIMARY = [
-  { to: '/team-mock', label: 'Mock Draft', description: '7 rounds, any team, with trades' },
-  { to: '/my-board', label: 'Big Board', description: 'Your prospect rankings' },
+// Information architecture (PRODUCT.md): team-first. Front Office is the
+// user's franchise; Draft Room, Big Board and League are the shared tools.
+// GM Suite modules (roster, cap, free agency, trades) join Front Office as
+// they ship, never as placeholder entries.
+export const NAV = [
+  { to: '/office', label: 'Front Office', short: 'Office', icon: 'office' },
+  { to: '/team-mock', label: 'Draft Room', short: 'Draft', icon: 'draft' },
+  { to: '/my-board', label: 'Big Board', short: 'Board', icon: 'board' },
+  { to: '/league', label: 'League', short: 'League', icon: 'league' },
 ];
-const CONTESTS = [
-  { to: '/draft', label: 'Round 1 Predictions', description: 'Predict the first round' },
-  { to: '/my-mock', label: 'My Entry', description: 'Your submitted prediction', authOnly: true },
-  { to: '/leaderboard', label: 'Leaderboard', description: 'Contest standings' },
-  { to: '/live', label: 'Draft Night', description: 'Live picks and scoring' },
-];
+
+// Routes that own the bottom of the screen on phones (their own action bars).
+export const HIDE_TABBAR = ['/team-mock', '/draft'];
+
+function Icon({ name, className = 'w-5 h-5' }) {
+  const p = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      {name === 'office' && <g {...p}><path d="M4 20V9l8-5 8 5v11" /><path d="M9 20v-6h6v6" /></g>}
+      {name === 'draft' && <g {...p}><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 9h16M9 9v11" /></g>}
+      {name === 'board' && <g {...p}><path d="M5 6h14M5 12h14M5 18h9" /></g>}
+      {name === 'league' && <g {...p}><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16" /></g>}
+      {name === 'chevron' && <path {...p} d="M7 10l5 5 5-5" />}
+    </svg>
+  );
+}
+
+function Mark() {
+  // Goalpost-yellow notched square: the GM Desk mark.
+  return (
+    <span aria-hidden="true" className="w-[18px] h-[18px] bg-brand inline-block"
+      style={{ clipPath: 'polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%)' }} />
+  );
+}
+
+function TeamSwitcher() {
+  const [team, setTeam] = useMyTeam();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => { setOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="flex items-center gap-2 h-9 pl-1.5 pr-2 rounded-md text-white/90 hover:bg-white/10"
+      >
+        {team ? <span className="logo-plate w-7 h-7"><TeamLogo abbr={team} size="xs" /></span> : (
+          <span className="w-7 h-7 rounded-full border border-dashed border-white/40" aria-hidden="true" />
+        )}
+        <span className="text-[14px] font-semibold font-semi hidden sm:inline">{team ? TEAMS[team].name : 'Choose team'}</span>
+        <span className="text-[14px] font-semibold font-semi sm:hidden">{team || 'Team'}</span>
+        <Icon name="chevron" className="w-4 h-4 opacity-70" />
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Choose your franchise"
+          className="fixed inset-x-2 top-[calc(var(--nav-h)+6px)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(92vw,760px)] max-h-[75vh] overflow-y-auto bg-panel text-text-primary border border-border-focus rounded-lg shadow-pop p-4 z-50"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-[17px] font-bold font-semi">Your franchise</h2>
+            {team && <button type="button" className="text-[13px] text-text-muted hover:text-text-primary" onClick={() => { setTeam(null); setOpen(false); }}>Clear</button>}
+          </div>
+          <TeamPicker compact value={team} onSelect={(id) => { setTeam(id); setOpen(false); navigate('/office'); }} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Navbar() {
   const { user, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [contestsOpen, setContestsOpen] = useState(false);
-  const contestsRef = useRef(null);
 
-  const contests = CONTESTS.filter((l) => !l.authOnly || user);
-  const inContests = contests.some((l) => location.pathname.startsWith(l.to));
-
-  useEffect(() => {
-    setMobileOpen(false);
-    setContestsOpen(false);
-  }, [location.pathname]);
-
-  // Lock body scroll while the mobile drawer is open (iOS).
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = prev; };
-  }, [mobileOpen]);
-
-  // Close the Contests menu on outside click / Escape.
-  useEffect(() => {
-    if (!contestsOpen) return;
-    const onDown = (e) => { if (!contestsRef.current?.contains(e.target)) setContestsOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setContestsOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [contestsOpen]);
-
-  // Tapping Mock Draft while already on it starts a fresh session (consumed
-  // by the TeamMock page via location.state.reset).
-  const handleTeamMockClick = (e) => {
+  // Draft Room clicked while already in it: start a fresh session.
+  const onDraftRoom = (e) => {
     if (location.pathname === '/team-mock') {
       e.preventDefault();
       navigate('/team-mock', { state: { reset: Date.now() }, replace: true });
-      setMobileOpen(false);
     }
   };
-
-  const linkCls = (active) =>
-    `relative inline-flex items-center h-[var(--nav-h)] px-3 text-[13px] font-medium transition-colors ${
-      active ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
-    }`;
-  const activeRule = <span className="absolute left-3 right-3 bottom-0 h-[2px] bg-accent" aria-hidden="true" />;
+  const showTabbar = !HIDE_TABBAR.includes(location.pathname);
 
   return (
-    <nav
-      aria-label="Primary"
-      className="sticky top-0 z-40 border-b border-border-subtle"
-      style={{ background: 'var(--nav-bg)' }}
-    >
-      <div className="max-w-7xl mx-auto px-4 flex items-center justify-between gap-3 h-[var(--nav-h)]">
-        <div className="flex items-center gap-6 min-w-0">
-          <Link to="/" className="flex items-center gap-2 shrink-0" aria-label={`${BRAND_NAME} home`}>
-            <span
-              className="inline-flex items-center justify-center w-6 h-6 rounded-sm bg-accent text-on-accent text-[11px] font-bold"
-              aria-hidden="true"
-            >
-              GM
-            </span>
-            <span className="text-[15px] font-semibold tracking-[-0.01em] text-text-primary">{BRAND_NAME}</span>
+    <>
+      <nav aria-label="Primary" className="sticky top-0 z-40 bg-bar text-white border-b border-white/10">
+        <div className="max-w-[1680px] mx-auto px-3 sm:px-6 flex items-center gap-4 h-[var(--nav-h)]">
+          <Link to="/" className="flex items-center gap-2 shrink-0 h-full" aria-label={`${BRAND_NAME} home`}>
+            <Mark />
+            <span className="text-[17px] font-extrabold font-semi tracking-[-0.01em]">{BRAND_NAME}</span>
           </Link>
-
-          <div className="hidden md:flex items-center">
-            {PRIMARY.map((link) => (
+          <div className="hidden md:flex items-center h-full ml-4">
+            {NAV.map((item) => (
               <NavLink
-                key={link.to}
-                to={link.to}
-                className={({ isActive }) => linkCls(isActive)}
-                onClick={link.to === '/team-mock' ? handleTeamMockClick : undefined}
+                key={item.to}
+                to={item.to}
+                onClick={item.to === '/team-mock' ? onDraftRoom : undefined}
+                className={({ isActive }) =>
+                  `relative h-full flex items-center px-3.5 text-[14.5px] font-semibold font-semi transition-colors ${
+                    isActive ? 'text-white' : 'text-white/65 hover:text-white'
+                  }`
+                }
               >
-                {({ isActive }) => (<>{link.label}{isActive && activeRule}</>)}
+                {({ isActive }) => (
+                  <>
+                    {item.label}
+                    {isActive && <span className="absolute left-3.5 right-3.5 bottom-0 h-[3px] bg-brand" aria-hidden="true" />}
+                  </>
+                )}
               </NavLink>
             ))}
-            <div className="relative" ref={contestsRef}>
-              <button
-                type="button"
-                className={linkCls(inContests)}
-                aria-haspopup="menu"
-                aria-expanded={contestsOpen}
-                onClick={() => setContestsOpen((v) => !v)}
-              >
-                Contests
-                <svg viewBox="0 0 20 20" className="w-3.5 h-3.5 ml-1 opacity-70" fill="currentColor" aria-hidden="true">
-                  <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" />
-                </svg>
-                {inContests && activeRule}
-              </button>
-              {contestsOpen && (
-                <div
-                  role="menu"
-                  className="absolute left-0 top-full mt-px w-64 bg-panel border border-border-focus rounded-md shadow-pop py-1"
-                >
-                  {contests.map((link) => (
-                    <NavLink
-                      key={link.to}
-                      to={link.to}
-                      role="menuitem"
-                      className={({ isActive }) =>
-                        `block px-3 py-2 ${isActive ? 'bg-text-primary/[0.05]' : 'hover:bg-text-primary/[0.04]'}`
-                      }
-                    >
-                      <div className="text-[13px] font-medium text-text-primary">{link.label}</div>
-                      <div className="text-xs text-text-muted">{link.description}</div>
-                    </NavLink>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
-        </div>
-
-        <div className="hidden md:flex items-center gap-2">
-          <ThemeToggle />
+          <div className="flex-1" />
+          <TeamSwitcher />
+          <div className="[&_button]:text-white/75 [&_button:hover]:text-white [&_button:hover]:bg-white/10">
+            <ThemeToggle />
+          </div>
           {user ? (
-            <div className="flex items-center gap-3 pl-3 border-l border-border-subtle">
-              <Link to="/settings" className="flex items-center gap-2 group" title="Account settings">
-                <Avatar url={user.avatar_url} name={user.display_name} size="xs" />
-                <span className="text-[13px] text-text-secondary group-hover:text-text-primary">
-                  {prettyName(user.display_name)}
-                </span>
-              </Link>
-              <button onClick={signOut} className="text-[13px] text-text-muted hover:text-text-primary">
-                Sign out
-              </button>
-            </div>
+            <Link to="/settings" className="flex items-center gap-2 h-9 px-1.5 rounded-md hover:bg-white/10" title="Account settings">
+              <Avatar url={user.avatar_url} name={user.display_name} size="xs" />
+              <span className="hidden lg:inline text-[14px] text-white/80">{prettyName(user.display_name)}</span>
+            </Link>
           ) : (
-            <Link
-              to="/join"
-              className="inline-flex items-center h-7 px-3 rounded-md bg-accent text-on-accent text-xs font-medium hover:bg-accent/90"
-            >
+            <Link to="/join" className="hidden sm:inline-flex items-center h-8 px-3 rounded-md border border-white/25 text-[13px] font-semibold font-semi text-white hover:bg-white/10">
               Sign in
             </Link>
           )}
+          {user && (
+            <button type="button" onClick={signOut} className="hidden lg:inline text-[13px] text-white/55 hover:text-white">Sign out</button>
+          )}
         </div>
+      </nav>
 
-        <div className="flex md:hidden items-center gap-1">
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-nav-drawer"
-            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-md text-text-secondary hover:text-text-primary"
-          >
-            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              {mobileOpen ? (
-                <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>
-              ) : (
-                <><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" /></>
-              )}
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {mobileOpen && (
-        <>
-          <div
-            className="md:hidden fixed inset-0 top-[var(--nav-h)] bg-black/50 z-10"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden="true"
-          />
-          <div
-            id="mobile-nav-drawer"
-            className="md:hidden absolute top-full inset-x-0 z-20 border-b border-border-subtle bg-bg-deep"
-          >
-            {[{ heading: null, links: PRIMARY }, { heading: 'Contests', links: contests }].map((group) => (
-              <div key={group.heading || 'primary'} className="px-2 py-2 border-b border-border-subtle">
-                {group.heading && <div className="caption px-3 pt-1 pb-1">{group.heading}</div>}
-                {group.links.map((link) => (
-                  <NavLink
-                    key={link.to}
-                    to={link.to}
-                    onClick={link.to === '/team-mock' ? handleTeamMockClick : undefined}
-                    className={({ isActive }) =>
-                      `block px-3 py-2.5 rounded-md ${isActive ? 'bg-text-primary/[0.06]' : ''}`
-                    }
-                  >
-                    <div className="text-sm font-medium text-text-primary">{link.label}</div>
-                    <div className="text-xs text-text-muted">{link.description}</div>
-                  </NavLink>
-                ))}
-              </div>
-            ))}
-            <div className="px-4 py-3">
-              {user ? (
-                <div className="flex items-center justify-between gap-3">
-                  <Link to="/settings" className="flex items-center gap-2.5 min-w-0">
-                    <Avatar url={user.avatar_url} name={user.display_name} size="sm" />
-                    <span className="text-sm text-text-primary truncate">{prettyName(user.display_name)}</span>
-                  </Link>
-                  <button
-                    onClick={() => { signOut(); setMobileOpen(false); }}
-                    className="text-[13px] text-text-secondary px-3 h-8 rounded-md border border-border-subtle"
-                  >
-                    Sign out
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  to="/join"
-                  className="flex items-center justify-center h-9 rounded-md bg-accent text-on-accent text-sm font-medium"
-                >
-                  Sign in
-                </Link>
-              )}
-            </div>
-          </div>
-        </>
+      {showTabbar && (
+        <nav
+          aria-label="Sections"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-bar text-white border-t border-white/10 grid grid-cols-4"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        >
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 h-[58px] text-[11.5px] font-semibold font-semi ${
+                  isActive ? 'text-brand' : 'text-white/65'
+                }`
+              }
+            >
+              <Icon name={item.icon} />
+              {item.short}
+            </NavLink>
+          ))}
+        </nav>
       )}
-    </nav>
+    </>
   );
 }

@@ -149,7 +149,7 @@ export default function Admin() {
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`px-4 py-3 whitespace-nowrap border-b-2 transition font-display font-semibold text-[11px] uppercase tracking-[0.16em] ${
+            className={`px-4 py-3 whitespace-nowrap border-b-2 transition font-display font-semibold text-xs uppercase tracking-[0.16em] ${
               tab === id ? 'border-accent text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'
             }`}
           >

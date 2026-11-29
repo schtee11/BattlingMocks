@@ -810,7 +810,7 @@ export default function Draft() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4 min-w-0">
             <div className="min-w-0">
-              <div className="caption text-accent text-[11px]">War Room · {CURRENT_DRAFT_YEAR}</div>
+              <div className="caption text-accent text-xs">War Room · {CURRENT_DRAFT_YEAR}</div>
               <h1 className="font-display font-bold text-[22px] text-text-primary leading-none mt-0.5">
                 Build Your Mock
               </h1>
@@ -819,9 +819,9 @@ export default function Draft() {
             <div className="flex rounded-lg border border-border-subtle overflow-hidden shrink-0">
               <button
                 onClick={() => switchMode('competition')}
-                className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition ${
+                className={`font-display text-xs font-bold px-3 py-1.5 transition ${
                   isCompetition
-                    ? 'bg-accent text-bg-deep'
+                    ? 'bg-text-primary text-bg-deep'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
@@ -829,9 +829,9 @@ export default function Draft() {
               </button>
               <button
                 onClick={() => switchMode('prediction')}
-                className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition ${
+                className={`font-display text-xs font-bold px-3 py-1.5 transition ${
                   isPrediction
-                    ? 'bg-accent text-bg-deep'
+                    ? 'bg-text-primary text-bg-deep'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
@@ -842,8 +842,8 @@ export default function Draft() {
           <div className="flex items-center gap-4 flex-wrap">
             {onClockSlot && !locked && (
               <div className="text-right">
-                <div className="caption text-[11px]">On the clock</div>
-                <div className="font-display font-bold uppercase tracking-wide text-text-primary text-[12px] mt-0.5">
+                <div className="caption text-xs">On the clock</div>
+                <div className="font-display font-bold text-text-primary text-[12px] mt-0.5">
                   Pick <span className="text-accent">{onClockSlot}</span>
                   {orderByPick.get(onClockSlot) && (
                     <span className="text-text-secondary"> · {orderByPick.get(onClockSlot).team}</span>
@@ -853,7 +853,7 @@ export default function Draft() {
             )}
             {!locked && (
               <div className="text-right">
-                <div className="caption text-[11px]">Deadline</div>
+                <div className="caption text-xs">Deadline</div>
                 <div className="mt-0.5">
                   <CountdownTimer target={DRAFT_START} compact />
                 </div>
@@ -861,9 +861,9 @@ export default function Draft() {
             )}
             {!locked && userBoards.length > 0 && (
               <div className="text-right">
-                <div className="caption text-[11px]">Prospect Board</div>
+                <div className="caption text-xs">Prospect Board</div>
                 {filledCount > 0 ? (
-                  <div className="text-[11px] text-text-muted mt-0.5">
+                  <div className="text-xs text-text-muted mt-0.5">
                     {selectedBoardId
                       ? (userBoards.find((b) => String(b.id) === selectedBoardId)?.title ?? 'Custom')
                       : 'Default'}
@@ -872,7 +872,7 @@ export default function Draft() {
                   <select
                     value={selectedBoardId}
                     onChange={(e) => handleBoardChange(e.target.value)}
-                    className="mt-0.5 bg-bg-deep/70 border border-border-subtle rounded-md px-2 py-0.5 text-text-primary text-[11px] font-display uppercase tracking-wide focus:border-accent outline-none"
+                    className="mt-0.5 bg-bg-deep/70 border border-border-subtle rounded-md px-2 py-0.5 text-text-primary text-xs font-display focus:border-accent outline-none"
                   >
                     <option value="">Default</option>
                     {userBoards.map((b) => (
@@ -933,13 +933,13 @@ export default function Draft() {
               aria-label={topCollapsed ? 'Expand board' : 'Collapse board'}
             >
               <div className="flex items-center gap-2">
-                <span className="caption text-[11px]">Your Board</span>
-                <span className="font-mono text-[11px] text-text-muted tabular">
+                <span className="caption text-xs">Your Board</span>
+                <span className="font-mono text-xs text-text-muted tabular">
                   <span className={complete ? 'text-accent' : 'text-gold'}>{filledCount}</span>
                   <span>/32</span>
                 </span>
                 {confidentSlots.size > 0 && (
-                  <span className="font-mono text-[11px] text-gold tabular">
+                  <span className="font-mono text-xs text-gold tabular">
                     ★ {confidentSlots.size}/{MAX_CONFIDENCE_PICKS}
                   </span>
                 )}
@@ -1003,12 +1003,12 @@ export default function Draft() {
                             <div className="text-text-primary font-semibold truncate text-[13px]">{player.name}</div>
                             <PositionBadge position={player.position} />
                           </div>
-                          <div className="text-[11px] text-text-muted truncate">{player.school}</div>
+                          <div className="text-xs text-text-muted truncate">{player.school}</div>
                         </div>
                       </>
                     ) : (
                       <div className="flex-1 min-w-0">
-                        <div className="caption text-[11px] text-text-muted truncate">{team?.team || '—'}</div>
+                        <div className="caption text-xs text-text-muted truncate">{team?.team || '—'}</div>
                         <div className="text-[12px] text-text-secondary truncate">
                           {isActive ? 'On the clock — pick a player below' : (team?.team_name || 'Empty')}
                         </div>
@@ -1101,8 +1101,8 @@ export default function Draft() {
               aria-label={bottomCollapsed ? 'Expand prospects' : 'Collapse prospects'}
             >
               <div className="flex items-center gap-2">
-                <span className="caption text-[11px]">Available Players</span>
-                <span className="font-mono text-[11px] text-text-muted tabular">
+                <span className="caption text-xs">Available Players</span>
+                <span className="font-mono text-xs text-text-muted tabular">
                   {filteredProspects.length}
                 </span>
               </div>
@@ -1243,7 +1243,7 @@ export default function Draft() {
         <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center gap-4">
           <div className="flex-1 min-w-0 flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between text-[11px] mb-1">
+              <div className="flex items-center justify-between text-xs mb-1">
                 <span className="caption">Progress</span>
                 <span className="font-mono tabular text-text-secondary">
                   <span className={complete ? 'text-accent' : 'text-gold'}>{filledCount}</span>
@@ -1260,7 +1260,7 @@ export default function Draft() {
             <button
               onClick={() => setTradeOpen(true)}
               disabled={locked}
-              className="shrink-0 inline-flex items-center gap-1.5 font-display font-bold uppercase tracking-[0.12em] text-[11px] rounded-lg px-4 py-2 transition hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
+              className="shrink-0 inline-flex items-center gap-1.5 font-display font-bold text-xs rounded-lg px-4 py-2 transition hover:brightness-110 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
               style={{
                 background: 'linear-gradient(135deg, #f59e0b, #d97706)',
                 color: '#04080f',
@@ -1338,16 +1338,16 @@ export default function Draft() {
           <div className="flex rounded-lg border border-border-subtle overflow-hidden">
             <button
               onClick={() => switchMode('competition')}
-              className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1 transition ${
-                isCompetition ? 'bg-accent text-bg-deep' : 'text-text-muted'
+              className={`font-display text-xs font-bold px-3 py-1 transition ${
+                isCompetition ? 'bg-text-primary text-bg-deep' : 'text-text-muted'
               }`}
             >
               Competition
             </button>
             <button
               onClick={() => switchMode('prediction')}
-              className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1 transition ${
-                isPrediction ? 'bg-accent text-bg-deep' : 'text-text-muted'
+              className={`font-display text-xs font-bold px-3 py-1 transition ${
+                isPrediction ? 'bg-text-primary text-bg-deep' : 'text-text-muted'
               }`}
             >
               Prediction
@@ -1499,29 +1499,29 @@ function ProspectListInner({
           <select
             value={posFilter}
             onChange={(e) => setPosFilter(e.target.value)}
-            className="bg-bg-deep/70 border border-border-subtle rounded-lg px-2 py-2 text-text-primary text-[12px] font-display uppercase tracking-wide"
+            className="bg-bg-deep/70 border border-border-subtle rounded-lg px-2 py-2 text-text-primary text-[12px] font-display"
             aria-label="Position filter"
           >
             {['ALL', ...POSITIONS].map((p) => <option key={p}>{p}</option>)}
           </select>
         </div>
-        <div className="flex items-center justify-between text-[11px] px-1">
-          <span className="caption text-[11px]">
+        <div className="flex items-center justify-between text-xs px-1">
+          <span className="caption text-xs">
             {filtered.length} available · {used.size} drafted
           </span>
           <div className="inline-flex rounded-lg bg-bg-deep/60 border border-border-subtle p-0.5">
             <button
               onClick={() => setView('bigboard')}
-              className={`px-3 py-1 rounded-md font-display text-[11px] uppercase tracking-[0.14em] transition ${
-                view === 'bigboard' ? 'bg-accent text-bg-deep' : 'text-text-secondary hover:text-text-primary'
+              className={`px-3 py-1 rounded-md font-display text-xs transition ${
+                view === 'bigboard' ? 'bg-text-primary text-bg-deep' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
               Big Board
             </button>
             <button
               onClick={() => setView('byposition')}
-              className={`px-3 py-1 rounded-md font-display text-[11px] uppercase tracking-[0.14em] transition ${
-                view === 'byposition' ? 'bg-accent text-bg-deep' : 'text-text-secondary hover:text-text-primary'
+              className={`px-3 py-1 rounded-md font-display text-xs transition ${
+                view === 'byposition' ? 'bg-text-primary text-bg-deep' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
               By Position
@@ -1551,7 +1551,7 @@ function ProspectListInner({
                   <button
                     type="button"
                     onClick={() => { setSearch(''); setPosFilter('ALL'); }}
-                    className="font-display uppercase tracking-[0.14em] text-[11px] text-accent hover:underline"
+                    className="font-display text-xs text-accent hover:underline"
                   >
                     Reset filters
                   </button>
@@ -1576,7 +1576,7 @@ function ProspectListInner({
             <li key={pos} className="space-y-1.5">
               <div className="flex items-center gap-2 mt-1 mb-1 px-1">
                 <PositionBadge position={pos} />
-                <span className="caption text-[11px]">{list.length}</span>
+                <span className="caption text-xs">{list.length}</span>
               </div>
               <ul className="space-y-1.5">
                 {list.map((p) => (

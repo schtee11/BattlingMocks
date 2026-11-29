@@ -8,6 +8,7 @@ import { startPoller, stopPoller, getStatus as getPollerStatus } from '../../ser
 import { computeProjectedOrder } from '../../services/projectedOrder.js';
 import { deriveTeamNeeds } from '../../services/teamNeeds.js';
 import { seedDraftOrder } from '../../db/seed.js';
+import { buildContractsFile, fetchContractRows, getCapSettings, invalidateContracts, loadContracts } from '../../services/contracts.js';
 
 const router = Router();
 router.use(adminAuth);
@@ -259,6 +260,75 @@ router.post('/sync/poll-start', (req, res) => {
 router.post('/sync/poll-stop', (_req, res) => {
   const status = stopPoller();
   res.json(status);
+});
+
+// ---------- Contracts and cap (GM Desk Phase 1) ----------
+// POST /api/admin/sync/contracts — download nflverse's OverTheCap contracts
+// file, rebuild the cap data for the current season and store it as a
+// snapshot (the committed file stays as the fallback). ?dry=1 reports only.
+router.post('/sync/contracts', async (req, res) => {
+  const season = parseInt(req.query.year, 10) || CURRENT_DRAFT_YEAR;
+  try {
+    const data = buildContractsFile(await fetchContractRows(), { season });
+    const teams = new Set(data.players.map((p) => p.team)).size;
+    const summary = {
+      season,
+      contracts: data.players.length,
+      teams,
+      estimated: data.players.filter((p) => p.est).length,
+      pending_free_agents: data.pending_free_agents.length,
+      otc_cap_projection: data.otc_cap_projection,
+      unmatched_teams: data.unmatched_teams,
+    };
+    if (teams < 32 || data.players.length < 900) {
+      return res.status(422).json({ error: 'contract data looks incomplete; not stored', ...summary });
+    }
+    if (req.query.dry !== '1') {
+      await pool.query('INSERT INTO contract_snapshots (season, data) VALUES ($1, $2)', [season, data]);
+      await pool.query('DELETE FROM contract_snapshots WHERE season = $1 AND id NOT IN (SELECT id FROM contract_snapshots WHERE season = $1 ORDER BY fetched_at DESC LIMIT 3)', [season]);
+      invalidateContracts();
+    }
+    res.json({ stored: req.query.dry !== '1', ...summary });
+  } catch (e) {
+    console.error('[sync/contracts]', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// GET/PUT /api/admin/cap-settings — the admin's salary cap projection for a
+// season. Until the league sets the cap (usually February) this is labeled a
+// projection everywhere it shows. PUT { cap_limit: null } clears it, falling
+// back to OverTheCap's projection.
+router.get('/cap-settings', async (req, res) => {
+  const season = parseInt(req.query.year, 10) || CURRENT_DRAFT_YEAR;
+  try {
+    const data = await loadContracts(season);
+    res.json({ season, admin: await getCapSettings(season), otc_cap_projection: data?.otc_cap_projection?.[season] ?? null, contracts_fetched_at: data?.fetched_at ?? null });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.put('/cap-settings', async (req, res) => {
+  const season = parseInt(req.body?.season, 10) || CURRENT_DRAFT_YEAR;
+  const raw = req.body?.cap_limit;
+  const capLimit = raw == null || raw === '' ? null : Number(raw);
+  if (capLimit != null && !(capLimit >= 150e6 && capLimit <= 600e6)) {
+    return res.status(400).json({ error: 'cap_limit must be in dollars, between 150,000,000 and 600,000,000' });
+  }
+  const note = typeof req.body?.note === 'string' ? req.body.note.slice(0, 200) : null;
+  try {
+    const value = capLimit == null ? null : { cap_limit: capLimit, note, set_at: new Date().toISOString() };
+    await pool.query(
+      value
+        ? `UPDATE draft_settings SET cap_settings = COALESCE(cap_settings, '{}'::jsonb) || jsonb_build_object($1::text, $2::jsonb) WHERE id = 1`
+        : `UPDATE draft_settings SET cap_settings = COALESCE(cap_settings, '{}'::jsonb) - $1::text WHERE id = 1`,
+      value ? [String(season), JSON.stringify(value)] : [String(season)]
+    );
+    res.json({ season, admin: await getCapSettings(season) });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 export default router;

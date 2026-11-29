@@ -25,6 +25,7 @@ import { POSITIONS, posHex } from '../lib/positions.js';
 import { PlayerHeadshot } from '../components/ui/PlayerHeadshot.jsx';
 import { PositionBadge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
+import { PageHeader } from '../components/ui/PageHeader.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 
@@ -34,23 +35,23 @@ const loadToPng = () => import('html-to-image').then((m) => m.toPng);
 // ─── Theme helpers (mirrors TeamMock.jsx) ────────────────────────────────────
 const EXPORT_THEMES = {
   dark: {
-    bg: '#04080f',
-    bgGradientEnd: '#020408',
-    surface: '#0b1120',
+    bg: '#0b111a',
+    bgGradientEnd: '#0b111a',
+    surface: '#111925',
     subtle: '#1a2336',
     text: '#f0f4fc',
     muted: '#7a8ba8',
-    accent: '#00e5ff',
-    accentSoft: 'rgba(0,229,255,0.15)',
+    accent: '#f2b705',
+    accentSoft: 'rgba(242,183,5,0.15)',
   },
   light: {
-    bg: '#f0f2f7',
-    bgGradientEnd: '#e3e8f1',
+    bg: '#f6f7f9',
+    bgGradientEnd: '#f6f7f9',
     surface: '#ffffff',
     subtle: 'rgba(15,23,42,0.12)',
     text: '#0f172a',
     muted: '#64748b',
-    accent: '#0891b2',
+    accent: '#8a5a00',
     accentSoft: 'rgba(8,145,178,0.12)',
   },
 };
@@ -96,7 +97,7 @@ const Top50ExportCard = forwardRef(function Top50ExportCard(
     >
       {/* Header */}
       <div style={{ marginBottom: 24, borderBottom: `1px solid ${C.subtle}`, paddingBottom: 18 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 3, textTransform: 'uppercase', color: C.accent, marginBottom: 6 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 3, textTransform: '', color: C.accent, marginBottom: 6 }}>
           {BRAND_NAME}
         </div>
         <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: 1, color: C.text }}>
@@ -165,7 +166,7 @@ const Top50ExportCard = forwardRef(function Top50ExportCard(
                 <div style={{ fontSize: 11, fontWeight: 700, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {p.name}
                 </div>
-                <div style={{ fontSize: 10, color, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: 10, color, fontWeight: 700, textTransform: '', letterSpacing: 0.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {p.position}{p.school ? ` · ${p.school}` : ''}
                 </div>
               </div>
@@ -401,11 +402,11 @@ function SortableBoardItem({ player, rank, onRemove }) {
           <rect x="9" y="10" width="3" height="3" rx="1" />
         </svg>
       </span>
-      <span className="font-mono text-[11px] text-text-muted w-5 shrink-0 text-right">{rank}</span>
+      <span className="font-mono text-xs text-text-muted w-5 shrink-0 text-right">{rank}</span>
       <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="xs" />
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-semibold truncate text-text-primary">{player.name}</div>
-        <div className="text-[11px] text-text-muted truncate">{player.school}</div>
+        <div className="text-xs text-text-muted truncate">{player.school}</div>
       </div>
       <PositionBadge position={player.position} />
       {/* stopPropagation prevents the row's drag listeners from firing when
@@ -434,13 +435,13 @@ function AvailablePlayerRow({ player, onAdd }) {
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAdd(player); } }}
     >
-      <span className="font-mono text-[11px] text-text-muted w-6 shrink-0 text-right">
+      <span className="font-mono text-xs text-text-muted w-6 shrink-0 text-right">
         {player.consensus_rank ?? ''}
       </span>
       <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="xs" />
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-semibold truncate text-text-primary">{player.name}</div>
-        <div className="text-[11px] text-text-muted truncate">{player.school}</div>
+        <div className="text-xs text-text-muted truncate">{player.school}</div>
       </div>
       <PositionBadge position={player.position} />
       <span
@@ -560,7 +561,7 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
           onChange={(e) => setTitle(e.target.value)}
           maxLength={60}
           placeholder="Board name…"
-          className="flex-1 min-w-0 bg-transparent border-b border-border-subtle focus:border-accent outline-none text-text-primary font-display font-semibold text-sm uppercase tracking-[0.1em] py-0.5"
+          className="flex-1 min-w-0 bg-transparent border-b border-border-subtle focus:border-accent outline-none text-text-primary font-display font-semibold text-sm py-0.5"
         />
         <div className="flex items-center gap-2 shrink-0">
           {boardPlayers.length >= 1 && (
@@ -591,7 +592,7 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
           }`}
         >
           Prospects
-          <span className="ml-1.5 text-[11px] font-mono opacity-70">({available.length})</span>
+          <span className="ml-1.5 text-xs font-mono opacity-70">({available.length})</span>
         </button>
         <button
           onClick={() => setMobileTab('board')}
@@ -602,7 +603,7 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
           }`}
         >
           My Board
-          <span className="ml-1.5 text-[11px] font-mono opacity-70">({boardPlayers.length})</span>
+          <span className="ml-1.5 text-xs font-mono opacity-70">({boardPlayers.length})</span>
         </button>
         </div>
       </div>
@@ -641,8 +642,8 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
                 {['ALL', ...POSITIONS].map((p) => <option key={p}>{p}</option>)}
               </select>
             </div>
-            <div className="text-[11px] text-text-muted px-1">
-              {available.length} available · {boardIds.size} ranked
+            <div className="text-xs text-text-muted px-1">
+              {available.length} available, {boardIds.size} ranked
             </div>
           </div>
           <ul className="overflow-y-auto flex-1 space-y-1 px-3 pb-3" style={{ overscrollBehavior: 'contain' }}>
@@ -675,7 +676,7 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
           mobileTab === 'board' ? 'flex' : 'hidden md:flex'
         }`}>
           <div className="px-3 pt-3 pb-2 shrink-0">
-            <div className="text-[11px] text-text-muted px-1">
+            <div className="text-xs text-text-muted px-1">
               {boardPlayers.length > 0
                 ? `${boardPlayers.length} ranked — hold & drag to reorder`
                 : 'Tap + on any prospect to add them to your board'}
@@ -762,59 +763,51 @@ function BoardListView({ boards, loading, user, onNew, onOpen, onDelete }) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-text-primary">
-            My Big Boards
-          </h1>
-          <p className="text-text-secondary text-sm mt-1">
-            Rank prospects and use your board in any mock draft.
-          </p>
-        </div>
-        <Button onClick={onNew} size="sm">+ New Board</Button>
-      </div>
+    <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <PageHeader
+        title="Big boards"
+        description="Your own prospect rankings. Start from the consensus board, reorder it, and draft from it in the draft room."
+        actions={<Button onClick={onNew}>New board</Button>}
+      />
 
       {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}
+        <div className="mt-6 space-y-2">
+          {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-16 w-full" />)}
         </div>
       ) : boards.length === 0 ? (
-        <div className="text-center py-16 border-2 border-dashed border-border-subtle rounded-2xl">
-          {!user ? (
-            <>
-              <div className="text-text-muted text-sm mb-1">Build your own prospect rankings.</div>
-              <div className="text-text-muted text-[12px] mb-4 opacity-70">Sign in to save boards between sessions.</div>
-            </>
-          ) : (
-            <div className="text-text-muted text-sm mb-4">You haven't created any boards yet.</div>
-          )}
-          <Button onClick={onNew}>Create Your First Board</Button>
-        </div>
+        <section className="mt-6 bg-panel border border-border-subtle rounded-lg grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="p-6 sm:p-8">
+            <h2 className="text-[22px] font-bold font-semi">Build your first board</h2>
+            <p className="text-text-secondary text-[15px] mt-2 max-w-[48ch]">
+              {user
+                ? 'You have no boards yet. A new board starts as a copy of the consensus rankings.'
+                : 'A new board starts as a copy of the consensus rankings. Sign in to keep your boards between sessions.'}
+            </p>
+            <div className="mt-6"><Button size="lg" onClick={onNew}>Create a board</Button></div>
+          </div>
+          <ol className="p-6 sm:p-8 md:border-l border-t md:border-t-0 border-border-subtle grid gap-4 content-center text-[15px]">
+            <li className="flex gap-3"><span className="figure text-[22px] text-accent w-5">1</span><span>Start from the consensus big board, 1,000+ prospects deep.</span></li>
+            <li className="flex gap-3"><span className="figure text-[22px] text-accent w-5">2</span><span>Drag prospects up or down, or filter by position to rank one group at a time.</span></li>
+            <li className="flex gap-3"><span className="figure text-[22px] text-accent w-5">3</span><span>Choose your board in the draft room and the prospect list follows your order.</span></li>
+          </ol>
+        </section>
       ) : (
-        <ul className="space-y-3">
+        <ul className="mt-6 bg-panel border border-border-subtle rounded-lg divide-y divide-[color:var(--border-subtle)]">
           {boards.map((b) => (
-            <li
-              key={b.id}
-              className="flex items-center gap-4 px-4 py-4 rounded-xl border border-border-subtle bg-bg-surface/40 hover:border-accent/50 transition group"
-            >
+            <li key={b.id} className="flex items-center gap-4 px-4 sm:px-5 py-3.5 group hover:bg-text-primary/[0.025]">
               <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onOpen(b)}>
-                <div className="font-display font-semibold text-text-primary uppercase tracking-[0.1em] truncate">
-                  {b.title}
-                </div>
-                <div className="text-[11px] text-text-muted mt-0.5">
-                  {b.rank_count} player{b.rank_count !== 1 ? 's' : ''} ranked ·{' '}
+                <div className="text-[16px] font-semibold text-text-primary truncate">{b.title}</div>
+                <div className="text-[13px] text-text-muted mt-0.5">
+                  {b.rank_count} player{b.rank_count !== 1 ? 's' : ''} ranked, updated{' '}
                   {new Date(b.updated_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <Button variant="outline" size="sm" onClick={() => onOpen(b)}>
-                  Edit
-                </Button>
+                <Button variant="secondary" size="sm" onClick={() => onOpen(b)}>Edit</Button>
                 <button
                   onClick={() => confirmDelete(b)}
                   disabled={deleting === b.id}
-                  className="text-text-muted hover:text-red-400 transition opacity-0 group-hover:opacity-100 disabled:opacity-30"
+                  className="w-8 h-8 grid place-items-center rounded-md text-text-muted hover:text-bad hover:bg-[color:var(--error-bg)] transition disabled:opacity-30"
                   aria-label={`Delete ${b.title}`}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

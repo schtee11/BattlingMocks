@@ -87,7 +87,7 @@ export default function Live() {
       <div className="max-w-md mx-auto px-4 py-20 route-fade">
         <Card className="banner-error p-5">
           <div
-            className="font-display font-bold uppercase tracking-[0.12em] text-[12px]"
+            className="font-display font-bold text-[12px]"
             style={{ color: 'var(--error-text)' }}
           >
             Live mode unavailable
@@ -134,7 +134,7 @@ export default function Live() {
           </h1>
           {!isLive && (
             <div className="text-right">
-              <div className="caption text-[11px]">Kickoff in</div>
+              <div className="caption text-xs">Kickoff in</div>
               <div className="mt-1">
                 <CountdownTimer target={DRAFT_START} compact />
               </div>
@@ -155,7 +155,7 @@ export default function Live() {
                 aria-hidden="true"
               />
               <span
-                className="font-display font-semibold uppercase tracking-[0.14em] text-[11px]"
+                className="font-display font-semibold text-xs"
                 style={{ color: '#34d399' }}
               >
                 Live
@@ -175,7 +175,7 @@ export default function Live() {
         <Card glass className="px-5 py-4 mb-5">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <div className="caption text-[11px]">Your Mock</div>
+              <div className="caption text-xs">Your Mock</div>
               <div className="font-display font-bold text-text-primary text-[16px]">
                 {myMock.display_name}
               </div>
@@ -205,7 +205,7 @@ export default function Live() {
       <Card glass className="p-4 mb-5">
         <div className="flex items-center justify-between mb-3">
           <div className="caption">Round 1 Live Board</div>
-          <div className="text-text-muted text-[11px] font-mono tabular">
+          <div className="text-text-muted text-xs font-mono tabular">
             updates every 12s
           </div>
         </div>
@@ -266,7 +266,7 @@ export default function Live() {
                         </div>
                         <PositionBadge position={actual.position} />
                       </div>
-                      <div className="text-[11px] text-text-muted truncate">
+                      <div className="text-xs text-text-muted truncate">
                         {yourPlayer
                           ? yourPlayer.id === actual.player_id
                             ? 'You called it ✓'
@@ -286,7 +286,7 @@ export default function Live() {
                 )}
                 {actual && match.slotState !== 'pending' && (
                   <div className="shrink-0 text-right">
-                    <div className="caption text-[11px]" style={{ color }}>
+                    <div className="caption text-xs" style={{ color }}>
                       {match.slotState === 'exact'
                         ? 'Exact'
                         : match.slotState === 'close'
@@ -386,15 +386,15 @@ function YourLiveSummary({ mock, actuals }) {
   return (
     <div className="flex items-center gap-4">
       <div className="text-right">
-        <div className="caption text-[11px]">Exact</div>
+        <div className="caption text-xs">Exact</div>
         <div className="font-mono font-bold text-[18px] tabular text-green-400">{exact}</div>
       </div>
       <div className="text-right">
-        <div className="caption text-[11px]">Close</div>
+        <div className="caption text-xs">Close</div>
         <div className="font-mono font-bold text-[18px] tabular text-gold">{close}</div>
       </div>
       <div className="text-right">
-        <div className="caption text-[11px]">Running</div>
+        <div className="caption text-xs">Running</div>
         <div className="font-mono font-bold text-[22px] tabular text-accent">{running}</div>
       </div>
     </div>

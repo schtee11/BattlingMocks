@@ -261,7 +261,7 @@ export const Round1ExportCard = forwardRef(function Round1ExportCard(
                 fontSize: 9,
                 fontWeight: 800,
                 letterSpacing: 1.1,
-                textTransform: 'uppercase',
+                textTransform: '',
                 background: `${color}22`,
                 color,
                 border: `1px solid ${color}55`,
@@ -279,7 +279,7 @@ export const Round1ExportCard = forwardRef(function Round1ExportCard(
                   fontSize: 9,
                   fontWeight: 800,
                   letterSpacing: 1.1,
-                  textTransform: 'uppercase',
+                  textTransform: '',
                   background: `${C.gold}22`,
                   color: C.gold,
                   border: `1px solid ${C.gold}66`,
@@ -327,7 +327,7 @@ export const Round1ExportCard = forwardRef(function Round1ExportCard(
           style={{
             fontSize: 13,
             fontWeight: 700,
-            textTransform: 'uppercase',
+            textTransform: '',
             letterSpacing: 3,
             color: C.accent,
             marginBottom: 4,
@@ -339,7 +339,7 @@ export const Round1ExportCard = forwardRef(function Round1ExportCard(
           style={{
             fontSize: 38,
             fontWeight: 900,
-            textTransform: 'uppercase',
+            textTransform: '',
             letterSpacing: 1.5,
             lineHeight: 1.05,
             color: C.text,
@@ -395,7 +395,7 @@ export const Round1ExportCard = forwardRef(function Round1ExportCard(
             fontSize: 16,
             fontWeight: 900,
             letterSpacing: 2,
-            textTransform: 'uppercase',
+            textTransform: '',
           }}
         >
           <span style={{ color: C.text }}>{BRAND_NAME.toUpperCase()}</span>

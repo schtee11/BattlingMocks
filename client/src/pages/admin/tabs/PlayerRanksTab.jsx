@@ -299,7 +299,7 @@ export default function PlayerRanksTab({ adminKey, refresh }) {
                   </tbody>
                 </table>
                 {rankPreview.rows.length > 20 && (
-                  <div className="text-text-muted text-[11px] mt-1">
+                  <div className="text-text-muted text-xs mt-1">
                     …and {rankPreview.rows.length - 20} more rows
                   </div>
                 )}

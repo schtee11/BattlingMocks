@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T12:00:00Z",
+  "title": "Design System: GM Desk",
+  "extensions": {
+    "colorMeta": {
+      "goalpost": {
+        "role": "primary",
+        "displayName": "Goalpost",
+        "canonical": "#f2b705",
+        "tonalRamp": [
+          "#3d2e00",
+          "#5c4500",
+          "#7d5e00",
+          "#a37b00",
+          "#cc9a00",
+          "#f2b705",
+          "#f7cf5c",
+          "#fbe7ad"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f6f7f9",
+        "tonalRamp": [
+          "#101722",
+          "#2a3341",
+          "#4f5a6a",
+          "#667184",
+          "#9aa3b2",
+          "#d7dce3",
+          "#f0f2f5",
+          "#f6f7f9"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night ink",
+        "canonical": "#0b111a",
+        "tonalRamp": [
+          "#070b11",
+          "#0b111a",
+          "#111925",
+          "#172131",
+          "#223047",
+          "#4a5871",
+          "#8591a3",
+          "#e9eef5"
+        ]
+      },
+      "bar": {
+        "role": "neutral",
+        "displayName": "Bar",
+        "canonical": "#0c1118"
+      },
+      "accent-light": {
+        "role": "accent",
+        "displayName": "Accent (light theme)",
+        "canonical": "#8a5a00"
+      }
+    },
+    "typographyMeta": {
+      "masthead": {
+        "displayName": "Masthead",
+        "purpose": "Team name on the masthead and on-the-clock banner; Archivo at 76% width, uppercase."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles; Archivo at 80% width."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Pick numbers, masthead figures, rank numerals; tabular, 76% width."
+      },
+      "panel-title": {
+        "displayName": "Panel title",
+        "purpose": "Panel header titles; 88% width."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text; reading pages step up to 16px / 1.65."
+      },
+      "table": {
+        "displayName": "Table",
+        "purpose": "Data table cells."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Column headers and stat labels; never above a heading."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 10px 28px -10px rgba(12,17,24,0.28), 0 2px 6px -2px rgba(12,17,24,0.12)",
+        "purpose": "Menus and dialogs only (light theme; dark uses deeper black)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "figure-in",
+        "value": "420ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A masthead figure settling after its value changes; the system's one authored motion."
+      },
+      {
+        "name": "drawer",
+        "value": "200ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Mobile drawers sliding up."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "max",
+        "value": "1680px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Open the draft room</button>",
+      "css": ".ds-btn-primary { background: #f2b705; color: #1a1405; border: 1px solid #f2b705; height: 36px; padding: 0 14px; border-radius: 5px; font: 600 14px/1 Archivo, system-ui, sans-serif; font-stretch: 88%; cursor: pointer; transition: filter .15s; } .ds-btn-primary:hover { filter: brightness(.95); } .ds-btn-primary:focus-visible { outline: 2px solid #8a5a00; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Supporting actions.",
+      "html": "<button class=\"ds-btn-secondary\">Big board</button>",
+      "css": ".ds-btn-secondary { background: var(--bg-surface, #fff); color: var(--text-primary, #101722); border: 1px solid rgba(16,23,34,.2); height: 36px; padding: 0 14px; border-radius: 5px; font: 600 14px/1 Archivo, system-ui, sans-serif; font-stretch: 88%; cursor: pointer; } .ds-btn-secondary:hover { background: #f0f2f5; } .ds-btn-secondary:focus-visible { outline: 2px solid #8a5a00; outline-offset: 2px; }"
+    },
+    {
+      "name": "Position Tag",
+      "kind": "chip",
+      "refersTo": "position-tag",
+      "description": "Position abbreviation led by its color square.",
+      "html": "<span class=\"ds-pos\"><i style=\"background:#ef4444\"></i>QB</span>",
+      "css": ".ds-pos { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 4px; background: rgba(16,23,34,.06); color: #101722; font: 700 12px/1 Archivo, system-ui, sans-serif; font-stretch: 88%; } .ds-pos i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "top-bar",
+      "description": "Ink bar in both themes with the four sections and a goalpost underline on the active one.",
+      "html": "<nav class=\"ds-bar\"><b class=\"ds-mark\"></b><span class=\"ds-word\">GM Desk</span><a class=\"on\">Front Office</a><a>Draft Room</a><a>Big Board</a><a>League</a></nav>",
+      "css": ".ds-bar { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 20px; background: #0c1118; color: #fff; font: 600 14.5px/1 Archivo, system-ui, sans-serif; font-stretch: 88%; } .ds-mark { width: 18px; height: 18px; background: #f2b705; clip-path: polygon(0 0,100% 0,100% 68%,68% 100%,0 100%); margin-right: 8px; } .ds-word { font-weight: 800; font-size: 17px; margin-right: 18px; } .ds-bar a { color: rgba(255,255,255,.65); padding: 0 14px; height: 52px; display: flex; align-items: center; } .ds-bar a.on { color: #fff; box-shadow: inset 0 -3px 0 #f2b705; } .ds-bar a:hover { color: #fff; }"
+    },
+    {
+      "name": "Team Masthead",
+      "kind": "custom",
+      "refersTo": "team-masthead",
+      "description": "Signature: the franchise's own color band with live figures and a sleeve stripe.",
+      "html": "<section class=\"ds-mast\" style=\"--team:#125740;--team-ink:#fff;--team-stripe:#fff\"><div class=\"ds-mast-in\"><h1>New York Jets</h1><dl><div><dd>10</dd><dt>Draft picks</dt></div><div><dd>QB</dd><dt>Top need</dt></div></dl></div><div class=\"ds-stripe\"></div></section>",
+      "css": ".ds-mast { background: var(--team); color: var(--team-ink); font-family: Archivo, system-ui, sans-serif; } .ds-mast-in { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 24px; } .ds-mast h1 { margin: 0; font-weight: 800; font-stretch: 76%; font-size: 44px; line-height: .9; text-transform: uppercase; } .ds-mast dl { display: flex; gap: 40px; margin: 0; } .ds-mast dd { margin: 0; font-weight: 700; font-stretch: 76%; font-size: 38px; line-height: 1; } .ds-mast dt { font-size: 12.5px; opacity: .85; margin-top: 6px; } .ds-stripe { height: 5px; background: var(--team-stripe); }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat work-area container with a title row over a ruled table.",
+      "html": "<section class=\"ds-panel\"><header><h2>Draft capital</h2><span>Projected order</span></header><table><tr><td class=\"n\">5</td><td>From IND</td><td class=\"r\">468</td></tr><tr><td class=\"n\">6</td><td>Own pick</td><td class=\"r\">446</td></tr></table></section>",
+      "css": ".ds-panel { background: #fff; border: 1px solid rgba(16,23,34,.1); border-radius: 6px; font: 14px/1.4 Archivo, system-ui, sans-serif; color: #101722; } .ds-panel header { display: flex; gap: 12px; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid rgba(16,23,34,.1); } .ds-panel h2 { margin: 0; font-size: 17px; font-weight: 700; font-stretch: 88%; } .ds-panel header span { color: #667184; font-size: 13px; } .ds-panel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .ds-panel td { padding: 8px 12px; border-bottom: 1px solid rgba(16,23,34,.1); } .ds-panel .n { font-weight: 700; font-stretch: 76%; font-size: 20px; } .ds-panel .r { text-align: right; } .ds-panel tr:hover td { background: rgba(16,23,34,.025); }"
+    },
+    {
+      "name": "Franchise Wall",
+      "kind": "custom",
+      "refersTo": "franchise-wall",
+      "description": "Home hero: 32 team color cards in division columns; picking one sets the user franchise.",
+      "html": "<button class=\"ds-wall\" style=\"--team:#125740;--team-ink:#fff;--team-stripe:#fff\"><b>Jets</b><span>New York</span><i></i></button>",
+      "css": ".ds-wall{position:relative;display:block;width:160px;padding:10px 10px 14px;border:0;border-radius:5px;background:var(--team);color:var(--team-ink);text-align:left;font-family:Archivo,system-ui,sans-serif;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:pointer}.ds-wall b{display:block;font-weight:800;font-stretch:76%;font-size:16px;text-transform:uppercase;line-height:1}.ds-wall span{font-size:12px;opacity:.8}.ds-wall i{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--team-stripe);transition:height .16s}.ds-wall:hover i{height:8px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The franchise media guide",
+    "overview": "Every NFL club publishes a media guide in its own colors: a cover that is unmistakably that team, and inside, page after page of tables. GM Desk works the same way. The franchise you run takes over the top of its workspace in its own primary color, with its secondary as a sleeve stripe along the bottom edge. Everything else is GM Desk's own neutral world: paper or night ink, an ink top bar, and one loud color, goalpost yellow, kept for the brand mark and the main action.\n\nThe product is a working tool (Operate) with a home page that has to start a session (Persuade). Density comes from real tables with a clear reading order, not from shrinking type: body text is 15px, tables 14px, and nothing is smaller than 12px. Personality comes from type, color and one signature device, the masthead, never from decoration.",
+    "keyCharacteristics": [
+      "Team color owns the masthead and the on-the-clock banner; GM Desk stays neutral around it.",
+      "One family, Archivo, across its width axis: condensed for mastheads and figures, normal for reading.",
+      "Ruled tables over cards; panels are flat with one border.",
+      "Goalpost yellow appears once per screen, on the primary action.",
+      "Dark and light are both designed; the top bar is ink in both."
+    ],
+    "rules": [
+      {
+        "name": "The Team Owns the Masthead Rule",
+        "body": "Team color fills the masthead and the on-the-clock banner and nothing else. Panels, tables and controls never take team color. Exception: the franchise wall on Home shows all 32 colors, because that is where the user chooses one.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Loud Color Rule",
+        "body": "Goalpost yellow marks the single primary action on a screen (plus the brand mark and clock flag). Two yellow buttons side by side means one of them is secondary.",
+        "section": "colors"
+      },
+      {
+        "name": "The Width Is the Voice Rule",
+        "body": "Hierarchy comes from Archivo's width and weight, not from letter-spacing or all-caps. No tracked uppercase labels.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do let the user's franchise color the masthead and the clock, and keep everything else neutral.",
+      "Do show real figures from the data (picks, chart value, needs); label anything projected as projected.",
+      "Do use ruled tables for anything with more than three attributes per row.",
+      "Do keep text at 12px or larger and pair every color signal with text."
+    ],
+    "donts": [
+      "Don't put eyebrows or kickers above headings, or tracked uppercase labels anywhere.",
+      "Don't add a colored bar down one side of a rounded box; use a leading marker, a tint or a full border.",
+      "Don't use gradients, glows, glass, or monospace as decoration; figures are tabular Archivo, not a code font.",
+      "Don't use text glyphs as icons; draw icons as SVG.",
+      "Don't use more than one goalpost-yellow action per screen.",
+      "Don't join meta with middle dots or append arrows to link and button text."
+    ]
+  }
+}

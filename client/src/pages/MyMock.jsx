@@ -179,7 +179,7 @@ export default function MyMock() {
       <div className="max-w-md mx-auto px-4 py-16 route-fade">
         <Card className="banner-error p-5">
           <div
-            className="font-display font-bold uppercase tracking-[0.12em] text-[12px]"
+            className="font-display font-bold text-[12px]"
             style={{ color: 'var(--error-text)' }}
           >
             Couldn't load your mock
@@ -238,7 +238,7 @@ export default function MyMock() {
             <div className="font-mono font-bold text-6xl tabular text-gold leading-none mt-1">
               {totalScore}
             </div>
-            <div className="text-text-muted text-[11px] font-display uppercase tracking-[0.14em] mt-1">
+            <div className="text-text-muted text-xs font-display mt-1">
               of 352 possible
             </div>
           </div>
@@ -259,7 +259,7 @@ export default function MyMock() {
                 <div className="font-mono font-bold text-2xl tabular" style={{ color: s.color }}>
                   {s.val}
                 </div>
-                <div className="caption mt-1 text-[11px]">{s.label}</div>
+                <div className="caption mt-1 text-xs">{s.label}</div>
               </div>
             ))}
           </div>
@@ -354,16 +354,16 @@ export default function MyMock() {
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-text-muted truncate">{p.school}</div>
+                <div className="text-xs text-text-muted truncate">{p.school}</div>
                 {scored && actualAtThisSlot && actualAtThisSlot.player_id !== p.player_id && (
-                  <div className="text-[11px] text-text-muted mt-0.5">
+                  <div className="text-xs text-text-muted mt-0.5">
                     Actual: <span className="text-text-primary">{actualAtThisSlot.name}</span>
                   </div>
                 )}
               </div>
               {scored && (
                 <div className="text-right shrink-0">
-                  <div className="caption text-[11px]" style={{ color }}>
+                  <div className="caption text-xs" style={{ color }}>
                     {label}
                   </div>
                   <div className="font-mono font-bold text-2xl tabular" style={{ color }}>

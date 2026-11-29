@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { api } from '../lib/api.js';
+import { useMyTeam } from '../hooks/useMyTeam.js';
+import { usePageMeta } from '../hooks/usePageMeta.js';
+import { TEAMS, teamName } from '../lib/teams.js';
+import { CURRENT_DRAFT_YEAR } from '../lib/draftYear.js';
+import { capitalTable, needFit, ordinal, supplyByPosition, teamNeeds, teamPicks } from '../lib/draftCapital.js';
+import { normalizePos } from '../lib/botPicker.js';
+import { TeamMasthead, MastheadTabs } from '../components/TeamMasthead.jsx';
+import { TeamPicker } from '../components/TeamPicker.jsx';
+import { Panel } from '../components/ui/Card.jsx';
+import { Button } from '../components/ui/Button.jsx';
+import { PositionBadge } from '../components/ui/Badge.jsx';
+import { Skeleton } from '../components/ui/Skeleton.jsx';
+import { CapTab, capFigures } from '../components/CapTab.jsx';
+
+const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
+
+export default function FrontOffice() {
+  const [team, setTeam] = useMyTeam();
+  const navigate = useNavigate();
+  const [order, setOrder] = useState(null);
+  const [players, setPlayers] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'cap' ? 'cap' : 'overview';
+  const [cap, setCap] = useState({ team: null, data: null, error: null });
+  const capRequested = useRef(null);
+
+  usePageMeta({
+    title: team ? `${teamName(team)} front office` : 'Front office',
+    description: `Your NFL franchise's ${CURRENT_DRAFT_YEAR} offseason: draft capital, positional needs and the board around every pick.`,
+  });
+
+  useEffect(() => {
+    let live = true;
+    api.getDraftOrderAll().then((r) => live && setOrder(r)).catch(() => live && setOrder([]));
+    api.getPlayers().then((r) => live && setPlayers(r)).catch(() => live && setPlayers([]));
+    return () => { live = false; };
+  }, []);
+
+  // Contracts load when the cap tab first opens for this team.
+  useEffect(() => {
+    if (tab !== 'cap' || !team || capRequested.current === team) return;
+    capRequested.current = team;
+    api.getTeamCap(team)
+      .then((d) => capRequested.current === team && setCap({ team, data: d, error: null }))
+      .catch((e) => {
+        if (capRequested.current !== team) return;
+        capRequested.current = null; // allow a retry on the next visit
+        setCap({ team, data: null, error: e.message || 'request failed' });
+      });
+  }, [tab, team]);
+
+  const picks = useMemo(() => teamPicks(order, team), [order, team]);
+  const needs = useMemo(() => teamNeeds(order, team), [order, team]);
+  const capital = useMemo(() => capitalTable(order), [order]);
+  const myCapital = capital.find((c) => c.team === team);
+  const supply = useMemo(() => supplyByPosition(players), [players]);
+
+  // Need fit per pick, without suggesting the same prospect twice.
+  const fits = useMemo(() => {
+    const taken = new Set();
+    return picks.map((p) => {
+      const fit = needFit(players, needs, p.pick_number, taken);
+      if (fit) taken.add(fit.id);
+      return fit;
+    });
+  }, [picks, players, needs]);
+
+  if (!team) {
+    return (
+      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <h1 className="display-xl text-display">Choose your franchise</h1>
+        <p className="text-text-secondary text-[15px] mt-2 max-w-[60ch]">
+          Your front office is built around one team: its draft capital, its needs and its picks. You can switch teams any time from the top bar.
+        </p>
+        <div className="mt-8"><TeamPicker value={team} onSelect={setTeam} /></div>
+      </div>
+    );
+  }
+
+  const loading = !order || !players;
+  const firsts = picks.filter((p) => p.round === 1);
+  const openDraft = () => navigate('/team-mock', { state: { team } });
+
+  const showTab = (t) => setParams(t === 'cap' ? { tab: 'cap' } : {}, { replace: true });
+  const capData = cap.team === team ? cap.data : null;
+
+  const draftFigures = loading ? [] : [
+    { label: 'Draft picks', value: picks.length },
+    { label: firsts.length ? `First-round picks: ${firsts.map((p) => p.pick_number).join(', ')}` : 'First-round picks', value: firsts.length },
+    { label: myCapital ? `Draft capital, ${ordinal(myCapital.rank)} of 32` : 'Draft capital', value: myCapital ? myCapital.value.toLocaleString() : '—' },
+    { label: needs.length > 1 ? `Top need, then ${needs.slice(1, 3).join(' and ')}` : 'Top need', value: needs[0] || '—' },
+  ];
+
+  return (
+    <div className="pb-10">
+      <TeamMasthead
+        team={team}
+        subtitle={`${TEAMS[team].conf} ${TEAMS[team].div}, ${CURRENT_DRAFT_YEAR} offseason`}
+        figures={tab === 'cap' ? capFigures(capData) : draftFigures}
+      >
+        <MastheadTabs tabs={[
+          { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
+          { label: 'Roster and cap', active: tab === 'cap', onClick: () => showTab('cap') },
+          { label: 'Draft room', onClick: openDraft },
+        ]} />
+      </TeamMasthead>
+
+      {tab === 'cap' ? <CapTab cap={capData} error={cap.team === team ? cap.error : null} /> : (
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+        <Panel
+          title="Draft capital"
+          meta="Projected order: current standings plus every traded pick"
+          actions={<Button size="sm" onClick={openDraft}>Open the draft room</Button>}
+        >
+          {loading ? <div className="p-4 space-y-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-7" />)}</div> : (
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th className="num w-14">Pick</th>
+                    <th className="hidden sm:table-cell">Round</th>
+                    <th>Acquired</th>
+                    <th className="num hidden sm:table-cell">Chart value</th>
+                    <th>Need fit<span className="hidden sm:inline"> on the board</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {picks.map((p, i) => {
+                    const fit = fits[i];
+                    return (
+                      <tr key={p.pick_number}>
+                        <td className="num"><span className="figure text-[20px]">{p.pick_number}</span></td>
+                        <td className="text-text-secondary hidden sm:table-cell">{ROUND_LABEL[p.round] || p.round}</td>
+                        <td className="whitespace-nowrap">{p.via ? <span><span className="hidden sm:inline">From </span><b className="font-semibold">{p.via}</b></span> : <span className="text-text-muted">Own<span className="hidden sm:inline"> pick</span></span>}</td>
+                        <td className="num hidden sm:table-cell">{p.value.toLocaleString()}</td>
+                        <td>
+                          {fit ? (
+                            <span className="flex items-center gap-2 min-w-0">
+                              <PositionBadge position={normalizePos(fit.position)} />
+                              <span className="font-semibold truncate">{fit.name}</span>
+                              <span className="text-text-muted text-[13px] truncate hidden sm:inline">{fit.school}, consensus {fit.consensus_rank}</span>
+                            </span>
+                          ) : <span className="text-text-muted">No top-3 need left in range</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="px-4 py-3 text-[13px] text-text-muted border-t border-border-subtle">
+            Need fit is the highest-ranked consensus prospect at one of your top three needs, from about this pick on. Chart value uses the trade chart the draft room uses.
+          </p>
+        </Panel>
+
+        <div className="grid gap-5 content-start min-w-0">
+          <Panel title="Positional needs" meta="Derived from the current roster">
+            {loading ? <div className="p-4"><Skeleton className="h-24" /></div> : needs.length === 0 ? (
+              <p className="p-4 text-text-muted text-[14px]">No needs recorded for this team yet.</p>
+            ) : (
+              <ol className="divide-y divide-[color:var(--border-subtle)]">
+                {needs.map((n, i) => {
+                  const k = normalizePos(n);
+                  const count = supply.get(k) || 0;
+                  return (
+                    <li key={n} className="flex items-center gap-3 px-4 h-12">
+                      <span className="figure text-[20px] w-6 text-text-muted">{i + 1}</span>
+                      <PositionBadge position={k} />
+                      <span className="flex-1 text-[14px] text-text-secondary">
+                        {i < 2 ? 'Priority' : i < 4 ? 'Secondary' : 'Depth'}
+                      </span>
+                      <span className="text-[13px] text-text-muted tabular">{count} in consensus top 100</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Panel>
+
+          <Panel title="Draft capital league table" meta="Total chart value">
+            {loading ? <div className="p-4"><Skeleton className="h-40" /></div> : (
+              <table className="data-table">
+                <tbody>
+                  {capital.slice(0, 5).concat(myCapital && myCapital.rank > 5 ? [myCapital] : []).map((c) => (
+                    <tr key={c.team} className={c.team === team ? 'font-semibold' : ''}>
+                      <td className="num w-10 text-text-muted">{c.rank}</td>
+                      <td>{teamName(c.team)}{c.team === team && <span className="ml-2 text-xs text-accent font-semibold">You</span>}</td>
+                      <td className="num">{c.value.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Panel>
+        </div>
+      </div>
+      )}
+    </div>
+  );
+}

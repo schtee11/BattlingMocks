@@ -421,6 +421,19 @@ CREATE TABLE IF NOT EXISTS schema_tasks (
 ALTER TABLE draft_order ALTER COLUMN draft_year SET DEFAULT __YEAR__;
 ALTER TABLE team_needs ALTER COLUMN draft_year SET DEFAULT __YEAR__;
 ALTER TABLE position_scores ALTER COLUMN draft_year SET DEFAULT __YEAR__;
+
+-- GM Desk Phase 1: contract data. An admin refresh from nflverse stores a
+-- snapshot here (survives redeploys); without one the committed
+-- src/data/contracts-YYYY.json is used. cap_settings holds the admin's cap
+-- projection per season: { "2027": { "cap_limit": 327000000, "note": "..." } }.
+CREATE TABLE IF NOT EXISTS contract_snapshots (
+  id SERIAL PRIMARY KEY,
+  season INTEGER NOT NULL,
+  data JSONB NOT NULL,
+  fetched_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_contract_snapshots_season ON contract_snapshots(season, fetched_at DESC);
+ALTER TABLE draft_settings ADD COLUMN IF NOT EXISTS cap_settings JSONB DEFAULT '{}'::jsonb;
 `.replaceAll('__YEAR__', String(CURRENT_DRAFT_YEAR));
 
 // Split the migration SQL into individual statements and run them one at a

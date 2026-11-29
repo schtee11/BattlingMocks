@@ -63,7 +63,7 @@ export default function Join() {
             {prettyName(user.display_name)}
           </div>
           <Link to="/draft">
-            <Button size="lg">Enter The War Room →</Button>
+            <Button size="lg">Open the draft room</Button>
           </Link>
         </Card>
       </div>
@@ -84,7 +84,7 @@ export default function Join() {
 
         <a
           href={DISCORD_AUTH_URL}
-          className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-sm font-display font-semibold uppercase tracking-[0.14em] text-text-primary transition hover:brightness-110 active:scale-[0.99]"
+          className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-sm font-display font-semibold text-text-primary transition hover:brightness-110 active:scale-[0.99]"
           style={{
             backgroundColor: '#5865F2',
             boxShadow: '0 0 24px -8px rgba(88,101,242,0.6)',
@@ -95,7 +95,7 @@ export default function Join() {
         </a>
 
         {/* "or" divider between provider buttons */}
-        <div className="flex items-center gap-3 my-3 text-text-muted text-[11px] uppercase tracking-[0.18em]">
+        <div className="flex items-center gap-3 my-3 text-text-muted text-xs">
           <div className="flex-1 h-px bg-border-subtle" />
           or
           <div className="flex-1 h-px bg-border-subtle" />
@@ -103,7 +103,7 @@ export default function Join() {
 
         <a
           href={GOOGLE_AUTH_URL}
-          className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-sm font-display font-semibold uppercase tracking-[0.14em] text-[#1f1f1f] transition hover:brightness-95 active:scale-[0.99]"
+          className="w-full inline-flex items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-sm font-display font-semibold text-[#1f1f1f] transition hover:brightness-95 active:scale-[0.99]"
           style={{
             backgroundColor: '#ffffff',
             boxShadow: '0 0 24px -10px rgba(255,255,255,0.35)',

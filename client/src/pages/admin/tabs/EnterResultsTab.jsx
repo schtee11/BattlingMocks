@@ -147,7 +147,7 @@ export default function EnterResultsTab({
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <label className="text-[11px] text-text-muted font-display uppercase tracking-wide">Year</label>
+            <label className="text-xs text-text-muted font-display">Year</label>
             <input
               type="number"
               value={syncYear}
@@ -171,7 +171,7 @@ export default function EnterResultsTab({
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-text-primary">Draft-night auto-sync</h3>
               <span
-                className={`inline-flex items-center gap-1 text-[11px] font-display uppercase tracking-[0.14em] px-2 py-0.5 rounded-full ${
+                className={`inline-flex items-center gap-1 text-xs font-display uppercase tracking-[0.14em] px-2 py-0.5 rounded-full ${
                   pollStatus?.running
                     ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
                     : 'bg-white/5 text-text-muted ring-1 ring-border-subtle'
@@ -185,7 +185,7 @@ export default function EnterResultsTab({
               Server hits ESPN every N seconds, saves new picks, re-scores every mock.
             </p>
             {pollStatus?.running && (
-              <div className="text-[11px] text-text-secondary mt-2 flex flex-wrap gap-x-4 gap-y-0.5 font-mono tabular">
+              <div className="text-xs text-text-secondary mt-2 flex flex-wrap gap-x-4 gap-y-0.5 font-mono tabular">
                 <span>year: <span className="text-text-primary">{pollStatus.year}</span></span>
                 <span>interval: <span className="text-text-primary">{pollStatus.interval_sec}s</span></span>
                 <span>ticks: <span className="text-text-primary">{pollStatus.ticks}</span></span>
@@ -196,13 +196,13 @@ export default function EnterResultsTab({
               </div>
             )}
             {pollStatus?.last_error && (
-              <div className="text-[11px] text-red-400 mt-1 break-all">
+              <div className="text-xs text-red-400 mt-1 break-all">
                 last error: {pollStatus.last_error}
               </div>
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <label className="text-[11px] text-text-muted font-display uppercase tracking-wide">Every</label>
+            <label className="text-xs text-text-muted font-display">Every</label>
             <input
               type="number"
               min={10}
@@ -212,7 +212,7 @@ export default function EnterResultsTab({
               disabled={pollStatus?.running}
               className="w-16 bg-bg-deep border border-border-focus rounded px-2 py-1.5 text-text-primary text-sm font-mono disabled:opacity-50"
             />
-            <span className="text-[11px] text-text-muted">sec</span>
+            <span className="text-xs text-text-muted">sec</span>
             {pollStatus?.running ? (
               <Button size="sm" variant="danger" onClick={stopPolling}>Stop</Button>
             ) : (
@@ -339,7 +339,7 @@ export default function EnterResultsTab({
                       }}
                       className="px-3 py-2 hover:bg-accent/10 cursor-pointer flex items-center gap-2.5 text-sm"
                     >
-                      <span className="font-mono text-text-muted w-7 text-right text-[11px]">
+                      <span className="font-mono text-text-muted w-7 text-right text-xs">
                         {p.rank ?? ''}
                       </span>
                       <PlayerHeadshot
@@ -350,7 +350,7 @@ export default function EnterResultsTab({
                       />
                       <div className="flex-1 min-w-0">
                         <div className="text-text-primary truncate">{p.name}</div>
-                        <div className="text-[11px] text-text-muted truncate">{p.school}</div>
+                        <div className="text-xs text-text-muted truncate">{p.school}</div>
                       </div>
                       <PositionBadge position={p.position} />
                     </li>
