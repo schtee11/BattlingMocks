@@ -91,13 +91,13 @@ export default function AlgoTuningTab({ adminKey }) {
               </div>
             </div>
             <div className="space-y-3">
-              <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-1">Scoring curve</div>
+              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-1">Scoring curve</div>
               {algoField('decayRate', 'Decay rate (higher = top players dominate more)', { step: 0.005, min: 0.005, max: 0.15 })}
-              <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted mt-4 mb-1">Positional needs boost</div>
+              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mt-4 mb-1">Positional needs boost</div>
               {algoField('needsBoost1', '1st need boost', { pct: true, min: 0, max: 100 })}
               {algoField('needsBoost2', '2nd need boost', { pct: true, min: 0, max: 100 })}
               {algoField('needsBoost3', '3rd need boost', { pct: true, min: 0, max: 100 })}
-              <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted mt-4 mb-1">
+              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mt-4 mb-1">
                 Hard fall caps <span className="normal-case tracking-normal font-normal text-text-muted">(player gets score ×boost after falling maxFall picks past their rank)</span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-[11px] text-text-muted font-display uppercase tracking-wide mb-1">

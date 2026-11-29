@@ -425,7 +425,7 @@ export function TradeModal({
         <div className="font-mono font-semibold">
           #{slot.pick_number} <span className="text-text-muted">· R{slot.round}</span>
         </div>
-        <div className="text-[9.5px] text-text-muted">val {value}</div>
+        <div className="text-[11px] text-text-muted">val {value}</div>
       </button>
     );
   }
@@ -449,7 +449,7 @@ export function TradeModal({
         <div className="font-mono font-semibold">
           {fp.year} <span className="text-text-muted">· R{fp.round}</span>
         </div>
-        <div className="text-[9.5px] text-text-muted">val {fp.value}</div>
+        <div className="text-[11px] text-text-muted">val {fp.value}</div>
       </button>
     );
   }
@@ -507,10 +507,10 @@ export function TradeModal({
         {/* Header */}
         <div className="shrink-0 px-5 py-3 border-b border-border-subtle flex items-center justify-between">
           <div>
-            <h2 className="font-display text-[16px] font-bold uppercase tracking-[0.1em] text-text-primary">
+            <h2 className="font-display text-[16px] font-bold text-text-primary">
               {fromTeamEditable ? 'Simulate Trade' : 'Propose Trade'}
             </h2>
-            <p className="text-[10.5px] text-text-muted">
+            <p className="text-[11px] text-text-muted">
               {fromTeamEditable
                 ? 'Neutral arbiter · fair-trade zone (Rich Hill chart)'
                 : 'Rich Hill value chart'}
@@ -535,10 +535,10 @@ export function TradeModal({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="flex items-baseline justify-between mb-2">
-                  <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                  <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                     Team A
                   </span>
-                  <span className="font-display text-[10px] font-bold uppercase tracking-wider text-accent">
+                  <span className="font-display text-[11px] font-bold uppercase tracking-wider text-accent">
                     {effectiveFromTeam || '—'}
                   </span>
                 </div>
@@ -565,10 +565,10 @@ export function TradeModal({
               </div>
               <div>
                 <div className="flex items-baseline justify-between mb-2">
-                  <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                  <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                     Team B
                   </span>
-                  <span className="font-display text-[10px] font-bold uppercase tracking-wider text-accent">
+                  <span className="font-display text-[11px] font-bold uppercase tracking-wider text-accent">
                     {partnerTeam || '—'}
                   </span>
                 </div>
@@ -596,7 +596,7 @@ export function TradeModal({
             </div>
           ) : (
             <div>
-              <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-2">
+              <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-2">
                 Trade With
               </div>
               <div className="flex gap-1.5 flex-wrap">
@@ -604,7 +604,7 @@ export function TradeModal({
                   <button
                     key={abbr}
                     onClick={() => setPartnerTeam(abbr)}
-                    className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-[10px] font-display font-semibold uppercase tracking-wider transition ${
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-display font-semibold uppercase tracking-wider transition ${
                       partnerTeam === abbr
                         ? 'border-accent bg-accent/[0.1] text-text-primary'
                         : 'border-border-subtle text-text-secondary hover:border-border-focus'
@@ -623,7 +623,7 @@ export function TradeModal({
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <TeamLogo abbr={effectiveFromTeam} size="xs" />
-                <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                   {fromTeamEditable ? `${effectiveFromTeam} Sends` : 'You Give'}
                 </span>
                 <span className="ml-auto font-mono text-[11px] text-text-primary">{yourTotal}</span>
@@ -662,7 +662,7 @@ export function TradeModal({
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <TeamLogo abbr={partnerTeam} size="xs" />
-                <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                   {fromTeamEditable ? `${partnerTeam || '—'} Sends` : 'You Get'}
                 </span>
                 <span className="ml-auto font-mono text-[11px] text-text-primary">{theirTotal}</span>
@@ -706,10 +706,10 @@ export function TradeModal({
                   {verdictText}
                 </div>
                 {verdictSubtext && (
-                  <div className="text-[10.5px] text-text-muted truncate">{verdictSubtext}</div>
+                  <div className="text-[11px] text-text-muted truncate">{verdictSubtext}</div>
                 )}
               </div>
-              <div className="text-right text-[10.5px] font-mono text-text-muted shrink-0">
+              <div className="text-right text-[11px] font-mono text-text-muted shrink-0">
                 {yourTotal} ↔ {theirTotal}
               </div>
             </div>
@@ -730,7 +730,7 @@ export function TradeModal({
             onClick={handleForce}
             disabled={yourCount === 0 || theirCount === 0}
             title="Override the bot and accept this trade anyway"
-            className="font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-gold rounded-lg px-3 py-2 border border-gold/40 hover:bg-gold/[0.08] transition disabled:opacity-30 disabled:cursor-not-allowed"
+            className="font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-gold rounded-lg px-3 py-2 border border-gold/40 hover:bg-gold/[0.08] transition disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Force
           </button>
@@ -764,7 +764,7 @@ function FuturePickRow({ picks, selected, onToggle, renderButton }) {
   const year = picks[0]?.year;
   return (
     <div className="mt-2">
-      <div className="font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-gold/80 mb-1">
+      <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-gold/80 mb-1">
         {year} Future Picks
       </div>
       <div className="grid grid-cols-3 gap-1.5">

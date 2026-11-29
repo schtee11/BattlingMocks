@@ -238,7 +238,7 @@ export default function MyMock() {
             <div className="font-mono font-bold text-6xl tabular text-gold leading-none mt-1">
               {totalScore}
             </div>
-            <div className="text-text-muted text-[10.5px] font-display uppercase tracking-[0.14em] mt-1">
+            <div className="text-text-muted text-[11px] font-display uppercase tracking-[0.14em] mt-1">
               of 352 possible
             </div>
           </div>
@@ -259,7 +259,7 @@ export default function MyMock() {
                 <div className="font-mono font-bold text-2xl tabular" style={{ color: s.color }}>
                   {s.val}
                 </div>
-                <div className="caption mt-1 text-[9.5px]">{s.label}</div>
+                <div className="caption mt-1 text-[11px]">{s.label}</div>
               </div>
             ))}
           </div>
@@ -363,7 +363,7 @@ export default function MyMock() {
               </div>
               {scored && (
                 <div className="text-right shrink-0">
-                  <div className="caption text-[9px]" style={{ color }}>
+                  <div className="caption text-[11px]" style={{ color }}>
                     {label}
                   </div>
                   <div className="font-mono font-bold text-2xl tabular" style={{ color }}>

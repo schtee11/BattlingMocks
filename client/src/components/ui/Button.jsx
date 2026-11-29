@@ -1,22 +1,24 @@
+// Compact, sentence-case buttons. One solid primary; everything else is
+// outlined or text-only. No scale/glow effects.
 const VARIANTS = {
   primary:
-    'text-ink bg-gradient-accent shadow-glow hover:brightness-110 hover:scale-[1.015] active:scale-[0.99] disabled:bg-none disabled:bg-bg-elevated disabled:text-text-muted disabled:shadow-none disabled:hover:scale-100 disabled:hover:brightness-100',
+    'bg-accent text-on-accent border border-accent hover:bg-accent/90 disabled:bg-bg-elevated disabled:border-border-subtle disabled:text-text-muted',
   secondary:
-    'bg-transparent text-text-primary border border-border-focus hover:border-accent hover:text-accent hover:bg-accent/5 disabled:opacity-40',
+    'bg-transparent text-text-primary border border-border-focus hover:bg-text-primary/[0.04] disabled:opacity-40',
   ghost:
-    'bg-transparent text-text-secondary hover:text-text-primary hover:bg-text-primary/5 disabled:opacity-40',
+    'bg-transparent text-text-secondary border border-transparent hover:text-text-primary hover:bg-text-primary/[0.05] disabled:opacity-40',
   outline:
     'bg-transparent text-text-secondary border border-border-subtle hover:text-text-primary hover:border-border-focus disabled:opacity-40',
   danger:
-    'bg-red-500/15 text-red-500 border border-red-500/40 hover:bg-red-500/25 disabled:opacity-40',
+    'bg-transparent text-[color:var(--error-text)] border border-[color:var(--error-border)] hover:bg-[color:var(--error-bg)] disabled:opacity-40',
 };
 
 const SIZES = {
-  xs: 'px-2.5 py-1 text-[11px]',
-  sm: 'px-3 py-1.5 text-xs',
-  md: 'px-4 py-2 text-sm',
-  lg: 'px-6 py-3 text-sm',
-  xl: 'px-8 py-4 text-base',
+  xs: 'h-6 px-2 text-[11px]',
+  sm: 'h-7 px-2.5 text-xs',
+  md: 'h-8 px-3 text-[13px]',
+  lg: 'h-9 px-4 text-sm',
+  xl: 'h-10 px-5 text-sm',
 };
 
 export function Button({
@@ -28,7 +30,7 @@ export function Button({
 }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 font-display font-semibold uppercase tracking-[0.12em] rounded-lg transition-all duration-150 disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 font-medium rounded-md whitespace-nowrap transition-colors duration-100 disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...rest}
     >
       {children}

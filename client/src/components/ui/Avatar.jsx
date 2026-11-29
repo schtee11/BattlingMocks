@@ -1,7 +1,7 @@
 import { prettyName } from '../../lib/displayName.js';
 
 const SIZES = {
-  xs: { box: 'w-6 h-6', text: 'text-[10px]' },
+  xs: { box: 'w-6 h-6', text: 'text-[11px]' },
   sm: { box: 'w-8 h-8', text: 'text-[12px]' },
   md: { box: 'w-10 h-10', text: 'text-[14px]' },
   lg: { box: 'w-14 h-14', text: 'text-[18px]' },

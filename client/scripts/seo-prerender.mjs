@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = resolve(__dirname, '..', 'dist');
-const ORIGIN = 'https://mockdraftshowdown.com';
+const ORIGIN = 'https://gmdesk.net';
 
 // Route-to-SEO config. Every route indexed in the sitemap should appear
 // here. Keep the keyword-targeted titles in sync with client/src/pages
@@ -37,17 +37,17 @@ const ORIGIN = 'https://mockdraftshowdown.com';
 const ROUTES = [
   {
     path: '/',
-    title: 'NFL Mock Draft Simulator 2027 · MockDraft Showdown',
+    title: 'NFL Mock Draft Simulator 2027 · GM Desk',
     description:
       'Free NFL Mock Draft Simulator for the 2027 NFL Draft. Build a predictive Round 1 mock, run a full 7-round team mock draft with trades, and score live on draft night against the real picks.',
     h1: 'Free NFL Mock Draft Simulator — 2027 NFL Draft',
     body:
-      "MockDraft Showdown is a free NFL Mock Draft Simulator for the 2027 NFL Draft. Build a 32-pick predictive Round 1 mock and score live against the real picks on draft night, or GM any NFL team through a full 7-round mock draft with trades, a fairness meter, and a post-draft grade. No paywall, unlimited mocks.",
+      "GM Desk is a free NFL Mock Draft Simulator for the 2027 NFL Draft. Build a 32-pick predictive Round 1 mock and score live against the real picks on draft night, or GM any NFL team through a full 7-round mock draft with trades, a fairness meter, and a post-draft grade. No paywall, unlimited mocks.",
     breadcrumbs: null,
   },
   {
     path: '/draft',
-    title: '2027 NFL Mock Draft Simulator — Predictive Round 1 · MockDraft Showdown',
+    title: '2027 NFL Mock Draft Simulator — Predictive Round 1 · GM Desk',
     description:
       'Free 2027 NFL mock draft simulator. Build a 32-pick predictive Round 1 mock, mark confidence picks for a 1.5× multiplier, and score live against the real picks on draft night.',
     h1: '2027 NFL Mock Draft — Predictive Round 1',
@@ -60,7 +60,7 @@ const ROUTES = [
   },
   {
     path: '/team-mock',
-    title: '7-Round NFL Mock Draft Simulator with Trades — Team Mock · MockDraft Showdown',
+    title: '7-Round NFL Mock Draft Simulator with Trades — Team Mock · GM Desk',
     description:
       'Free 7-round NFL mock draft simulator. GM any NFL team through all 7 rounds of the 2027 Draft, trade up or down with a fairness meter, and earn a post-draft grade on value, need fit, and league ranking.',
     h1: '7-Round NFL Mock Draft Simulator with Trades',
@@ -73,7 +73,7 @@ const ROUTES = [
   },
   {
     path: '/leaderboard',
-    title: '2027 NFL Mock Draft Leaderboard — Live Rankings · MockDraft Showdown',
+    title: '2027 NFL Mock Draft Leaderboard — Live Rankings · GM Desk',
     description:
       'Live leaderboard for every 2027 NFL Mock Draft Simulator entry. See top scouts, exact-match rates, and percentile rank updating in real time on draft night.',
     h1: '2027 NFL Mock Draft Leaderboard',
@@ -86,7 +86,7 @@ const ROUTES = [
   },
   {
     path: '/live',
-    title: '2027 NFL Draft Live Tracker — Real-Time Pick Scoring · MockDraft Showdown',
+    title: '2027 NFL Draft Live Tracker — Real-Time Pick Scoring · GM Desk',
     description:
       'Watch the 2027 NFL Draft live with your mock draft predictions scoring in real time. Side-by-side actual picks vs. your picks, updating the moment each team is on the clock.',
     h1: '2027 NFL Draft — Live Pick Tracker',
@@ -99,7 +99,7 @@ const ROUTES = [
   },
   {
     path: '/my-board',
-    title: 'My NFL Draft Big Board — 2027 Prospect Rankings · MockDraft Showdown',
+    title: 'My NFL Draft Big Board — 2027 Prospect Rankings · GM Desk',
     description:
       'Build your personal 2027 NFL Draft big board. Rank prospects, save your rankings, and use them in the mock draft simulator and team mock modes.',
     h1: 'Build Your 2027 NFL Draft Big Board',
@@ -112,7 +112,7 @@ const ROUTES = [
   },
   {
     path: '/my-mock',
-    title: 'My 2027 NFL Mock Draft — Pick-by-Pick Scoring · MockDraft Showdown',
+    title: 'My 2027 NFL Mock Draft — Pick-by-Pick Scoring · GM Desk',
     description:
       'Your submitted 2027 NFL mock draft with pick-by-pick scoring, total points, and live refresh during draft night. Share your card and track your rank.',
     h1: 'My 2027 NFL Mock Draft',
@@ -125,7 +125,7 @@ const ROUTES = [
   },
   {
     path: '/guide',
-    title: 'How to Do a 2027 NFL Mock Draft — Complete Guide · MockDraft Showdown',
+    title: 'How to Do a 2027 NFL Mock Draft — Complete Guide · GM Desk',
     description:
       "A complete guide to the 2027 NFL Mock Draft: what a mock draft is, how predictive and team mock modes differ, scoring rules, trade strategy, and tips to build a smarter NFL mock draft.",
     h1: 'How to Do a 2027 NFL Mock Draft',
@@ -138,12 +138,12 @@ const ROUTES = [
   },
   {
     path: '/about',
-    title: 'About MockDraft Showdown — Free NFL Mock Draft Simulator',
+    title: 'About GM Desk — Free NFL Mock Draft Simulator',
     description:
-      'About MockDraft Showdown: a free NFL mock draft simulator for the 2027 NFL Draft. Our scoring methodology, trade logic, and why the platform will always be free.',
-    h1: 'About MockDraft Showdown',
+      'About GM Desk: a free NFL mock draft simulator for the 2027 NFL Draft. Our scoring methodology, trade logic, and why the platform will always be free.',
+    h1: 'About GM Desk',
     body:
-      "MockDraft Showdown is a free NFL Mock Draft Simulator built around a live predictive contest. No paywall, no accounts required to play, no data sold. Our scoring tiers (Exact, Team, In-Round-1) reward accuracy at every level, and our CPU teams use a best-player-available plus team-needs engine with a Rich Hill trade value chart for realistic drafts.",
+      "GM Desk is a free NFL Mock Draft Simulator built around a live predictive contest. No paywall, no accounts required to play, no data sold. Our scoring tiers (Exact, Team, In-Round-1) reward accuracy at every level, and our CPU teams use a best-player-available plus team-needs engine with a Rich Hill trade value chart for realistic drafts.",
     breadcrumbs: [
       { name: 'Home', path: '/' },
       { name: 'About', path: '/about' },
@@ -151,7 +151,7 @@ const ROUTES = [
   },
   {
     path: '/join',
-    title: 'Sign In — Join the 2027 NFL Mock Draft Simulator · MockDraft Showdown',
+    title: 'Sign In — Join the 2027 NFL Mock Draft Simulator · GM Desk',
     description:
       'Create a free account to compete in the 2027 NFL Mock Draft Simulator. Sign in with Discord or Google to submit your picks and climb the live leaderboard.',
     h1: 'Join the 2027 NFL Mock Draft',

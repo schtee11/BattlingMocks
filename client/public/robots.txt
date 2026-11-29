@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /auth/
 
-Sitemap: https://mockdraftshowdown.com/sitemap.xml
+Sitemap: https://gmdesk.net/sitemap.xml

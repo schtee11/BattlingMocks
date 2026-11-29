@@ -88,7 +88,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                 : '—'],
             ].map(([label, value]) => (
               <Card key={label} className="p-3 text-center">
-                <div className="text-text-muted text-[10px] uppercase tracking-widest font-display">{label}</div>
+                <div className="text-text-muted text-[11px] uppercase tracking-widest font-display">{label}</div>
                 <div className="text-text-primary font-display font-bold text-lg mt-1">{value}</div>
               </Card>
             ))}
@@ -99,7 +99,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
             <h4 className="font-display font-semibold text-text-primary text-xs uppercase tracking-[0.12em] mb-1">
               Completed Team Mocks by Team
             </h4>
-            <p className="text-text-muted text-[10px] mb-3">
+            <p className="text-text-muted text-[11px] mb-3">
               This is the data set that powers consensus analytics. More completed mocks = better data.
             </p>
             {volumeStats.byTeam.length === 0 ? (
@@ -140,14 +140,14 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                             }}
                           />
                         </div>
-                        <span className="font-mono text-[10px] text-text-muted tabular-nums w-24 text-right shrink-0">
+                        <span className="font-mono text-[11px] text-text-muted tabular-nums w-24 text-right shrink-0">
                           {row.completed} done · {row.total} total
                         </span>
                       </div>
                     );
                   })}
                 </div>
-                <div className="flex gap-4 mt-3 text-[10px] text-text-muted">
+                <div className="flex gap-4 mt-3 text-[11px] text-text-muted">
                   <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#22c55e' }} /> 10+ (good)</span>
                   <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#eab308' }} /> 5-9 (building)</span>
                   <span className="flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#ef4444' }} /> &lt;5 (needs more)</span>
@@ -173,7 +173,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                     const dayDate = new Date(row.day + 'T12:00:00');
                     return (
                       <div key={row.day} className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] text-text-muted w-20 shrink-0">
+                        <span className="font-mono text-[11px] text-text-muted w-20 shrink-0">
                           {dayDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' })}
                         </span>
                         <div className="flex-1 h-5 rounded bg-bg-deep overflow-hidden relative">
@@ -186,7 +186,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                             style={{ width: `${completedBarW}%`, backgroundColor: '#3b82f6' }}
                           />
                         </div>
-                        <span className="font-mono text-[10px] text-text-muted tabular-nums w-32 text-right shrink-0">
+                        <span className="font-mono text-[11px] text-text-muted tabular-nums w-32 text-right shrink-0">
                           {row.completed}/{row.total} done · {row.distinct_teams} teams
                         </span>
                       </div>
@@ -206,7 +206,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
               <div className="space-y-1.5">
                 {volumeStats.topUsers.map((u, i) => (
                   <div key={u.user_id} className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
+                    <span className="font-mono text-[11px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
                     <span className={`text-xs font-medium truncate flex-1 ${u.user_id === 'guest' ? 'text-text-muted italic' : 'text-text-primary'}`}>
                       {u.display_name}
                     </span>
@@ -240,7 +240,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                       <span className={`text-[11px] w-14 shrink-0 ${s.is_guest ? 'text-text-muted italic' : 'text-text-primary'}`}>
                         {s.is_guest ? 'Guest' : s.display_name}
                       </span>
-                      <span className="font-mono text-[10px] text-text-muted ml-auto shrink-0">
+                      <span className="font-mono text-[11px] text-text-muted ml-auto shrink-0">
                         {time.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{' '}
                         {time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                       </span>
@@ -297,7 +297,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                   : '—'],
               ].map(([label, value]) => (
                 <Card key={label} className="p-3 text-center">
-                  <div className="text-text-muted text-[10px] uppercase tracking-widest font-display">{label}</div>
+                  <div className="text-text-muted text-[11px] uppercase tracking-widest font-display">{label}</div>
                   <div className="text-text-primary font-display font-bold text-lg mt-1">{value}</div>
                 </Card>
               ))}
@@ -327,13 +327,13 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                           {row.total}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-text-muted font-mono tabular-nums">
+                      <div className="flex items-center justify-between text-[11px] text-text-muted font-mono tabular-nums">
                         <span>7d: {row.last_7d}</span>
                         <span>30d: {row.last_30d}</span>
                         <span>{row.unique_users} users</span>
                       </div>
                       {row.guest_events > 0 && (
-                        <div className="text-[9px] text-text-muted italic">
+                        <div className="text-[11px] text-text-muted italic">
                           {row.guest_events} from guests
                         </div>
                       )}
@@ -349,7 +349,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                 <h4 className="font-display font-semibold text-text-primary text-xs uppercase tracking-[0.12em] mb-1">
                   Exports by Draft Mode
                 </h4>
-                <p className="text-text-muted text-[10px] mb-3">
+                <p className="text-text-muted text-[11px] mb-3">
                   Where export and download volume is coming from. Prediction = sandbox boards; Competition = scored mocks.
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -362,7 +362,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                         <span className="font-display text-[11px] font-bold uppercase tracking-wide text-text-primary">
                           {row.mode}
                         </span>
-                        <span className="text-[10px] text-text-muted uppercase tracking-wider">
+                        <span className="text-[11px] text-text-muted uppercase tracking-wider">
                           {row.event_type}
                         </span>
                       </div>
@@ -389,7 +389,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                       const dayDate = new Date(row.day + 'T12:00:00');
                       return (
                         <div key={row.day} className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] text-text-muted w-20 shrink-0">
+                          <span className="font-mono text-[11px] text-text-muted w-20 shrink-0">
                             {dayDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' })}
                           </span>
                           <div className="flex-1 h-5 rounded bg-bg-deep overflow-hidden relative">
@@ -398,7 +398,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                               style={{ width: `${barW}%`, backgroundColor: '#a855f7' }}
                             />
                           </div>
-                          <span className="font-mono text-[10px] text-text-muted tabular-nums text-right shrink-0 w-52">
+                          <span className="font-mono text-[11px] text-text-muted tabular-nums text-right shrink-0 w-52">
                             {row.total} total · {row.created}c {row.updated}u {row.loaded}l {row.exported + row.downloaded}dl
                           </span>
                         </div>
@@ -406,7 +406,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                     });
                   })()}
                 </div>
-                <div className="flex gap-3 mt-3 text-[10px] text-text-muted flex-wrap">
+                <div className="flex gap-3 mt-3 text-[11px] text-text-muted flex-wrap">
                   <span>c = created</span>
                   <span>u = updated</span>
                   <span>l = loaded</span>
@@ -424,14 +424,14 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                 <div className="space-y-1.5">
                   {predMockStats.topUsers.map((u, i) => (
                     <div key={u.user_id} className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
+                      <span className="font-mono text-[11px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
                       <span className={`text-xs font-medium truncate flex-1 ${u.user_id === 'guest' ? 'text-text-muted italic' : 'text-text-primary'}`}>
                         {u.display_name}
                       </span>
-                      <span className="font-mono text-[10px] text-text-muted tabular-nums shrink-0 w-14 text-right">
+                      <span className="font-mono text-[11px] text-text-muted tabular-nums shrink-0 w-14 text-right">
                         {u.mocks_created} saved
                       </span>
-                      <span className="font-mono text-[10px] text-text-muted tabular-nums shrink-0 w-12 text-right">
+                      <span className="font-mono text-[11px] text-text-muted tabular-nums shrink-0 w-12 text-right">
                         {u.loads} loads
                       </span>
                       <span className="font-mono text-[11px] text-accent tabular-nums font-bold shrink-0 w-14 text-right">
@@ -452,14 +452,14 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                 <div className="space-y-1.5">
                   {predMockStats.topMocks.map((m, i) => (
                     <div key={m.id} className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
+                      <span className="font-mono text-[11px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
                       <span className="text-xs font-medium text-text-primary truncate flex-1">
                         {m.name}
                       </span>
-                      <span className="text-[10px] text-text-muted truncate shrink-0 w-24 text-right">
+                      <span className="text-[11px] text-text-muted truncate shrink-0 w-24 text-right">
                         {m.display_name || '—'}
                       </span>
-                      <span className="font-mono text-[10px] text-text-muted tabular-nums shrink-0 w-14 text-right">
+                      <span className="font-mono text-[11px] text-text-muted tabular-nums shrink-0 w-14 text-right">
                         {m.load_count} loads
                       </span>
                       <span className="font-mono text-[11px] text-accent tabular-nums font-bold shrink-0 w-14 text-right">
@@ -483,7 +483,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                     const mode = e.metadata?.mode ? ` · ${e.metadata.mode}` : '';
                     return (
                       <div key={e.id} className="flex items-center gap-2 py-1 border-b border-border-subtle/50 last:border-0">
-                        <span className="font-display font-bold text-[10px] uppercase tracking-wide text-accent w-16 shrink-0">
+                        <span className="font-display font-bold text-[11px] uppercase tracking-wide text-accent w-16 shrink-0">
                           {e.event_type}
                         </span>
                         <span className={`text-[11px] w-20 shrink-0 ${e.is_guest ? 'text-text-muted italic' : 'text-text-primary'}`}>
@@ -492,7 +492,7 @@ export default function VolumeStatsTab({ adminKey, syncYear }) {
                         <span className="text-[11px] text-text-muted flex-1 truncate">
                           {e.mock_name || '—'}{mode}
                         </span>
-                        <span className="font-mono text-[10px] text-text-muted ml-auto shrink-0">
+                        <span className="font-mono text-[11px] text-text-muted ml-auto shrink-0">
                           {time.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{' '}
                           {time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                         </span>

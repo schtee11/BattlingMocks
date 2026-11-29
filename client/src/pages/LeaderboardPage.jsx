@@ -162,16 +162,16 @@ export default function LeaderboardPage() {
         <Card glass className="p-4 mb-4 flex items-center justify-between gap-3 flex-wrap">
           <div>
             <div className="caption text-accent">Your Standing</div>
-            <div className="font-display font-bold uppercase tracking-wide text-text-primary text-[18px] mt-1">
+            <div className="font-display font-bold text-text-primary text-[18px] mt-1">
               Rank #{myRow.rank} · {myRow.total_score} pts
             </div>
           </div>
           <div className="text-right">
-            <div className="caption text-[10px]">Percentile</div>
+            <div className="caption text-[11px]">Percentile</div>
             <div className="font-mono font-bold text-3xl tabular text-gold mt-1">
               {myRow.percentile}%
             </div>
-            <div className="text-[10.5px] text-text-muted mt-0.5">
+            <div className="text-[11px] text-text-muted mt-0.5">
               Higher than {myRow.percentile}% of scouts
             </div>
           </div>
@@ -215,9 +215,9 @@ export default function LeaderboardPage() {
                   <Avatar url={e.avatar_url} name={e.display_name} size="lg" />
                 </div>
                 <div className="caption">#{e.rank}</div>
-                <div className="font-display font-bold text-text-primary text-[18px] uppercase tracking-wide mt-1 truncate">
+                <div className="font-display font-bold text-text-primary text-[18px] mt-1 truncate">
                   {prettyName(e.display_name)}
-                  {me && <span className="ml-2 text-[10px] text-accent">YOU</span>}
+                  {me && <span className="ml-2 text-[11px] text-accent">YOU</span>}
                 </div>
                 <div className="font-mono font-bold text-4xl tabular text-gold mt-3">
                   {e.total_score}
@@ -307,7 +307,7 @@ export default function LeaderboardPage() {
                             {prettyName(e.display_name)}
                           </span>
                           {me && (
-                            <span className="font-display uppercase tracking-[0.14em] text-[9.5px] text-accent shrink-0">
+                            <span className="font-display uppercase tracking-[0.14em] text-[11px] text-accent shrink-0">
                               You
                             </span>
                           )}

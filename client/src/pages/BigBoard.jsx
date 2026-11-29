@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BRAND_NAME, SITE_DOMAIN } from '../lib/brand.js';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -96,7 +97,7 @@ const Top50ExportCard = forwardRef(function Top50ExportCard(
       {/* Header */}
       <div style={{ marginBottom: 24, borderBottom: `1px solid ${C.subtle}`, paddingBottom: 18 }}>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 3, textTransform: 'uppercase', color: C.accent, marginBottom: 6 }}>
-          MockDraft Showdown
+          {BRAND_NAME}
         </div>
         <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: 1, color: C.text }}>
           {boardTitle || 'My Big Board'} — Top 50
@@ -175,7 +176,7 @@ const Top50ExportCard = forwardRef(function Top50ExportCard(
 
       {/* Footer */}
       <div style={{ marginTop: 22, textAlign: 'center', fontSize: 10, color: C.muted, letterSpacing: 1 }}>
-        MOCKDRAFTSHOWDOWN.COM
+        {SITE_DOMAIN.toUpperCase()}
       </div>
     </div>
   );
@@ -400,11 +401,11 @@ function SortableBoardItem({ player, rank, onRemove }) {
           <rect x="9" y="10" width="3" height="3" rx="1" />
         </svg>
       </span>
-      <span className="font-mono text-[10px] text-text-muted w-5 shrink-0 text-right">{rank}</span>
+      <span className="font-mono text-[11px] text-text-muted w-5 shrink-0 text-right">{rank}</span>
       <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="xs" />
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-semibold truncate text-text-primary">{player.name}</div>
-        <div className="text-[10.5px] text-text-muted truncate">{player.school}</div>
+        <div className="text-[11px] text-text-muted truncate">{player.school}</div>
       </div>
       <PositionBadge position={player.position} />
       {/* stopPropagation prevents the row's drag listeners from firing when
@@ -433,13 +434,13 @@ function AvailablePlayerRow({ player, onAdd }) {
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAdd(player); } }}
     >
-      <span className="font-mono text-[10px] text-text-muted w-6 shrink-0 text-right">
+      <span className="font-mono text-[11px] text-text-muted w-6 shrink-0 text-right">
         {player.consensus_rank ?? ''}
       </span>
       <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="xs" />
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-semibold truncate text-text-primary">{player.name}</div>
-        <div className="text-[10.5px] text-text-muted truncate">{player.school}</div>
+        <div className="text-[11px] text-text-muted truncate">{player.school}</div>
       </div>
       <PositionBadge position={player.position} />
       <span
@@ -640,7 +641,7 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
                 {['ALL', ...POSITIONS].map((p) => <option key={p}>{p}</option>)}
               </select>
             </div>
-            <div className="text-[10px] text-text-muted px-1">
+            <div className="text-[11px] text-text-muted px-1">
               {available.length} available · {boardIds.size} ranked
             </div>
           </div>
@@ -674,7 +675,7 @@ function BoardEditor({ board, allPlayers, user, onSaved, onBack }) {
           mobileTab === 'board' ? 'flex' : 'hidden md:flex'
         }`}>
           <div className="px-3 pt-3 pb-2 shrink-0">
-            <div className="text-[10px] text-text-muted px-1">
+            <div className="text-[11px] text-text-muted px-1">
               {boardPlayers.length > 0
                 ? `${boardPlayers.length} ranked — hold & drag to reorder`
                 : 'Tap + on any prospect to add them to your board'}
@@ -764,7 +765,7 @@ function BoardListView({ boards, loading, user, onNew, onOpen, onDelete }) {
     <div className="max-w-2xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display text-2xl font-bold uppercase tracking-[0.12em] text-text-primary">
+          <h1 className="font-display text-2xl font-bold text-text-primary">
             My Big Boards
           </h1>
           <p className="text-text-secondary text-sm mt-1">

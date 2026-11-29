@@ -20,7 +20,7 @@ export default function PlayersTab({ adminKey, syncYear, players, refresh }) {
           <button
             key={id}
             onClick={() => setSub(id)}
-            className={`px-3 py-2 whitespace-nowrap border-b-2 transition font-display font-semibold text-[10px] uppercase tracking-[0.14em] ${
+            className={`px-3 py-2 whitespace-nowrap border-b-2 transition font-display font-semibold text-[11px] uppercase tracking-[0.14em] ${
               sub === id ? 'border-accent text-text-primary' : 'border-transparent text-text-muted hover:text-text-primary'
             }`}
           >

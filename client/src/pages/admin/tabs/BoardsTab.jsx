@@ -59,7 +59,7 @@ export default function BoardsTab({ adminKey }) {
             ].map(([label, value]) => (
               <Card key={label} className="p-3 text-center">
                 <div className="text-2xl font-bold font-display text-text-primary">{value}</div>
-                <div className="text-[10px] text-text-muted mt-0.5 uppercase tracking-wide">{label}</div>
+                <div className="text-[11px] text-text-muted mt-0.5 uppercase tracking-wide">{label}</div>
               </Card>
             ))}
           </div>
@@ -73,7 +73,7 @@ export default function BoardsTab({ adminKey }) {
               <div className="space-y-1.5">
                 {boardStats.topUsers.map((u, i) => (
                   <div key={u.display_name} className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
+                    <span className="font-mono text-[11px] text-text-muted w-5 text-right shrink-0">{i + 1}.</span>
                     <Avatar url={u.avatar_url} name={u.display_name} size="sm" />
                     <span className="text-xs font-medium text-text-primary flex-1 truncate">{u.display_name}</span>
                     <span className="text-[11px] text-text-muted shrink-0">
@@ -98,7 +98,7 @@ export default function BoardsTab({ adminKey }) {
                     const barW = maxDay > 0 ? Math.max((row.boards_created / maxDay) * 100, 3) : 0;
                     return (
                       <div key={row.day} className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] text-text-muted w-20 shrink-0">
+                        <span className="font-mono text-[11px] text-text-muted w-20 shrink-0">
                           {new Date(row.day + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                         </span>
                         <div className="flex-1 h-4 bg-bg-surface rounded-sm overflow-hidden">
@@ -107,7 +107,7 @@ export default function BoardsTab({ adminKey }) {
                             style={{ width: `${barW}%` }}
                           />
                         </div>
-                        <span className="font-mono text-[10px] text-text-muted w-6 text-right shrink-0">
+                        <span className="font-mono text-[11px] text-text-muted w-6 text-right shrink-0">
                           {row.boards_created}
                         </span>
                       </div>
@@ -134,8 +134,8 @@ export default function BoardsTab({ adminKey }) {
                       <Avatar url={b.avatar_url} name={b.display_name} size="sm" />
                       <span className="text-xs font-medium text-text-primary shrink-0 w-28 truncate">{b.display_name}</span>
                       <span className="text-xs text-text-secondary flex-1 truncate">{b.title || 'Untitled Board'}</span>
-                      <span className="text-[10px] text-text-muted shrink-0">{b.ranking_count} ranked</span>
-                      <span className="text-[10px] text-text-muted shrink-0 ml-2">
+                      <span className="text-[11px] text-text-muted shrink-0">{b.ranking_count} ranked</span>
+                      <span className="text-[11px] text-text-muted shrink-0 ml-2">
                         {wasEdited ? 'updated ' : 'created '}
                         {(wasEdited ? updated : created).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                       </span>

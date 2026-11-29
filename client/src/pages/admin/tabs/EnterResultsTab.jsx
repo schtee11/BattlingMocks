@@ -171,7 +171,7 @@ export default function EnterResultsTab({
             <div className="flex items-center gap-2">
               <h3 className="font-semibold text-text-primary">Draft-night auto-sync</h3>
               <span
-                className={`inline-flex items-center gap-1 text-[10px] font-display uppercase tracking-[0.14em] px-2 py-0.5 rounded-full ${
+                className={`inline-flex items-center gap-1 text-[11px] font-display uppercase tracking-[0.14em] px-2 py-0.5 rounded-full ${
                   pollStatus?.running
                     ? 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30'
                     : 'bg-white/5 text-text-muted ring-1 ring-border-subtle'
@@ -350,7 +350,7 @@ export default function EnterResultsTab({
                       />
                       <div className="flex-1 min-w-0">
                         <div className="text-text-primary truncate">{p.name}</div>
-                        <div className="text-[10.5px] text-text-muted truncate">{p.school}</div>
+                        <div className="text-[11px] text-text-muted truncate">{p.school}</div>
                       </div>
                       <PositionBadge position={p.position} />
                     </li>

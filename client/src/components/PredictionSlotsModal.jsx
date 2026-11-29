@@ -121,7 +121,7 @@ export function PredictionSlotsModal({ currentPicks, currentDraftOrder, filledCo
             <h2 className="font-display text-[14px] font-bold uppercase tracking-[0.1em] text-text-primary">
               Saved Predictions
             </h2>
-            <p className="text-[10px] text-text-muted">
+            <p className="text-[11px] text-text-muted">
               {loading ? '…' : `${slots.length}/${MAX_SLOTS} slots used`}
             </p>
           </div>
@@ -147,16 +147,16 @@ export function PredictionSlotsModal({ currentPicks, currentDraftOrder, filledCo
             <button
               onClick={handleSave}
               disabled={!canSave}
-              className="shrink-0 font-display text-[10px] font-bold uppercase tracking-[0.12em] bg-accent text-bg-deep rounded-md px-3 py-1.5 hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed"
+              className="shrink-0 font-display text-[11px] font-bold uppercase tracking-[0.12em] bg-accent text-bg-deep rounded-md px-3 py-1.5 hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {saving ? '…' : 'Save'}
             </button>
           </div>
           {filledCount === 0 && (
-            <p className="text-[10px] text-text-muted mt-1">Make at least one pick to save.</p>
+            <p className="text-[11px] text-text-muted mt-1">Make at least one pick to save.</p>
           )}
           {slots.length >= MAX_SLOTS && (
-            <p className="text-[10px] text-gold mt-1">Max {MAX_SLOTS} slots — delete one to save a new mock.</p>
+            <p className="text-[11px] text-gold mt-1">Max {MAX_SLOTS} slots — delete one to save a new mock.</p>
           )}
         </div>
 
@@ -184,14 +184,14 @@ export function PredictionSlotsModal({ currentPicks, currentDraftOrder, filledCo
                       <div className="font-display text-[12px] font-semibold text-text-primary truncate">
                         {slot.name}
                       </div>
-                      <div className="text-[10px] text-text-muted">
+                      <div className="text-[11px] text-text-muted">
                         {pickCount}/32 picks · {date}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         onClick={() => handleLoad(slot)}
-                        className="font-display text-[9px] font-bold uppercase tracking-wider text-accent border border-accent/30 rounded px-2 py-1 hover:bg-accent/10 transition"
+                        className="font-display text-[11px] font-bold uppercase tracking-wider text-accent border border-accent/30 rounded px-2 py-1 hover:bg-accent/10 transition"
                       >
                         Load
                       </button>
@@ -199,7 +199,7 @@ export function PredictionSlotsModal({ currentPicks, currentDraftOrder, filledCo
                         onClick={() => handleOverwrite(slot)}
                         disabled={filledCount === 0 || saving}
                         title="Overwrite with current picks"
-                        className="font-display text-[9px] font-bold uppercase tracking-wider text-text-secondary border border-border-subtle rounded px-2 py-1 hover:border-border-focus transition disabled:opacity-30"
+                        className="font-display text-[11px] font-bold uppercase tracking-wider text-text-secondary border border-border-subtle rounded px-2 py-1 hover:border-border-focus transition disabled:opacity-30"
                       >
                         Update
                       </button>
@@ -207,14 +207,14 @@ export function PredictionSlotsModal({ currentPicks, currentDraftOrder, filledCo
                         <button
                           onClick={() => handleDelete(slot.id)}
                           disabled={saving}
-                          className="font-display text-[9px] font-bold uppercase tracking-wider text-red-400 border border-red-400/40 rounded px-2 py-1 hover:bg-red-400/10 transition"
+                          className="font-display text-[11px] font-bold uppercase tracking-wider text-red-400 border border-red-400/40 rounded px-2 py-1 hover:bg-red-400/10 transition"
                         >
                           Confirm
                         </button>
                       ) : (
                         <button
                           onClick={() => setConfirmDeleteId(slot.id)}
-                          className="font-display text-[9px] font-bold uppercase tracking-wider text-text-muted border border-border-subtle rounded px-2 py-1 hover:text-red-400 hover:border-red-400/40 transition"
+                          className="font-display text-[11px] font-bold uppercase tracking-wider text-text-muted border border-border-subtle rounded px-2 py-1 hover:text-red-400 hover:border-red-400/40 transition"
                         >
                           Delete
                         </button>

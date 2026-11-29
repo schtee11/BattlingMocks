@@ -1,10 +1,11 @@
-# MockDraft Showdown
+# GM Desk
 
-Submit your 2027 NFL Round 1 mock draft and compete on a public leaderboard
-once the real results are entered.
+NFL front-office simulator at [gmdesk.net](https://gmdesk.net) (formerly MockDraft Showdown):
+7-round mock drafts with trades on a live projected order, prospect big boards, and a
+Round 1 prediction contest scored live on draft night.
 
 ## Stack
-- **Frontend:** React + Vite + Tailwind + React Router, dnd-kit, react-hot-toast, canvas-confetti
+- **Frontend:** React + Vite + Tailwind + React Router, dnd-kit, react-hot-toast
 - **Backend:** Node 20 + Express + `pg`
 - **Database:** PostgreSQL
 
@@ -37,6 +38,11 @@ The site runs one draft year at a time, set in **`server/src/config.js`** (`CURR
 - **Team needs / roster scores** — `team-needs-<year>.json`, `position-scores-<year>.json`. Editable in `/admin`.
 
 On every deploy, `npm run migrate` fills in whatever the current year is missing from those files (prospects, R1 order, placeholder R2–R7 order, needs, roster scores) and, the first time it sees a new year, unlocks submissions. It never overwrites data that already exists, so admin edits survive redeploys. Mocks, actual picks, boards and prediction slots are all tagged with `draft_year`, so last season's leaderboard stays available (`/api/leaderboard?year=2026`).
+
+### Weekly data refresh (during the season)
+- **Consensus big board** — export the CSV from NFL Mock Draft Database and upload it in `/admin` → **Player Ranks** with **Full board** checked (players who fell off are unranked, never deleted). To make it the default for fresh installs too: `node server/scripts/import-big-board.js <file.csv>` → commit `prospects-<year>.json`; the next deploy applies it once (keyed by file hash). Names match ignoring punctuation and Jr./II-style suffixes.
+- **Projected draft order** — `/admin` → **Draft Order** → scope **Projected** → Sync. Builds all 7 rounds from live ESPN standings plus every traded pick, scanned live from Wikipedia's "<year> NFL draft" article (fallback: `pick-trades-<year>.json`; put corrections under `manual` there). After the Super Bowl switch to the ESPN **R1** / **R2–R7** syncs (they include comp picks). `node server/scripts/sync-pick-trades.js` + `build-projected-order.js` refresh the committed files; a changed 224-pick `draft-order-<year>.json` is applied once on deploy unless an official order is already synced.
+- **Team needs** — `/admin` → **Draft Order** → **Derive from rosters** suggests each team's needs from ESPN depth charts (starter age, contract end, draft round / pay) with reasons; review, edit, Save. Never applied automatically. `node server/scripts/derive-team-needs.js` regenerates `team-needs-<year>.json` for fresh installs.
 
 ### Rolling over to a new season
 1. Add `prospects-`, `draft-order-`, `team-needs-` and `position-scores-<year>.json` under `server/src/data/`.

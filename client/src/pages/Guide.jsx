@@ -26,7 +26,7 @@ export default function Guide() {
       </header>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           What is an NFL mock draft?
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed">
@@ -41,13 +41,13 @@ export default function Guide() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Predictive vs. Team Mock — which should you pick?
         </h2>
         <div className="grid md:grid-cols-2 gap-4 mt-4">
           <div className="rounded-lg p-5 border border-border-subtle">
             <div className="caption text-accent mb-2">Predictive Mock</div>
-            <h3 className="font-display uppercase tracking-wide text-text-primary text-[15px]">
+            <h3 className="font-display text-text-primary text-[15px]">
               You predict the real draft
             </h3>
             <p className="text-text-secondary text-[13px] leading-relaxed mt-2">
@@ -63,7 +63,7 @@ export default function Guide() {
           </div>
           <div className="rounded-lg p-5 border border-border-subtle">
             <div className="caption text-accent mb-2">Team Mock</div>
-            <h3 className="font-display uppercase tracking-wide text-text-primary text-[15px]">
+            <h3 className="font-display text-text-primary text-[15px]">
               You GM a team through all 7 rounds
             </h3>
             <p className="text-text-secondary text-[13px] leading-relaxed mt-2">
@@ -83,11 +83,11 @@ export default function Guide() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           How live draft-night scoring works
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed mb-4">
-          Predictive mocks on MockDraft Showdown are scored pick by pick the moment
+          Predictive mocks on GM Desk are scored pick by pick the moment
           the real NFL Draft plays out. The tiers:
         </p>
         <ul className="text-[13.5px] text-text-secondary space-y-2 pl-4">
@@ -117,7 +117,7 @@ export default function Guide() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Trade strategy in a 7-round mock draft
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed">
@@ -148,7 +148,7 @@ export default function Guide() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Tips for a smarter NFL mock draft
         </h2>
         <ul className="text-[13.5px] text-text-secondary space-y-2 pl-4">
@@ -177,7 +177,7 @@ export default function Guide() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Frequently asked questions
         </h2>
         <div className="space-y-5 text-[13.5px]">

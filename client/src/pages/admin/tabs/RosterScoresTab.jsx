@@ -323,7 +323,7 @@ export default function RosterScoresTab({ adminKey }) {
                 Influence bot picks
               </span>
             </label>
-            <span className={`text-[10px] font-display uppercase tracking-[0.14em] ${enabled ? 'text-emerald-300' : 'text-text-muted'}`}>
+            <span className={`text-[11px] font-display uppercase tracking-[0.14em] ${enabled ? 'text-emerald-300' : 'text-text-muted'}`}>
               {enabled ? 'On' : 'Off'}
             </span>
           </div>
@@ -334,7 +334,7 @@ export default function RosterScoresTab({ adminKey }) {
         </div>
 
         {/* Legend */}
-        <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-text-muted font-mono">
+        <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-text-muted font-mono">
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-emerald-500/40" /> 9–10 Elite</span>
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-emerald-500/20" /> 7–8 Starter</span>
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-yellow-500/20" /> 5–6 Average</span>
@@ -397,15 +397,15 @@ export default function RosterScoresTab({ adminKey }) {
               {POSITIONS.map(([code, label, full]) => (
                 <th
                   key={code}
-                  className="px-1 py-2 font-display text-center text-[10px] tracking-wide"
+                  className="px-1 py-2 font-display text-center text-[11px] tracking-wide"
                   title={full}
                 >
                   {label}
                 </th>
               ))}
-              <th className="px-2 py-2 font-display text-center text-[10px]">Off</th>
-              <th className="px-2 py-2 font-display text-center text-[10px]">Def</th>
-              <th className="px-2 py-2 font-display text-center text-[10px]">Overall</th>
+              <th className="px-2 py-2 font-display text-center text-[11px]">Off</th>
+              <th className="px-2 py-2 font-display text-center text-[11px]">Def</th>
+              <th className="px-2 py-2 font-display text-center text-[11px]">Overall</th>
             </tr>
           </thead>
           <tbody>

@@ -59,7 +59,7 @@ export default function Join() {
       <div className="max-w-md mx-auto px-4 py-20 route-fade">
         <Card glass className="p-7 text-center">
           <div className="caption text-accent">Welcome back</div>
-          <div className="text-text-primary font-display text-2xl mt-1 mb-4 uppercase">
+          <div className="text-text-primary font-display text-2xl mt-1 mb-4">
             {prettyName(user.display_name)}
           </div>
           <Link to="/draft">
@@ -95,7 +95,7 @@ export default function Join() {
         </a>
 
         {/* "or" divider between provider buttons */}
-        <div className="flex items-center gap-3 my-3 text-text-muted text-[10px] uppercase tracking-[0.18em]">
+        <div className="flex items-center gap-3 my-3 text-text-muted text-[11px] uppercase tracking-[0.18em]">
           <div className="flex-1 h-px bg-border-subtle" />
           or
           <div className="flex-1 h-px bg-border-subtle" />

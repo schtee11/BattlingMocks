@@ -134,7 +134,7 @@ export default function Live() {
           </h1>
           {!isLive && (
             <div className="text-right">
-              <div className="caption text-[10px]">Kickoff in</div>
+              <div className="caption text-[11px]">Kickoff in</div>
               <div className="mt-1">
                 <CountdownTimer target={DRAFT_START} compact />
               </div>
@@ -175,8 +175,8 @@ export default function Live() {
         <Card glass className="px-5 py-4 mb-5">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <div className="caption text-[10px]">Your Mock</div>
-              <div className="font-display font-bold uppercase tracking-wide text-text-primary text-[16px]">
+              <div className="caption text-[11px]">Your Mock</div>
+              <div className="font-display font-bold text-text-primary text-[16px]">
                 {myMock.display_name}
               </div>
             </div>
@@ -286,7 +286,7 @@ export default function Live() {
                 )}
                 {actual && match.slotState !== 'pending' && (
                   <div className="shrink-0 text-right">
-                    <div className="caption text-[9px]" style={{ color }}>
+                    <div className="caption text-[11px]" style={{ color }}>
                       {match.slotState === 'exact'
                         ? 'Exact'
                         : match.slotState === 'close'
@@ -386,15 +386,15 @@ function YourLiveSummary({ mock, actuals }) {
   return (
     <div className="flex items-center gap-4">
       <div className="text-right">
-        <div className="caption text-[9px]">Exact</div>
+        <div className="caption text-[11px]">Exact</div>
         <div className="font-mono font-bold text-[18px] tabular text-green-400">{exact}</div>
       </div>
       <div className="text-right">
-        <div className="caption text-[9px]">Close</div>
+        <div className="caption text-[11px]">Close</div>
         <div className="font-mono font-bold text-[18px] tabular text-gold">{close}</div>
       </div>
       <div className="text-right">
-        <div className="caption text-[9px]">Running</div>
+        <div className="caption text-[11px]">Running</div>
         <div className="font-mono font-bold text-[22px] tabular text-accent">{running}</div>
       </div>
     </div>

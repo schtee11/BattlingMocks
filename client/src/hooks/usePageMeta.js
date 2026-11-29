@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { BRAND_NAME, SITE_DOMAIN } from '../lib/brand.js';
 
 // Lightweight document meta updater. Sets document.title and optionally
 // updates the meta description + og:title + og:description tags so each
@@ -7,13 +8,13 @@ import { useEffect } from 'react';
 // Usage:
 //   usePageMeta({ title: 'Leaderboard', description: 'See the live standings' });
 //
-// Title is automatically suffixed with " · MockDraft Showdown" unless the
+// Title is automatically suffixed with " · <BRAND_NAME>" unless the
 // caller passes suffix: false (e.g. the homepage uses a custom full title).
-const SITE_ORIGIN = 'https://mockdraftshowdown.com';
+const SITE_ORIGIN = `https://${SITE_DOMAIN}`;
 
 export function usePageMeta({ title, description, suffix = true, path } = {}) {
   useEffect(() => {
-    const fullTitle = title ? (suffix ? `${title} · MockDraft Showdown` : title) : null;
+    const fullTitle = title ? (suffix ? `${title} · ${BRAND_NAME}` : title) : null;
     if (fullTitle) document.title = fullTitle;
 
     if (description) {

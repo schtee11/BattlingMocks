@@ -1,70 +1,58 @@
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* =========================================================================
-   THEME TOKENS
-   Each color is declared twice:
-     - as a hex form  ( --x )         for direct use in CSS / inline styles
-     - as an rgb triplet ( --x-rgb )  so Tailwind's <alpha-value> syntax works
-   Default = dark. [data-theme="light"] overrides everything.
+   THEME TOKENS (2027 redesign — front-office / analytics)
+   Graphite surfaces, one muted accent, semantic status colors.
+   Each color is declared as hex (--x) and as an rgb triplet (--x-rgb) so
+   Tailwind's <alpha-value> syntax works. Default = dark.
    ========================================================================= */
 
 :root, [data-theme="dark"] {
-  /* backgrounds */
-  --bg-deep: #04080f;
-  --bg-surface: #0b1120;
-  --bg-elevated: #111d35;
-  --bg-glass: rgba(15, 25, 50, 0.7);
-  --bg-deep-rgb: 4 8 15;
-  --bg-surface-rgb: 11 17 32;
-  --bg-elevated-rgb: 17 29 53;
+  --bg-deep: #0d1015;
+  --bg-surface: #14181f;
+  --bg-elevated: #1a1f28;
+  --bg-glass: #14181f;
+  --bg-deep-rgb: 13 16 21;
+  --bg-surface-rgb: 20 24 31;
+  --bg-elevated-rgb: 26 31 40;
 
-  /* borders */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-focus: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-focus: rgba(255, 255, 255, 0.14);
 
-  /* text */
-  --text-primary: #f0f4fc;
-  --text-secondary: #7a8ba8;
-  --text-muted: #4a5568;
-  --text-primary-rgb: 240 244 252;
+  --text-primary: #e7eaf0;
+  --text-secondary: #a1aab8;
+  --text-muted: #6f7988;
+  --text-primary-rgb: 231 234 240;
 
-  /* accents */
-  --accent: #00e5ff;
-  --accent-glow: rgba(0, 229, 255, 0.15);
-  --accent-rgb: 0 229 255;
+  --accent: #6b9cf5;
+  --accent-glow: rgba(107, 156, 245, 0.12);
+  --accent-rgb: 107 156 245;
+  --on-accent: #0d1015;
 
-  --gold: #fbbf24;
-  --gold-glow: rgba(251, 191, 36, 0.15);
-  --gold-rgb: 251 191 36;
+  --gold: #d4a23c;
+  --gold-glow: rgba(212, 162, 60, 0.12);
+  --gold-rgb: 212 162 60;
 
-  /* gradients */
-  --gradient-accent: linear-gradient(90deg, #00e5ff 0%, #0070f3 100%);
-  --gradient-gold: linear-gradient(90deg, #fbbf24 0%, #f97316 100%);
+  /* "Gradients" are flat fills now; kept as vars so bg-gradient-* still works. */
+  --gradient-accent: linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb)));
+  --gradient-gold: linear-gradient(rgb(var(--gold-rgb)), rgb(var(--gold-rgb)));
 
-  /* atmosphere / component-specific */
-  --nav-bg: rgba(4, 8, 15, 0.65);
-  --card-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 20px 40px -24px rgba(0,0,0,0.8);
-  --atmosphere-image:
-    radial-gradient(ellipse 1200px 560px at 50% -5%, rgba(0, 229, 255, 0.08) 0%, transparent 55%),
-    radial-gradient(ellipse 900px 500px at 80% 110%, rgba(251, 191, 36, 0.04) 0%, transparent 60%),
-    linear-gradient(180deg, #04080f 0%, #060d1a 60%, #04080f 100%);
-  --noise-opacity: 0.035;
-  --noise-blend: overlay;
+  --nav-bg: #0d1015;
+  --card-shadow: none;
+  --pop-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.6);
 
-  /* semantic status colors */
-  --warn-bg: rgba(146, 64, 14, 0.18);
-  --warn-border: rgba(180, 83, 9, 0.4);
-  --warn-text: #fcd34d;
-  --error-bg: rgba(127, 29, 29, 0.18);
-  --error-border: rgba(185, 28, 28, 0.4);
-  --error-text: #fca5a5;
-  --success-text: #34d399;
+  --warn-bg: rgba(212, 162, 60, 0.1);
+  --warn-border: rgba(212, 162, 60, 0.35);
+  --warn-text: #e3bb66;
+  --error-bg: rgba(220, 80, 80, 0.1);
+  --error-border: rgba(220, 80, 80, 0.35);
+  --error-text: #f08a8a;
+  --success-text: #4cc38a;
 
-  /* position colors (same in both themes — they already contrast well) */
   --pos-qb: #ef4444;
   --pos-rb: #22d3ee;
   --pos-wr: #3b82f6;
@@ -79,52 +67,47 @@
 }
 
 [data-theme="light"] {
-  --bg-deep: #f0f2f7;
+  --bg-deep: #f4f5f7;
   --bg-surface: #ffffff;
-  --bg-elevated: #f8f9fc;
-  --bg-glass: rgba(255, 255, 255, 0.8);
-  --bg-deep-rgb: 240 242 247;
+  --bg-elevated: #f9fafb;
+  --bg-glass: #ffffff;
+  --bg-deep-rgb: 244 245 247;
   --bg-surface-rgb: 255 255 255;
-  --bg-elevated-rgb: 248 249 252;
+  --bg-elevated-rgb: 249 250 251;
 
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-focus: rgba(0, 0, 0, 0.12);
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-focus: rgba(15, 23, 42, 0.18);
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --text-primary-rgb: 15 23 42;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-primary-rgb: 17 24 39;
 
-  --accent: #0891b2;
-  --accent-glow: rgba(8, 145, 178, 0.1);
-  --accent-rgb: 8 145 178;
+  --accent: #1f5fd1;
+  --accent-glow: rgba(31, 95, 209, 0.08);
+  --accent-rgb: 31 95 209;
+  --on-accent: #ffffff;
 
-  --gold: #d97706;
-  --gold-glow: rgba(217, 119, 6, 0.1);
-  --gold-rgb: 217 119 6;
+  --gold: #a86f0c;
+  --gold-glow: rgba(168, 111, 12, 0.08);
+  --gold-rgb: 168 111 12;
 
-  --gradient-accent: linear-gradient(90deg, #0891b2 0%, #0369a1 100%);
-  --gradient-gold: linear-gradient(90deg, #d97706 0%, #c2410c 100%);
+  --gradient-accent: linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb)));
+  --gradient-gold: linear-gradient(rgb(var(--gold-rgb)), rgb(var(--gold-rgb)));
 
-  --nav-bg: rgba(255, 255, 255, 0.75);
-  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
-  --atmosphere-image:
-    radial-gradient(ellipse 1200px 560px at 50% -5%, rgba(8, 145, 178, 0.06) 0%, transparent 55%),
-    radial-gradient(ellipse 900px 500px at 80% 110%, rgba(217, 119, 6, 0.04) 0%, transparent 60%),
-    linear-gradient(180deg, #f0f2f7 0%, #e9edf4 60%, #f0f2f7 100%);
-  --noise-opacity: 0.02;
-  --noise-blend: multiply;
+  --nav-bg: #ffffff;
+  --card-shadow: none;
+  --pop-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.25);
 
-  --warn-bg: rgba(253, 230, 138, 0.45);
-  --warn-border: rgba(180, 83, 9, 0.25);
-  --warn-text: #92400e;
-  --error-bg: rgba(254, 202, 202, 0.5);
+  --warn-bg: rgba(168, 111, 12, 0.08);
+  --warn-border: rgba(168, 111, 12, 0.3);
+  --warn-text: #8a5a06;
+  --error-bg: rgba(185, 28, 28, 0.06);
   --error-border: rgba(185, 28, 28, 0.3);
   --error-text: #991b1b;
   --success-text: #047857;
 }
 
-/* Status banner shared styles — use semantic CSS vars so light/dark work */
 .banner-warn {
   background: var(--warn-bg);
   border-color: var(--warn-border) !important;
@@ -137,34 +120,23 @@
 }
 
 /* =========================================================================
-   BASE STYLES
+   BASE
    ========================================================================= */
+
+:root { --nav-h: 48px; } /* navbar height; fixed layouts offset by this */
 
 html, body, #root { height: 100%; }
 html { color-scheme: dark; }
 html[data-theme="light"] { color-scheme: light; }
 
-/* Scale up on large monitors.
-   zoom on html scales everything (px, rem, fixed sizes) uniformly.
-   IMPORTANT: do NOT add `height: calc(100% / 1.25)` here. The `zoom` property
-   already rescales percentage heights inside the zoomed coordinate space,
-   so a manual `/ 1.25` applies the scale factor twice — html renders at
-   only 80% of viewport and everything below the h-full chain appears cut
-   off on 1440p+ displays. Default `height: 100%` (inherited from the
-   shared rule above) is correct. */
-@media (min-width: 1440px) {
-  html {
-    zoom: 1.25;
-  }
-}
-
 body {
   font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
   color: var(--text-primary);
   background-color: var(--bg-deep);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color 200ms ease, color 200ms ease;
+  font-feature-settings: 'tnum' 1; /* aligned figures everywhere */
 }
 
 /* Lock scroll while a drag is in flight. */
@@ -173,121 +145,94 @@ body.dragging {
   touch-action: none;
 }
 
-/* Background atmosphere + noise */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background-image: var(--atmosphere-image);
-}
-
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--noise-opacity);
-  background-image:
-    linear-gradient(to right, currentColor 1px, transparent 1px),
-    linear-gradient(to bottom, currentColor 1px, transparent 1px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 64px 64px, 64px 64px, 180px 180px;
-  mix-blend-mode: var(--noise-blend);
-}
-
-/* Scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border-focus); border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: var(--border-focus); opacity: 0.8; }
+::-webkit-scrollbar-thumb { background: var(--border-focus); border-radius: 5px; }
 
-/* Focus */
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
+  outline: 2px solid rgb(var(--accent-rgb));
+  outline-offset: 1px;
+  border-radius: 3px;
 }
 
 /* =========================================================================
-   TYPOGRAPHY HELPERS
+   TYPOGRAPHY
+   Scale: 12 / 13 / 14 / 16 / 20 / 24. Nothing below 11px.
    ========================================================================= */
 
-.font-display { font-family: 'Oswald', ui-sans-serif, system-ui, sans-serif; }
+.font-display { font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif; }
 .font-mono    { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
 
+/* Page / section titles. Sentence case, no shouting. */
 .display-xl {
-  font-family: 'Oswald', sans-serif;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-transform: none;
 }
 
+/* Small label above a value or section (table headers, stat labels). */
 .caption {
-  font-family: 'Oswald', sans-serif;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
-  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-weight: 600;
   font-size: 11px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
-/* Glass panel */
+/* Legacy "glass" panel — now a flat surface. */
 .glass {
-  background: var(--bg-glass);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  box-shadow: var(--card-shadow);
 }
+
+.tabular { font-variant-numeric: tabular-nums; }
 
 /* =========================================================================
-   ANIMATIONS (opacity / transform / box-shadow only — GPU-friendly)
-   Note: .route-fade and .stagger use OPACITY ONLY to avoid establishing a
-   containing block on their descendants (would break dnd-kit DragOverlay).
+   DATA TABLE  (<table class="data-table">)
+   Dense rows, sticky header, right-aligned numerics via .num.
    ========================================================================= */
 
-.route-fade { animation: routeFade 260ms ease-out both; }
-@keyframes routeFade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-focus);
+  white-space: nowrap;
 }
+.data-table tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+.data-table tbody tr:hover td { background: rgb(var(--text-primary-rgb) / 0.03); }
+.data-table .num { text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12.5px; }
+.data-table th.num { font-family: inherit; }
+
+/* =========================================================================
+   MOTION
+   Functional only (drawers). Decorative entrance animations are retired;
+   .route-fade / .stagger are kept as no-ops for existing markup.
+   ========================================================================= */
+
+.route-fade { }
+.stagger > * { }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(24px); }
+  from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.drawer-slide-up { animation: slideUp 260ms ease-out both; }
+.drawer-slide-up { animation: slideUp 180ms ease-out both; }
 
-/* Stagger — opacity only. Capped at 20 items; anything beyond appears instantly. */
-.stagger > * { opacity: 0; animation: stagIn 320ms ease-out forwards; }
-@keyframes stagIn { to { opacity: 1; } }
-.stagger > *:nth-child(1)  { animation-delay:   0ms; }
-.stagger > *:nth-child(2)  { animation-delay:  20ms; }
-.stagger > *:nth-child(3)  { animation-delay:  40ms; }
-.stagger > *:nth-child(4)  { animation-delay:  60ms; }
-.stagger > *:nth-child(5)  { animation-delay:  80ms; }
-.stagger > *:nth-child(6)  { animation-delay: 100ms; }
-.stagger > *:nth-child(7)  { animation-delay: 120ms; }
-.stagger > *:nth-child(8)  { animation-delay: 140ms; }
-.stagger > *:nth-child(9)  { animation-delay: 160ms; }
-.stagger > *:nth-child(10) { animation-delay: 180ms; }
-.stagger > *:nth-child(11) { animation-delay: 200ms; }
-.stagger > *:nth-child(12) { animation-delay: 220ms; }
-.stagger > *:nth-child(13) { animation-delay: 240ms; }
-.stagger > *:nth-child(14) { animation-delay: 260ms; }
-.stagger > *:nth-child(15) { animation-delay: 280ms; }
-.stagger > *:nth-child(16) { animation-delay: 300ms; }
-.stagger > *:nth-child(17) { animation-delay: 320ms; }
-.stagger > *:nth-child(18) { animation-delay: 340ms; }
-.stagger > *:nth-child(19) { animation-delay: 360ms; }
-.stagger > *:nth-child(20) { animation-delay: 380ms; }
-.stagger > *:nth-child(n+21) { animation-delay: 380ms; }
-
-/* GPU hints for elements that animate frequently */
 .will-anim { will-change: transform; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -296,5 +241,3 @@ body::after {
     transition-duration: 0.01ms !important;
   }
 }
-
-.tabular { font-variant-numeric: tabular-nums; }

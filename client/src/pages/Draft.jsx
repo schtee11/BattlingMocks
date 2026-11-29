@@ -691,16 +691,6 @@ export default function Draft() {
       toast.success('Mock submitted!');
       setSubmitted(true);
       setShowConfirm(false);
-      // Dynamic import — keeps confetti out of the initial Draft chunk
-      import('canvas-confetti').then(({ default: confetti }) => {
-        confetti({
-          particleCount: 140,
-          spread: 80,
-          startVelocity: 55,
-          origin: { y: 0.75 },
-          colors: ['#00e5ff', '#fbbf24', '#3b82f6', '#f97316'],
-        });
-      });
     } catch (e) { toast.error(e.message); }
     finally { setBusy(false); }
   }
@@ -820,7 +810,7 @@ export default function Draft() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4 min-w-0">
             <div className="min-w-0">
-              <div className="caption text-accent text-[10px]">War Room · {CURRENT_DRAFT_YEAR}</div>
+              <div className="caption text-accent text-[11px]">War Room · {CURRENT_DRAFT_YEAR}</div>
               <h1 className="font-display font-bold text-[22px] text-text-primary leading-none mt-0.5">
                 Build Your Mock
               </h1>
@@ -829,7 +819,7 @@ export default function Draft() {
             <div className="flex rounded-lg border border-border-subtle overflow-hidden shrink-0">
               <button
                 onClick={() => switchMode('competition')}
-                className={`font-display text-[10px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition ${
+                className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition ${
                   isCompetition
                     ? 'bg-accent text-bg-deep'
                     : 'text-text-muted hover:text-text-primary'
@@ -839,7 +829,7 @@ export default function Draft() {
               </button>
               <button
                 onClick={() => switchMode('prediction')}
-                className={`font-display text-[10px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition ${
+                className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 transition ${
                   isPrediction
                     ? 'bg-accent text-bg-deep'
                     : 'text-text-muted hover:text-text-primary'
@@ -852,7 +842,7 @@ export default function Draft() {
           <div className="flex items-center gap-4 flex-wrap">
             {onClockSlot && !locked && (
               <div className="text-right">
-                <div className="caption text-[9px]">On the clock</div>
+                <div className="caption text-[11px]">On the clock</div>
                 <div className="font-display font-bold uppercase tracking-wide text-text-primary text-[12px] mt-0.5">
                   Pick <span className="text-accent">{onClockSlot}</span>
                   {orderByPick.get(onClockSlot) && (
@@ -863,7 +853,7 @@ export default function Draft() {
             )}
             {!locked && (
               <div className="text-right">
-                <div className="caption text-[9px]">Deadline</div>
+                <div className="caption text-[11px]">Deadline</div>
                 <div className="mt-0.5">
                   <CountdownTimer target={DRAFT_START} compact />
                 </div>
@@ -871,7 +861,7 @@ export default function Draft() {
             )}
             {!locked && userBoards.length > 0 && (
               <div className="text-right">
-                <div className="caption text-[9px]">Prospect Board</div>
+                <div className="caption text-[11px]">Prospect Board</div>
                 {filledCount > 0 ? (
                   <div className="text-[11px] text-text-muted mt-0.5">
                     {selectedBoardId
@@ -920,7 +910,7 @@ export default function Draft() {
         <div
           ref={mobileContainerRef}
           className="md:hidden fixed inset-x-0 z-10 flex flex-col p-2"
-          style={{ top: '56px', bottom: '76px' }}
+          style={{ top: 'var(--nav-h)', bottom: '76px' }}
         >
           {/* TOP PANEL — Your Board */}
           <Card
@@ -943,13 +933,13 @@ export default function Draft() {
               aria-label={topCollapsed ? 'Expand board' : 'Collapse board'}
             >
               <div className="flex items-center gap-2">
-                <span className="caption text-[10px]">Your Board</span>
+                <span className="caption text-[11px]">Your Board</span>
                 <span className="font-mono text-[11px] text-text-muted tabular">
                   <span className={complete ? 'text-accent' : 'text-gold'}>{filledCount}</span>
                   <span>/32</span>
                 </span>
                 {confidentSlots.size > 0 && (
-                  <span className="font-mono text-[10px] text-gold tabular">
+                  <span className="font-mono text-[11px] text-gold tabular">
                     ★ {confidentSlots.size}/{MAX_CONFIDENCE_PICKS}
                   </span>
                 )}
@@ -1013,12 +1003,12 @@ export default function Draft() {
                             <div className="text-text-primary font-semibold truncate text-[13px]">{player.name}</div>
                             <PositionBadge position={player.position} />
                           </div>
-                          <div className="text-[10px] text-text-muted truncate">{player.school}</div>
+                          <div className="text-[11px] text-text-muted truncate">{player.school}</div>
                         </div>
                       </>
                     ) : (
                       <div className="flex-1 min-w-0">
-                        <div className="caption text-[9px] text-text-muted truncate">{team?.team || '—'}</div>
+                        <div className="caption text-[11px] text-text-muted truncate">{team?.team || '—'}</div>
                         <div className="text-[12px] text-text-secondary truncate">
                           {isActive ? 'On the clock — pick a player below' : (team?.team_name || 'Empty')}
                         </div>
@@ -1111,7 +1101,7 @@ export default function Draft() {
               aria-label={bottomCollapsed ? 'Expand prospects' : 'Collapse prospects'}
             >
               <div className="flex items-center gap-2">
-                <span className="caption text-[10px]">Available Players</span>
+                <span className="caption text-[11px]">Available Players</span>
                 <span className="font-mono text-[11px] text-text-muted tabular">
                   {filteredProspects.length}
                 </span>
@@ -1162,7 +1152,7 @@ export default function Draft() {
             {/* Pick slots */}
             <Card glass className="p-3 flex flex-col overflow-hidden min-h-0">
               <div className="flex items-center justify-between mb-3 px-1 shrink-0">
-                <h2 className="font-display font-bold text-[15px] uppercase tracking-[0.18em] text-text-primary">
+                <h2 className="font-display font-bold text-[15px] text-text-primary">
                   Round 1 — {CURRENT_DRAFT_YEAR}
                 </h2>
                 <div className="flex gap-1">
@@ -1253,7 +1243,7 @@ export default function Draft() {
         <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center gap-4">
           <div className="flex-1 min-w-0 flex items-center gap-3">
             <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between text-[10px] mb-1">
+              <div className="flex items-center justify-between text-[11px] mb-1">
                 <span className="caption">Progress</span>
                 <span className="font-mono tabular text-text-secondary">
                   <span className={complete ? 'text-accent' : 'text-gold'}>{filledCount}</span>
@@ -1348,7 +1338,7 @@ export default function Draft() {
           <div className="flex rounded-lg border border-border-subtle overflow-hidden">
             <button
               onClick={() => switchMode('competition')}
-              className={`font-display text-[9px] font-bold uppercase tracking-[0.1em] px-3 py-1 transition ${
+              className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1 transition ${
                 isCompetition ? 'bg-accent text-bg-deep' : 'text-text-muted'
               }`}
             >
@@ -1356,7 +1346,7 @@ export default function Draft() {
             </button>
             <button
               onClick={() => switchMode('prediction')}
-              className={`font-display text-[9px] font-bold uppercase tracking-[0.1em] px-3 py-1 transition ${
+              className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1 transition ${
                 isPrediction ? 'bg-accent text-bg-deep' : 'text-text-muted'
               }`}
             >
@@ -1515,14 +1505,14 @@ function ProspectListInner({
             {['ALL', ...POSITIONS].map((p) => <option key={p}>{p}</option>)}
           </select>
         </div>
-        <div className="flex items-center justify-between text-[10.5px] px-1">
-          <span className="caption text-[9.5px]">
+        <div className="flex items-center justify-between text-[11px] px-1">
+          <span className="caption text-[11px]">
             {filtered.length} available · {used.size} drafted
           </span>
           <div className="inline-flex rounded-lg bg-bg-deep/60 border border-border-subtle p-0.5">
             <button
               onClick={() => setView('bigboard')}
-              className={`px-3 py-1 rounded-md font-display text-[10px] uppercase tracking-[0.14em] transition ${
+              className={`px-3 py-1 rounded-md font-display text-[11px] uppercase tracking-[0.14em] transition ${
                 view === 'bigboard' ? 'bg-accent text-bg-deep' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -1530,7 +1520,7 @@ function ProspectListInner({
             </button>
             <button
               onClick={() => setView('byposition')}
-              className={`px-3 py-1 rounded-md font-display text-[10px] uppercase tracking-[0.14em] transition ${
+              className={`px-3 py-1 rounded-md font-display text-[11px] uppercase tracking-[0.14em] transition ${
                 view === 'byposition' ? 'bg-accent text-bg-deep' : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -1586,7 +1576,7 @@ function ProspectListInner({
             <li key={pos} className="space-y-1.5">
               <div className="flex items-center gap-2 mt-1 mb-1 px-1">
                 <PositionBadge position={pos} />
-                <span className="caption text-[9.5px]">{list.length}</span>
+                <span className="caption text-[11px]">{list.length}</span>
               </div>
               <ul className="space-y-1.5">
                 {list.map((p) => (

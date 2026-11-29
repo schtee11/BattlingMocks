@@ -46,7 +46,7 @@ function ProspectCardInner({ player, used, selected, onClick, onDraft, onClockSl
       aria-label={`${player.name}, ${player.position}, ${player.school}`}
     >
       <div className="flex items-center gap-2">
-        <div className="font-mono text-[10px] text-text-muted w-5 shrink-0 text-right">
+        <div className="font-mono text-[11px] text-text-muted w-5 shrink-0 text-right">
           {player.rank ?? ''}
         </div>
         <PlayerHeadshot
@@ -59,7 +59,7 @@ function ProspectCardInner({ player, used, selected, onClick, onDraft, onClockSl
           <div className={`text-[13.5px] font-semibold truncate ${used ? 'line-through text-text-muted' : 'text-text-primary'}`}>
             {player.name}
           </div>
-          <div className="text-[10.5px] text-text-muted truncate">{player.school}</div>
+          <div className="text-[11px] text-text-muted truncate">{player.school}</div>
         </div>
         <PositionBadge position={player.position} muted={used} />
         {!used && onDraft && onClockSlot && (
@@ -68,7 +68,7 @@ function ProspectCardInner({ player, used, selected, onClick, onDraft, onClockSl
             onPointerDown={(e) => e.stopPropagation()}
             onClick={handleDraftClick}
             title={`Draft to Pick ${onClockSlot}`}
-            className="ml-1 hidden sm:inline-flex opacity-0 group-hover:opacity-100 transition-opacity font-display font-semibold text-[9.5px] uppercase tracking-[0.12em] px-2 py-1 rounded-md text-bg-deep"
+            className="ml-1 hidden sm:inline-flex opacity-0 group-hover:opacity-100 transition-opacity font-display font-semibold text-[11px] uppercase tracking-[0.12em] px-2 py-1 rounded-md text-bg-deep"
             style={{ background: 'var(--gradient-accent)', boxShadow: '0 0 14px -4px rgba(0,229,255,0.6)' }}
           >
             Draft →{onClockSlot}

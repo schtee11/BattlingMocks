@@ -48,8 +48,8 @@ export function CountdownTimer({ target, label, onExpire, compact = false }) {
     ? 'font-mono font-bold text-xl md:text-2xl tabular text-text-primary leading-none'
     : 'font-mono font-bold text-4xl md:text-5xl tabular text-text-primary leading-none';
   const labelClass = compact
-    ? 'caption mt-0.5 text-[9px]'
-    : 'caption mt-2 text-[10px]';
+    ? 'caption mt-0.5 text-[11px]'
+    : 'caption mt-2 text-[11px]';
 
   return (
     <div className="text-center">

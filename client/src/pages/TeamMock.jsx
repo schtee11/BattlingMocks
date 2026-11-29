@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
+import { BRAND_NAME, SITE_DOMAIN } from '../lib/brand.js';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 // Lazy-loaded on first export to keep the initial chunk small
@@ -74,20 +75,20 @@ function TeamPicker({ onSelect, draftOrder, onRefresh }) {
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <div className="text-center mb-8">
-        <h1 className="font-display text-3xl font-bold uppercase tracking-[0.12em] text-text-primary mb-2">
+        <h1 className="font-display text-3xl font-bold text-text-primary mb-2">
           Team Mock Draft
         </h1>
         <p className="text-text-secondary text-sm max-w-md mx-auto leading-relaxed">
           Pick your team. You'll draft all their picks across all 7 rounds.
           Bots fill every other team using BPA + team needs.
         </p>
-        <div className="mt-3 flex items-center justify-center gap-2 text-[10px] font-mono text-text-muted">
+        <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-mono text-text-muted">
           <span>
             {totalPicks} picks loaded · rounds [{roundsLoaded.join(', ') || '—'}]
           </span>
           <button
             onClick={onRefresh}
-            className="font-display font-semibold uppercase tracking-[0.12em] text-[9.5px] text-accent hover:brightness-125 transition"
+            className="font-display font-semibold uppercase tracking-[0.12em] text-[11px] text-accent hover:brightness-125 transition"
           >
             Refresh
           </button>
@@ -101,7 +102,7 @@ function TeamPicker({ onSelect, draftOrder, onRefresh }) {
             className="flex flex-col items-center gap-1.5 p-2 rounded-xl border border-border-subtle bg-bg-surface/40 hover:border-accent/60 hover:bg-accent/[0.05] hover:-translate-y-[2px] transition-all duration-150 group"
           >
             <TeamLogo abbr={t.abbr} size="lg" />
-            <span className="font-display font-semibold text-[9.5px] uppercase tracking-[0.1em] text-text-muted group-hover:text-text-primary transition-colors">
+            <span className="font-display font-semibold text-[11px] uppercase tracking-[0.1em] text-text-muted group-hover:text-text-primary transition-colors">
               {t.abbr}
             </span>
           </button>
@@ -196,10 +197,10 @@ function SavedView({ savedMock, players, draftOrder = [], onRestart }) {
           <TeamLogo abbr={userTeam} size="xl" className="hidden sm:block" />
           <TeamLogo abbr={userTeam} size="lg" className="sm:hidden" />
           <div>
-            <div className="font-display text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+            <div className="font-display text-[11px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
               Team Mock · {userTeam}
             </div>
-            <h2 className="font-display text-2xl sm:text-4xl font-bold uppercase tracking-[0.08em] text-text-primary leading-tight">
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-text-primary leading-tight">
               {savedMock.title || `${userTeam} Team Mock`}
             </h2>
             <p className="text-text-secondary text-xs sm:text-sm mt-1">
@@ -235,7 +236,7 @@ function SavedView({ savedMock, players, draftOrder = [], onRestart }) {
                 {savedGrade.letter}
               </div>
               <div>
-                <div className="font-display text-[9px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+                <div className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
                   Grade
                 </div>
                 <div className="font-mono text-[13px] font-bold text-text-primary leading-tight">
@@ -281,7 +282,7 @@ function SavedView({ savedMock, players, draftOrder = [], onRestart }) {
                 {ROUND_LABELS[r] || `Round ${r}`} Round
               </div>
               <div className="flex-1 h-px bg-border-subtle" />
-              <div className="font-mono text-[10px] text-text-muted">
+              <div className="font-mono text-[11px] text-text-muted">
                 {myPicksByRound[r].length} pick{myPicksByRound[r].length === 1 ? '' : 's'}
               </div>
             </div>
@@ -298,7 +299,7 @@ function SavedView({ savedMock, players, draftOrder = [], onRestart }) {
                   >
                     {/* Pick number overlay */}
                     <div
-                      className="absolute top-2 right-3 font-mono text-[10px] font-semibold"
+                      className="absolute top-2 right-3 font-mono text-[11px] font-semibold"
                       style={{ color }}
                     >
                       #{pick.pick_number}
@@ -345,7 +346,7 @@ function SavedView({ savedMock, players, draftOrder = [], onRestart }) {
               Trades Made
             </div>
             <div className="flex-1 h-px bg-border-subtle" />
-            <div className="font-mono text-[10px] text-text-muted">
+            <div className="font-mono text-[11px] text-text-muted">
               {userTradesList.length} trade{userTradesList.length === 1 ? '' : 's'}
             </div>
           </div>
@@ -364,18 +365,18 @@ function SavedView({ savedMock, players, draftOrder = [], onRestart }) {
                   <TeamLogo abbr={rightTeam} size="sm" />
                   <div className="flex-1 min-w-0 text-[12px] sm:text-[13px]">
                     {isCpuTrade && (
-                      <div className="text-[9px] font-display uppercase tracking-wider text-text-muted mb-0.5">
+                      <div className="text-[11px] font-display uppercase tracking-wider text-text-muted mb-0.5">
                         CPU Trade
                       </div>
                     )}
                     <div className="text-text-secondary">
-                      <span className="text-text-muted text-[10px] font-display uppercase tracking-wide">{isCpuTrade ? `${leftTeam} sent` : 'Gave'}</span>{' '}
+                      <span className="text-text-muted text-[11px] font-display uppercase tracking-wide">{isCpuTrade ? `${leftTeam} sent` : 'Gave'}</span>{' '}
                       <span className="font-mono font-semibold text-text-primary">
                         {(t.gave || []).map(formatPickLabel).join(', ')}
                       </span>
                     </div>
                     <div className="text-text-secondary mt-1">
-                      <span className="text-text-muted text-[10px] font-display uppercase tracking-wide">{isCpuTrade ? `${rightTeam} sent` : 'Got'}</span>{' '}
+                      <span className="text-text-muted text-[11px] font-display uppercase tracking-wide">{isCpuTrade ? `${rightTeam} sent` : 'Got'}</span>{' '}
                       <span className="font-mono font-semibold text-accent">
                         {(t.got || []).map(formatPickLabel).join(', ')}
                       </span>
@@ -845,11 +846,10 @@ const ExportCard = forwardRef(function ExportCard(
             textTransform: 'uppercase',
           }}
         >
-          <span style={{ color: C.text }}>MOCKDRAFT</span>{' '}
-          <span style={{ color: C.accent }}>SHOWDOWN</span>
+          <span style={{ color: C.text }}>{BRAND_NAME.toUpperCase()}</span>
         </div>
         <div style={{ fontSize: 12, color: C.muted }}>
-          mockdraftshowdown.com
+          {SITE_DOMAIN}
         </div>
       </div>
     </div>
@@ -1184,10 +1184,10 @@ function ResultsView({
         <div className="flex items-center gap-3 mb-1">
           <TeamLogo abbr={team} size="lg" />
           <div className="flex-1 min-w-0">
-            <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">
+            <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
               Mock Complete
             </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold uppercase tracking-[0.1em] text-text-primary">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-text-primary">
               {team} Team Mock
             </h2>
             <p className="text-text-secondary text-[11px]">
@@ -1236,13 +1236,13 @@ function ResultsView({
             <div className="flex gap-3 mt-3">
               <button
                 onClick={onRestart}
-                className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
               >
                 ← Redraft
               </button>
               <button
                 onClick={onChangeTeam}
-                className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
               >
                 New Team
               </button>
@@ -1250,7 +1250,7 @@ function ResultsView({
           </div>
         ) : (
           <div className="mt-4 p-3 rounded-xl border border-accent/40 bg-accent/[0.05]">
-            <label className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted block mb-1">
+            <label className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted block mb-1">
               Mock Title
             </label>
             <div className="flex gap-2 items-center">
@@ -1300,13 +1300,13 @@ function ResultsView({
             <div className="flex gap-3 mt-3">
               <button
                 onClick={onRestart}
-                className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
               >
                 ← Redraft
               </button>
               <button
                 onClick={onChangeTeam}
-                className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
               >
                 New Team
               </button>
@@ -1340,10 +1340,10 @@ function ResultsView({
                 {draftGrade.letter}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                   Draft Grade
                 </div>
-                <div className="font-display font-bold uppercase tracking-wide text-text-primary text-[18px] mt-0.5">
+                <div className="font-display font-bold text-text-primary text-[18px] mt-0.5">
                   {draftGrade.total} / 100
                 </div>
               </div>
@@ -1355,7 +1355,7 @@ function ResultsView({
                 { label: 'Roster Build', score: draftGrade.rosterBuild, weight: '45%' },
               ].map(({ label, score, weight }) => (
                 <div key={label}>
-                  <div className="font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                  <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                     {label} <span className="opacity-50">({weight})</span>
                   </div>
                   <div className="font-mono font-bold tabular text-text-primary text-[14px]">{score}</div>
@@ -1378,14 +1378,14 @@ function ResultsView({
             <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary">
               Your {team} Picks
             </span>
-            <span className="font-mono text-[10px] text-text-muted ml-auto">
+            <span className="font-mono text-[11px] text-text-muted ml-auto">
               {userPicksMade} / {userSlotCount}
             </span>
           </div>
           {rounds.map((r) => (
             <div key={r}>
               <div className="flex items-center gap-3 mb-2">
-                <div className="font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">
+                <div className="font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-text-muted">
                   {ROUND_LABELS[r] || `Round ${r}`} Round
                 </div>
                 <div className="flex-1 h-px bg-border-subtle" />
@@ -1404,7 +1404,7 @@ function ResultsView({
                       style={{ borderLeft: `3px solid ${color}` }}
                     >
                       <div className="shrink-0 w-12 text-right">
-                        <div className="font-mono text-[10px] font-semibold text-text-muted">R{pick.round}</div>
+                        <div className="font-mono text-[11px] font-semibold text-text-muted">R{pick.round}</div>
                         <div className="font-mono text-[12px] font-bold text-text-primary">#{pick.pick_number}</div>
                       </div>
                       <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="sm" />
@@ -1414,10 +1414,10 @@ function ResultsView({
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <PositionBadge position={player.position} />
-                          <span className="text-[10px] text-text-muted truncate">{player.school}</span>
+                          <span className="text-[11px] text-text-muted truncate">{player.school}</span>
                           {pb && (
                             <span
-                              className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0"
+                              className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0"
                               style={{ background: `${pickLetterColor}22`, color: pickLetterColor }}
                             >
                               {pb.value_tag}
@@ -1454,11 +1454,11 @@ function ResultsView({
                     className="flex items-center gap-3 p-3 rounded-lg border border-border-subtle bg-bg-surface/40"
                   >
                     <TeamLogo abbr={leftTeam} size="xs" />
-                    <div className="text-[10px] text-text-muted font-mono">↔</div>
+                    <div className="text-[11px] text-text-muted font-mono">↔</div>
                     <TeamLogo abbr={rightTeam} size="xs" />
                     <div className="flex-1 min-w-0 text-[11px]">
                       {isCpuTrade && (
-                        <div className="text-[9px] font-display uppercase tracking-wider text-text-muted mb-0.5">
+                        <div className="text-[11px] font-display uppercase tracking-wider text-text-muted mb-0.5">
                           CPU Trade
                         </div>
                       )}
@@ -1489,13 +1489,13 @@ function ResultsView({
             <div className="flex gap-3">
               <button
                 onClick={onRestart}
-                className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
               >
                 Redraft
               </button>
               <button
                 onClick={onChangeTeam}
-                className="font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted hover:text-text-primary transition"
               >
                 New Team
               </button>
@@ -1636,7 +1636,6 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
   const [posFilter, setPosFilter] = useState('ALL');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [showResults, setShowResults] = useState(false);
   const [trades, setTrades] = useState([]); // record trades for the results view
   // ── Incoming trade offers (Feature: bot-initiated trades) ──────────────
   // When the user enters PHASE_ON_CLOCK we generate a fresh batch of offers
@@ -2043,28 +2042,6 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
     [incomingOffers, dismissedOfferIds]
   );
 
-  // ── Confetti celebration when the draft finishes ────────────────────────
-  useEffect(() => {
-    if (phase !== PHASE_DONE) return;
-    import('canvas-confetti').then(({ default: confetti }) => {
-      confetti({
-        particleCount: 120, spread: 80, startVelocity: 50,
-        origin: { y: 0.7 },
-        colors: ['#00e5ff', '#fbbf24', '#3b82f6', '#f97316'],
-      });
-      setTimeout(() => {
-        confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0, y: 0.65 }, colors: ['#00e5ff', '#fbbf24', '#3b82f6', '#f97316'] });
-        confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1, y: 0.65 }, colors: ['#00e5ff', '#fbbf24', '#3b82f6', '#f97316'] });
-      }, 300);
-    });
-  }, [phase]);
-
-  // Brief interstitial before showing full results
-  useEffect(() => {
-    if (phase !== PHASE_DONE) { setShowResults(false); return; }
-    const timer = setTimeout(() => setShowResults(true), 1800);
-    return () => clearTimeout(timer);
-  }, [phase]);
 
   // ── Telemetry: lazily create a session and flush picks in batches ────────
   // Runs whenever picks.length changes. First call lazy-creates the session
@@ -2436,7 +2413,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               {remainingUserSlots.map((slot) => (
                 <span
                   key={slot.pick_number}
-                  className="inline-flex items-center px-1.5 py-0.5 text-[9px] font-bold rounded font-mono shrink-0"
+                  className="inline-flex items-center px-1.5 py-0.5 text-[11px] font-bold rounded font-mono shrink-0"
                   style={pickPillStyle}
                 >
                   {slot.pick_number}
@@ -2446,7 +2423,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
           </div>
           {userBoards.length > 0 && (
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-display text-[10px] uppercase tracking-[0.12em] text-text-muted">Board:</span>
+              <span className="font-display text-[11px] uppercase tracking-[0.12em] text-text-muted">Board:</span>
               <select
                 value={selectedBoardId}
                 onChange={(e) => setSelectedBoardId(e.target.value)}
@@ -2499,7 +2476,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
       >
         <TeamLogo abbr={slot?.team} size={compact ? 'sm' : 'md'} />
         <div className="flex-1 min-w-0">
-          <div className={`font-display text-[10px] font-semibold uppercase tracking-[0.14em] ${isYou ? 'text-accent' : 'text-text-muted'}`}>
+          <div className={`font-display text-[11px] font-semibold uppercase tracking-[0.14em] ${isYou ? 'text-accent' : 'text-text-muted'}`}>
             {isYou ? 'You are on the clock' : 'On the clock'}
           </div>
           <div className={`font-display font-bold ${compact ? 'text-[12.5px]' : 'text-[15px]'} text-text-primary truncate`}>
@@ -2526,14 +2503,14 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
           )}
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-[10px] font-mono text-text-muted">
+          <div className="text-[11px] font-mono text-text-muted">
             {picks.length}/{liveOrder.length}
           </div>
           <div className="flex items-center justify-end gap-1 flex-wrap mt-0.5">
             {remainingUserSlots.map((slot) => (
               <span
                 key={slot.pick_number}
-                className="inline-flex items-center px-1.5 py-0.5 text-[9px] font-bold rounded font-mono"
+                className="inline-flex items-center px-1.5 py-0.5 text-[11px] font-bold rounded font-mono"
                 style={pickPillStyle}
               >
                 {slot.pick_number}
@@ -2562,7 +2539,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
             : 'border-border-subtle bg-bg-surface/30 cursor-default'
         }`}
       >
-        <span className="font-mono text-[10px] text-text-muted w-5 shrink-0 text-right">
+        <span className="font-mono text-[11px] text-text-muted w-5 shrink-0 text-right">
           {p.rank ?? ''}
         </span>
         <PlayerHeadshot url={p.headshot_url} name={p.name} position={p.position} size="xs" />
@@ -2570,7 +2547,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
           <div className={`text-[13px] font-semibold truncate ${taken ? 'line-through text-text-muted' : 'text-text-primary'}`}>
             {p.name}
           </div>
-          <div className="text-[10.5px] text-text-muted truncate">
+          <div className="text-[11px] text-text-muted truncate">
             {taken && takenBy
               ? `${takenBy.team} · #${takenBy.pick_number}`
               : p.school}
@@ -2594,19 +2571,19 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
         }`}
         style={pick.is_user ? { borderLeft: `3px solid ${color}` } : undefined}
       >
-        <span className="font-mono text-[9.5px] text-text-muted w-7 text-right shrink-0">
+        <span className="font-mono text-[11px] text-text-muted w-7 text-right shrink-0">
           #{pick.pick_number}
         </span>
         <TeamLogo abbr={pick.team} size="xs" />
         {tradedPickNumbers.has(pick.pick_number) && (
-          <span className="font-mono text-[9px] text-gold shrink-0" title="Pick changed hands in a trade" aria-label="traded pick">⇄</span>
+          <span className="font-mono text-[11px] text-gold shrink-0" title="Pick changed hands in a trade" aria-label="traded pick">⇄</span>
         )}
         <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="xs" />
         <div className="flex-1 min-w-0">
           <div className={`text-[12px] font-semibold truncate ${pick.is_user ? 'text-text-primary' : 'text-text-secondary'}`}>
             {player.name}
           </div>
-          <div className="text-[10px] text-text-muted truncate">{player.school}</div>
+          <div className="text-[11px] text-text-muted truncate">{player.school}</div>
         </div>
         <PositionBadge position={player.position} muted={!pick.is_user} />
       </div>
@@ -2625,18 +2602,18 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
         className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-accent/[0.05] border border-accent/20"
         style={{ borderLeft: `3px solid ${color}` }}
       >
-        <span className="font-mono text-[9px] text-text-muted w-8 text-right shrink-0">
+        <span className="font-mono text-[11px] text-text-muted w-8 text-right shrink-0">
           {ROUND_LABELS[pick.round] || `R${pick.round}`} · {pick.pick_number}
         </span>
         {tradedPickNumbers.has(pick.pick_number) && (
-          <span className="font-mono text-[9px] text-gold shrink-0" title="Pick acquired via trade" aria-label="traded pick">⇄</span>
+          <span className="font-mono text-[11px] text-gold shrink-0" title="Pick acquired via trade" aria-label="traded pick">⇄</span>
         )}
         <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="xs" />
         <div className="flex-1 min-w-0">
           <div className="text-[11px] font-semibold truncate text-text-primary leading-tight">
             {player.name}
           </div>
-          <div className="text-[9px] text-text-muted truncate leading-tight">
+          <div className="text-[11px] text-text-muted truncate leading-tight">
             {player.school}
           </div>
         </div>
@@ -2646,24 +2623,6 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
   }
 
   // ── Layout ─────────────────────────────────────────────────────────────────
-  // Celebration interstitial — shows for ~1.8s while confetti fires, then
-  // fades into the full results view.
-  if (phase === PHASE_DONE && !showResults) {
-    return (
-      <div className="fixed inset-0 top-[40px] sm:top-[56px] z-20 bg-bg-deep flex items-center justify-center">
-        <div className="text-center animate-pop-in">
-          <TeamLogo abbr={team} size="xl" className="mx-auto" />
-          <div className="font-display text-3xl sm:text-4xl font-bold uppercase tracking-[0.12em] text-text-primary mt-4">
-            Mock Complete!
-          </div>
-          <div className="font-display text-sm uppercase tracking-[0.14em] text-accent mt-2">
-            {userPicksMade} picks across 7 rounds
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Dedicated results screen once the draft is complete — swaps the in-draft
   // two-panel layout for a "Mock complete" summary with save controls.
   // ResultsView needs to scroll freely — break out of the parent's
@@ -2671,7 +2630,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
   if (phase === PHASE_DONE) {
     return (
       <div
-        className="fixed inset-0 top-[40px] sm:top-[56px] z-20 bg-bg-deep overscroll-contain animate-fade-in"
+        className="fixed inset-0 top-[var(--nav-h)] z-20 bg-bg-deep overscroll-contain"
         style={{
           // Use scroll (not auto) so Chrome doesn't toggle scrollability on
           // re-renders and snap back to the top. Also force smooth scrolling
@@ -2718,19 +2677,19 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               <span className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary flex-1">
                 My Picks
               </span>
-              <span className="font-mono text-[10px] text-text-muted">
+              <span className="font-mono text-[11px] text-text-muted">
                 {myPicks.length}/{userSlotCount}
               </span>
               <button
                 onClick={requestChangeTeam}
-                className="text-[10px] font-display uppercase tracking-wider text-text-muted hover:text-text-primary transition"
+                className="text-[11px] font-display uppercase tracking-wider text-text-muted hover:text-text-primary transition"
               >
                 Change
               </button>
             </div>
             <div className="px-2 pb-2 max-h-52 overflow-y-auto space-y-1">
               {myPicks.length === 0 ? (
-                <div className="text-center text-text-muted text-[10.5px] py-3">
+                <div className="text-center text-text-muted text-[11px] py-3">
                   No picks yet
                 </div>
               ) : (
@@ -2743,7 +2702,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
             <div className="font-display text-[11px] font-bold uppercase tracking-[0.14em] text-text-primary flex-1">
               Draft Board
             </div>
-            <span className="font-mono text-[10px] text-text-muted">
+            <span className="font-mono text-[11px] text-text-muted">
               {picks.length}/{liveOrder.length}
             </span>
           </div>
@@ -2761,7 +2720,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                     {showHeader && (
                       <div className="flex items-center gap-2 py-1 px-1 opacity-55">
                         <div className="flex-1 h-px bg-border-subtle" />
-                        <span className="font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                        <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                           {ROUND_LABELS[pick.round] || `Round ${pick.round}`}
                         </span>
                         <div className="flex-1 h-px bg-border-subtle" />
@@ -2777,7 +2736,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
           <div className="shrink-0 px-4 py-3 border-t border-border-subtle space-y-3">
             {/* Speed slider */}
             <div>
-              <div className="flex justify-between text-[10px] text-text-muted mb-1">
+              <div className="flex justify-between text-[11px] text-text-muted mb-1">
                 <span>Speed</span>
                 <span>{SPEED_LABELS[speedIdx]}</span>
               </div>
@@ -2792,7 +2751,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                 running the score curves are already baked in. */}
             {phase === PHASE_READY && (
               <div>
-                <div className="flex justify-between text-[10px] text-text-muted mb-1">
+                <div className="flex justify-between text-[11px] text-text-muted mb-1">
                   <span>Bot Chaos</span>
                   <span>{Math.round(randomness * 100)}%</span>
                 </div>
@@ -2809,7 +2768,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                 space on the left panel. */}
             {phase === PHASE_READY && (
               <div className="space-y-1.5">
-                <label className="flex items-center justify-between gap-2 text-[10px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
+                <label className="flex items-center justify-between gap-2 text-[11px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
                   <span>Trade Offers</span>
                   <input
                     type="checkbox"
@@ -2819,7 +2778,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                     title="Incoming trade offers from bot teams when you're on the clock"
                   />
                 </label>
-                <label className="flex items-center justify-between gap-2 text-[10px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
+                <label className="flex items-center justify-between gap-2 text-[11px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
                   <span>Bot-vs-Bot Trades</span>
                   <input
                     type="checkbox"
@@ -2845,7 +2804,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                 {phase === PHASE_RUNNING && (
                   <button
                     onClick={pause}
-                    className="font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-text-primary rounded-lg px-3 py-1.5 border border-border-subtle hover:border-border-focus transition"
+                    className="font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-text-primary rounded-lg px-3 py-1.5 border border-border-subtle hover:border-border-focus transition"
                   >
                     Pause
                   </button>
@@ -2853,7 +2812,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                 {phase === PHASE_PAUSED && (
                   <button
                     onClick={resume}
-                    className="font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-bg-deep rounded-lg px-3 py-1.5 transition hover:brightness-110"
+                    className="font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-bg-deep rounded-lg px-3 py-1.5 transition hover:brightness-110"
                     style={{ background: 'var(--gradient-accent)' }}
                   >
                     Resume
@@ -2862,7 +2821,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                 {(phase === PHASE_RUNNING || phase === PHASE_PAUSED || phase === PHASE_ON_CLOCK) && (
                   <button
                     onClick={() => { if (phase === PHASE_RUNNING) setPhase(PHASE_PAUSED); setTradeOpen(true); }}
-                    className="font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-text-primary rounded-lg px-3 py-1.5 border border-accent/40 hover:bg-accent/[0.08] transition"
+                    className="font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-text-primary rounded-lg px-3 py-1.5 border border-accent/40 hover:bg-accent/[0.08] transition"
                   >
                     Propose Trade
                   </button>
@@ -2872,7 +2831,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
             {phase !== PHASE_READY && (
               <button
                 onClick={requestRestart}
-                className="w-full font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-text-muted hover:text-text-primary rounded-lg px-3 py-1.5 border border-border-subtle hover:border-border-focus transition"
+                className="w-full font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-text-muted hover:text-text-primary rounded-lg px-3 py-1.5 border border-border-subtle hover:border-border-focus transition"
               >
                 Restart
               </button>
@@ -2910,7 +2869,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               spellCheck={false}
               className="flex-1 bg-bg-elevated border border-border-subtle rounded-lg px-3 py-1.5 text-[12px] text-text-primary placeholder-text-muted focus:border-accent/60 outline-none transition disabled:opacity-50"
             />
-            <label className="flex items-center gap-1.5 shrink-0 text-[10px] font-display uppercase tracking-[0.1em] text-text-muted cursor-pointer select-none">
+            <label className="flex items-center gap-1.5 shrink-0 text-[11px] font-display uppercase tracking-[0.1em] text-text-muted cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={showUsed}
@@ -2931,7 +2890,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   key={f}
                   onClick={() => setPosFilter(f)}
                   title={isSatisfied ? `${f} need addressed` : undefined}
-                  className={`shrink-0 px-2 py-0.5 rounded-md font-display text-[10px] font-semibold uppercase tracking-[0.1em] transition ${
+                  className={`shrink-0 px-2 py-0.5 rounded-md font-display text-[11px] font-semibold uppercase tracking-[0.1em] transition ${
                     isActive ? 'bg-accent text-bg-deep' : isNeed ? 'border border-yellow-400/40' : 'text-text-muted hover:text-text-primary'
                   } ${isSatisfied && !isActive ? 'line-through opacity-60' : ''}`}
                   style={isNeed ? { background: 'rgba(251,191,36,0.15)', color: 'var(--gold)' } : undefined}
@@ -2967,7 +2926,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               <div className="flex items-center gap-2.5">
                 <TeamLogo abbr={team} size="sm" />
                 <div className="flex-1 min-w-0">
-                  <div className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">Drafting for</div>
+                  <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">Drafting for</div>
                   <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                     <span className="font-display font-bold text-[14px] text-text-primary shrink-0">
                       {team} · {userSlotCount} picks
@@ -2977,7 +2936,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                       .map((s) => (
                         <span
                           key={s.pick_number}
-                          className="inline-flex items-center px-1.5 py-0.5 text-[9px] font-bold rounded font-mono shrink-0"
+                          className="inline-flex items-center px-1.5 py-0.5 text-[11px] font-bold rounded font-mono shrink-0"
                           style={{ backgroundColor: 'rgba(0,229,255,0.10)', color: 'var(--accent)', boxShadow: 'inset 0 0 0 1px rgba(0,229,255,0.22)' }}
                         >
                           {s.pick_number}
@@ -2990,7 +2949,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               {/* Board selector — only when the user has saved boards */}
               {userBoards.length > 0 && (
                 <div className="flex items-center gap-2">
-                  <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Board</span>
+                  <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Board</span>
                   <select
                     value={selectedBoardId}
                     onChange={(e) => setSelectedBoardId(e.target.value)}
@@ -3005,24 +2964,24 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               )}
               {/* Speed slider */}
               <div className="flex items-center gap-2">
-                <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Speed</span>
+                <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Speed</span>
                 <input type="range" min="0" max={SPEED_STEPS.length - 1} step="1" value={speedIdx}
                   onChange={(e) => setSpeedIdx(Number(e.target.value))}
                   className="flex-1 h-1 accent-accent cursor-pointer" />
-                <span className="font-mono text-[10px] text-text-muted w-14 text-right shrink-0">{SPEED_LABELS[speedIdx]}</span>
+                <span className="font-mono text-[11px] text-text-muted w-14 text-right shrink-0">{SPEED_LABELS[speedIdx]}</span>
               </div>
               {/* Chaos slider */}
               <div className="flex items-center gap-2">
-                <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Chaos</span>
+                <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Chaos</span>
                 <input type="range" min="0" max="1" step="0.05" value={randomness}
                   onChange={(e) => setRandomness(Number(e.target.value))}
                   className="flex-1 h-1 accent-accent cursor-pointer" />
-                <span className="font-mono text-[10px] text-text-muted w-14 text-right shrink-0">{Math.round(randomness * 100)}%</span>
+                <span className="font-mono text-[11px] text-text-muted w-14 text-right shrink-0">{Math.round(randomness * 100)}%</span>
               </div>
               {/* Trade feature toggles — mobile pre-draft. Parallels the
                   desktop controls column so users can silence offers or
                   bot-vs-bot trades before starting. */}
-              <label className="flex items-center justify-between gap-2 text-[10px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
+              <label className="flex items-center justify-between gap-2 text-[11px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
                 <span>Trade Offers</span>
                 <input
                   type="checkbox"
@@ -3031,7 +2990,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   className="w-4 h-4 accent-accent cursor-pointer"
                 />
               </label>
-              <label className="flex items-center justify-between gap-2 text-[10px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
+              <label className="flex items-center justify-between gap-2 text-[11px] font-display uppercase tracking-wider text-text-muted cursor-pointer select-none">
                 <span>Bot-vs-Bot Trades</span>
                 <input
                   type="checkbox"
@@ -3057,31 +3016,31 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   <div className="px-3 pt-3 pb-2 flex items-start gap-3">
                     <TeamLogo abbr={team} size="sm" />
                     <div className="flex-1 min-w-0">
-                      <div className="font-display text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--gold)' }}>
+                      <div className="font-display text-[11px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--gold)' }}>
                         Your Pick
                       </div>
-                      <div className="font-display font-bold text-[17px] uppercase tracking-[0.06em] text-text-primary leading-tight">
+                      <div className="font-display font-bold text-[17px] text-text-primary leading-tight">
                         {team} · Pick #{currentSlot?.pick_number}
                       </div>
                       <div className="font-display text-[11px] text-text-muted uppercase tracking-wider mt-0.5">
                         {ROUND_LABELS[currentSlot?.round] || `Round ${currentSlot?.round}`}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right font-mono text-[10px] text-text-muted">
+                    <div className="shrink-0 text-right font-mono text-[11px] text-text-muted">
                       {picks.length}/{liveOrder.length}
                     </div>
                   </div>
                   {/* Team needs row */}
                   {Array.isArray(currentSlot?.team_needs) && currentSlot.team_needs.length > 0 && (
                     <div className="px-3 pb-2 flex items-center gap-1.5 flex-wrap">
-                      <span className="font-display text-[9px] uppercase tracking-[0.14em] text-text-muted mr-1">Needs:</span>
+                      <span className="font-display text-[11px] uppercase tracking-[0.14em] text-text-muted mr-1">Needs:</span>
                       {currentSlot.team_needs.slice(0, 6).map((n) => {
                         const done = satisfiedNeeds.has(n);
                         return (
                           <span
                             key={n}
                             title={done ? `${n} need addressed` : undefined}
-                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase font-mono transition-opacity ${done ? 'line-through opacity-50' : ''}`}
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold uppercase font-mono transition-opacity ${done ? 'line-through opacity-50' : ''}`}
                             style={{ background: `${posHex(n)}22`, color: posHex(n), boxShadow: `inset 0 0 0 1px ${posHex(n)}55` }}
                           >
                             {n}
@@ -3093,7 +3052,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   {/* Action row */}
                   <div className="px-3 pb-2.5 flex items-center gap-2">
                     <button onClick={() => { setPhase(PHASE_PAUSED); setTradeOpen(true); }}
-                      className="font-display text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border text-text-primary"
+                      className="font-display text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border text-text-primary"
                       style={{ borderColor: 'rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.07)' }}>
                       Trade
                     </button>
@@ -3124,17 +3083,17 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   <div className="flex items-center gap-2.5">
                     <TeamLogo abbr={currentSlot?.team || team} size="sm" />
                     <div className="flex-1 min-w-0">
-                      <div className="font-display text-[10px] uppercase tracking-[0.14em] text-text-muted">
+                      <div className="font-display text-[11px] uppercase tracking-[0.14em] text-text-muted">
                         {phase === PHASE_PAUSED ? 'Paused' : 'On the clock'}
                       </div>
                       <div className="font-display font-bold text-[13px] text-text-primary truncate">
                         {currentSlot?.team} · Pick #{currentSlot?.pick_number}
-                        <span className="ml-1.5 text-text-muted font-mono text-[10px]">
+                        <span className="ml-1.5 text-text-muted font-mono text-[11px]">
                           {ROUND_LABELS[currentSlot?.round] || `R${currentSlot?.round}`}
                         </span>
                       </div>
                     </div>
-                    <span className="font-mono text-[10px] text-text-muted shrink-0">{picks.length}/{liveOrder.length}</span>
+                    <span className="font-mono text-[11px] text-text-muted shrink-0">{picks.length}/{liveOrder.length}</span>
                   </div>
                   {/* Progress bar */}
                   <div className="h-0.5 rounded-full bg-bg-elevated overflow-hidden">
@@ -3145,19 +3104,19 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   <div className="flex items-center gap-2">
                     {phase === PHASE_RUNNING && (
                       <button onClick={pause}
-                        className="font-display text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border border-border-subtle text-text-primary">
+                        className="font-display text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border border-border-subtle text-text-primary">
                         Pause
                       </button>
                     )}
                     {phase === PHASE_PAUSED && (
                       <button onClick={resume}
-                        className="font-display text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md text-bg-deep"
+                        className="font-display text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md text-bg-deep"
                         style={{ background: 'var(--gradient-accent)' }}>
                         Resume
                       </button>
                     )}
                     <button onClick={() => { if (phase === PHASE_RUNNING) setPhase(PHASE_PAUSED); setTradeOpen(true); }}
-                      className="font-display text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border border-accent/40 text-text-primary">
+                      className="font-display text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-md border border-accent/40 text-text-primary">
                       Trade
                     </button>
                     <div className="flex-1" />
@@ -3172,20 +3131,20 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
               {settingsOpen && (
                 <div className="px-3 pb-3 pt-2 space-y-2 border-t border-border-subtle bg-bg-surface/30">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Speed</span>
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Speed</span>
                     <input type="range" min="0" max={SPEED_STEPS.length - 1} step="1" value={speedIdx}
                       onChange={(e) => setSpeedIdx(Number(e.target.value))}
                       className="flex-1 h-1 accent-accent cursor-pointer" />
-                    <span className="font-mono text-[10px] text-text-muted w-14 text-right shrink-0">{SPEED_LABELS[speedIdx]}</span>
+                    <span className="font-mono text-[11px] text-text-muted w-14 text-right shrink-0">{SPEED_LABELS[speedIdx]}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-[10px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Chaos</span>
+                    <span className="font-display text-[11px] font-semibold uppercase tracking-wider text-text-muted w-12 shrink-0">Chaos</span>
                     <input type="range" min="0" max="1" step="0.05" value={randomness}
                       onChange={(e) => setRandomness(Number(e.target.value))}
                       className="flex-1 h-1 accent-accent cursor-pointer" />
-                    <span className="font-mono text-[10px] text-text-muted w-14 text-right shrink-0">{Math.round(randomness * 100)}%</span>
+                    <span className="font-mono text-[11px] text-text-muted w-14 text-right shrink-0">{Math.round(randomness * 100)}%</span>
                   </div>
-                  <label className={`flex items-center justify-between gap-2 text-[10px] font-display uppercase tracking-wider text-text-muted select-none ${phase !== PHASE_READY ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                  <label className={`flex items-center justify-between gap-2 text-[11px] font-display uppercase tracking-wider text-text-muted select-none ${phase !== PHASE_READY ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                     <span>Trade Offers</span>
                     <input type="checkbox" checked={offersEnabled}
                       disabled={phase !== PHASE_READY}
@@ -3193,7 +3152,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                       title={phase !== PHASE_READY ? 'Locked during an active draft — restart to change' : undefined}
                       className={`w-3.5 h-3.5 accent-accent ${phase !== PHASE_READY ? 'cursor-not-allowed' : 'cursor-pointer'}`} />
                   </label>
-                  <label className={`flex items-center justify-between gap-2 text-[10px] font-display uppercase tracking-wider text-text-muted select-none ${phase !== PHASE_READY ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                  <label className={`flex items-center justify-between gap-2 text-[11px] font-display uppercase tracking-wider text-text-muted select-none ${phase !== PHASE_READY ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                     <span>Bot-vs-Bot Trades</span>
                     <input type="checkbox" checked={botBotEnabled}
                       disabled={phase !== PHASE_READY}
@@ -3202,7 +3161,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                       className={`w-3.5 h-3.5 accent-accent ${phase !== PHASE_READY ? 'cursor-not-allowed' : 'cursor-pointer'}`} />
                   </label>
                   <button onClick={requestRestart}
-                    className="w-full font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-text-muted hover:text-text-primary rounded-lg px-3 py-1.5 border border-border-subtle hover:border-border-focus transition">
+                    className="w-full font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-text-muted hover:text-text-primary rounded-lg px-3 py-1.5 border border-border-subtle hover:border-border-focus transition">
                     Restart Draft
                   </button>
                 </div>
@@ -3230,7 +3189,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                       {showHeader && (
                         <div className="flex items-center gap-2 py-1.5 px-1 opacity-55">
                           <div className="flex-1 h-px bg-border-subtle" />
-                          <span className="font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                          <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
                             {ROUND_LABELS[pick.round] || `Round ${pick.round}`}
                           </span>
                           <div className="flex-1 h-px bg-border-subtle" />
@@ -3239,15 +3198,15 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                       <div className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl border transition-all ${
                         pick.is_user ? 'border-accent/30 bg-accent/[0.05]' : 'border-border-subtle bg-bg-surface/20'
                       }`} style={pick.is_user ? { borderLeft: `3px solid ${posHex(player?.position)}` } : undefined}>
-                        <span className="font-mono text-[9px] text-text-muted w-6 text-right shrink-0">#{pick.pick_number}</span>
+                        <span className="font-mono text-[11px] text-text-muted w-6 text-right shrink-0">#{pick.pick_number}</span>
                         <TeamLogo abbr={pick.team} size="xs" />
                         {tradedPickNumbers.has(pick.pick_number) && (
-                          <span className="font-mono text-[9px] text-gold shrink-0" title="Pick changed hands in a trade" aria-label="traded pick">⇄</span>
+                          <span className="font-mono text-[11px] text-gold shrink-0" title="Pick changed hands in a trade" aria-label="traded pick">⇄</span>
                         )}
                         <PlayerHeadshot url={player?.headshot_url} name={player?.name} position={player?.position} size="xs" />
                         <div className="flex-1 min-w-0">
                           <div className={`text-[12px] font-semibold truncate leading-tight ${pick.is_user ? 'text-text-primary' : 'text-text-secondary'}`}>{player?.name}</div>
-                          <div className="text-[9.5px] text-text-muted">{player?.school}</div>
+                          <div className="text-[11px] text-text-muted">{player?.school}</div>
                         </div>
                         {pick.is_user && <span className="shrink-0 font-display text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ background: 'rgba(0,229,255,0.12)', color: 'var(--accent)' }}>Your Pick</span>}
                         {!pick.is_user && <PositionBadge position={player?.position} muted />}
@@ -3267,7 +3226,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                 <span className="font-display text-[11px] font-bold uppercase tracking-wider text-text-primary flex-1">
                   My Picks
                 </span>
-                <span className="font-mono text-[10px] text-text-muted">
+                <span className="font-mono text-[11px] text-text-muted">
                   {myPicks.length}/{userSlotCount}
                 </span>
               </div>
@@ -3298,7 +3257,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   spellCheck={false}
                   className="flex-1 bg-bg-elevated border border-border-subtle rounded-lg px-3 py-1.5 text-[12px] text-text-primary placeholder-text-muted focus:border-accent/60 outline-none transition disabled:opacity-50"
                 />
-                <label className="flex items-center gap-1 shrink-0 text-[10px] font-display uppercase tracking-[0.1em] text-text-muted cursor-pointer select-none">
+                <label className="flex items-center gap-1 shrink-0 text-[11px] font-display uppercase tracking-[0.1em] text-text-muted cursor-pointer select-none">
                   <input type="checkbox" checked={showUsed} onChange={(e) => setShowUsed(e.target.checked)}
                     className="w-3.5 h-3.5 accent-accent cursor-pointer" />
                   Drafted
@@ -3313,7 +3272,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   return (
                     <button key={f} onClick={() => setPosFilter(f)}
                       title={isSatisfied ? `${f} need addressed` : undefined}
-                      className={`shrink-0 px-2 py-0.5 rounded-md font-display text-[10px] font-semibold uppercase tracking-[0.1em] transition ${
+                      className={`shrink-0 px-2 py-0.5 rounded-md font-display text-[11px] font-semibold uppercase tracking-[0.1em] transition ${
                         isActive ? 'bg-accent text-bg-deep' : isNeed ? 'border border-yellow-400/40' : 'text-text-muted hover:text-text-primary'
                       } ${isSatisfied && !isActive ? 'line-through opacity-60' : ''}`}
                       style={isNeed ? { background: 'rgba(251,191,36,0.15)', color: 'var(--gold)' } : undefined}>
@@ -3335,18 +3294,18 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                       }`}
                       style={phase === PHASE_ON_CLOCK && !taken ? { touchAction: 'manipulation' } : undefined}
                     >
-                      <span className="font-mono text-[10px] text-text-muted w-6 shrink-0 text-right">{p.rank ?? ''}</span>
+                      <span className="font-mono text-[11px] text-text-muted w-6 shrink-0 text-right">{p.rank ?? ''}</span>
                       <PlayerHeadshot url={p.headshot_url} name={p.name} position={p.position} size="sm" />
                       <div className="flex-1 min-w-0">
                         <div className={`text-[13px] font-semibold truncate leading-tight ${taken ? 'line-through text-text-muted' : 'text-text-primary'}`}>
                           {p.name}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[10px] text-text-muted truncate">
+                          <span className="text-[11px] text-text-muted truncate">
                             {taken && takenBy ? `${takenBy.team} · #${takenBy.pick_number}` : p.school}
                           </span>
                           {!taken && p.projected_round && (
-                            <span className="shrink-0 text-[9px] font-bold font-mono px-1 py-0.5 rounded"
+                            <span className="shrink-0 text-[11px] font-bold font-mono px-1 py-0.5 rounded"
                               style={{ background: 'rgba(0,229,255,0.1)', color: 'var(--accent)' }}>
                               R{p.projected_round}
                             </span>
@@ -3409,7 +3368,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
                   </span>
                 )}
               </div>
-              <span className={`font-display text-[9px] font-bold uppercase tracking-[0.1em] ${mobileTab === t.key ? 'text-accent' : 'text-text-muted'}`}>
+              <span className={`font-display text-[11px] font-bold uppercase tracking-[0.1em] ${mobileTab === t.key ? 'text-accent' : 'text-text-muted'}`}>
                 {t.label}
               </span>
             </button>
@@ -3472,7 +3431,7 @@ function SavedMocksList({ mocks, onOpen, onDelete, onNew }) {
     <div className="max-w-3xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-[0.12em] text-text-primary">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-primary">
             Team Mocks
           </h1>
           <p className="text-text-secondary text-[11px] mt-1">
@@ -3506,18 +3465,18 @@ function SavedMocksList({ mocks, onOpen, onDelete, onNew }) {
                 <div className="font-display font-bold text-[13px] uppercase tracking-[0.08em] text-text-primary truncate">
                   {m.title || `${m.team_abbr} Mock`}
                 </div>
-                <div className="text-[10.5px] text-text-muted">
+                <div className="text-[11px] text-text-muted">
                   {new Date(m.submitted_at).toLocaleString(undefined, {
                     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
                   })}
                 </div>
-                <div className="text-[10px] text-text-muted mt-0.5">
+                <div className="text-[11px] text-text-muted mt-0.5">
                   {m.pick_count} picks{m.trade_count > 0 && ` · ${m.trade_count} trade${m.trade_count === 1 ? '' : 's'}`}
                 </div>
               </div>
               <button
                 onClick={(e) => { e.stopPropagation(); onDelete(m); }}
-                className="opacity-0 group-hover:opacity-100 font-display text-[9px] uppercase tracking-wider text-text-muted hover:text-[color:var(--color-danger,#ef4444)] transition px-2 py-1"
+                className="opacity-0 group-hover:opacity-100 font-display text-[11px] uppercase tracking-wider text-text-muted hover:text-[color:var(--color-danger,#ef4444)] transition px-2 py-1"
                 title="Delete mock"
               >
                 Delete

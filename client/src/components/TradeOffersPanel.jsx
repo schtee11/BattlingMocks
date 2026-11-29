@@ -31,7 +31,7 @@ export function TradeOffersPanel({
 
   const label = `Incoming Trade ${offers.length > 1 ? 'Offers' : 'Offer'}`;
   const countTag = (
-    <span className="font-mono text-[10px] text-text-muted">×{offers.length}</span>
+    <span className="font-mono text-[11px] text-text-muted">×{offers.length}</span>
   );
   const phoneIcon = (
     <svg
@@ -83,7 +83,7 @@ export function TradeOffersPanel({
           {offers.length > 1 && (
             <button
               onClick={onDismissAll}
-              className="font-display text-[9px] uppercase tracking-wider text-text-muted hover:text-text-secondary transition px-2 py-1"
+              className="font-display text-[11px] uppercase tracking-wider text-text-muted hover:text-text-secondary transition px-2 py-1"
               title="Dismiss all offers and pick a player instead"
             >
               Dismiss all
@@ -138,10 +138,10 @@ function OfferCard({ offer, onAccept, onDismiss, onCounter }) {
           <div className="font-display text-[11px] font-bold uppercase tracking-wider text-text-primary">
             {botTeam} wants to move up
           </div>
-          <div className="text-[10px] text-text-muted truncate">{surplusLabel}</div>
+          <div className="text-[11px] text-text-muted truncate">{surplusLabel}</div>
         </div>
         <div
-          className="font-mono text-[10px] font-semibold"
+          className="font-mono text-[11px] font-semibold"
           style={{ color: surplusColor }}
           title="User-side surplus vs strict fair value"
         >
@@ -151,29 +151,29 @@ function OfferCard({ offer, onAccept, onDismiss, onCounter }) {
 
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-md border border-accent/30 bg-accent/[0.06] p-2">
-          <div className="font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-accent mb-1">
+          <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-accent mb-1">
             You Get
           </div>
           <div className="font-mono text-[11px] text-text-primary leading-tight">
             {theirPicks.map(formatPickLabelCompact).join(' · ')}
           </div>
-          <div className="text-[9px] text-text-muted mt-1">val {summary.theirValue}</div>
+          <div className="text-[11px] text-text-muted mt-1">val {summary.theirValue}</div>
         </div>
         <div className="rounded-md border border-border-subtle bg-bg-surface/40 p-2">
-          <div className="font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-1">
+          <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted mb-1">
             You Send
           </div>
           <div className="font-mono text-[11px] text-text-primary leading-tight">
             {yourPicks.map(formatPickLabelCompact).join(' · ')}
           </div>
-          <div className="text-[9px] text-text-muted mt-1">val {summary.yourValue}</div>
+          <div className="text-[11px] text-text-muted mt-1">val {summary.yourValue}</div>
         </div>
       </div>
 
       <div className="flex gap-2">
         <button
           onClick={() => onDismiss(offer.id)}
-          className="font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-text-secondary rounded-md px-3 py-1.5 border border-border-subtle hover:border-border-focus transition"
+          className="font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-text-secondary rounded-md px-3 py-1.5 border border-border-subtle hover:border-border-focus transition"
         >
           Reject
         </button>
@@ -181,14 +181,14 @@ function OfferCard({ offer, onAccept, onDismiss, onCounter }) {
           <button
             onClick={() => onCounter(offer)}
             title="Adjust the terms and send back a counter-offer"
-            className="font-display font-semibold text-[10px] uppercase tracking-[0.12em] text-gold rounded-md px-3 py-1.5 border border-gold/40 hover:border-gold hover:bg-gold/[0.06] transition"
+            className="font-display font-semibold text-[11px] uppercase tracking-[0.12em] text-gold rounded-md px-3 py-1.5 border border-gold/40 hover:border-gold hover:bg-gold/[0.06] transition"
           >
             Counter
           </button>
         )}
         <button
           onClick={() => onAccept(offer)}
-          className="flex-1 font-display font-bold text-[10px] uppercase tracking-[0.14em] text-bg-deep rounded-md px-3 py-1.5 transition hover:brightness-110"
+          className="flex-1 font-display font-bold text-[11px] uppercase tracking-[0.14em] text-bg-deep rounded-md px-3 py-1.5 transition hover:brightness-110"
           style={{ background: 'var(--gradient-accent)' }}
         >
           Accept Trade

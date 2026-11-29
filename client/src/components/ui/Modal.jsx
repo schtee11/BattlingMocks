@@ -103,7 +103,7 @@ export function Modal({
         {title && (
           <h3
             id={titleId}
-            className="font-display font-bold uppercase tracking-[0.14em] text-text-primary text-[17px] mb-2"
+            className="font-display font-bold text-text-primary text-[17px] mb-2"
           >
             {title}
           </h3>

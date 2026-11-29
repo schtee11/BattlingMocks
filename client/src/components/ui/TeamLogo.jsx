@@ -21,7 +21,7 @@ export function TeamLogo({ abbr, size = 'sm', className = '' }) {
   if (!abbr || !url || error) {
     return (
       <div
-        className={`${cls} flex items-center justify-center text-[9px] font-display font-bold uppercase tracking-wide text-text-muted bg-bg-elevated rounded-full border border-border-subtle shrink-0 ${className}`}
+        className={`${cls} flex items-center justify-center text-[11px] font-display font-bold uppercase tracking-wide text-text-muted bg-bg-elevated rounded-full border border-border-subtle shrink-0 ${className}`}
         aria-hidden
       >
         {abbr || '—'}

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
+import { BRAND_NAME, SITE_DOMAIN } from '../lib/brand.js';
 import toast from 'react-hot-toast';
 import { posHex } from '../lib/positions.js';
 import { proxyImageUrl, fetchImageAsDataUrl } from '../lib/api.js';
@@ -397,10 +398,9 @@ export const Round1ExportCard = forwardRef(function Round1ExportCard(
             textTransform: 'uppercase',
           }}
         >
-          <span style={{ color: C.text }}>MOCKDRAFT</span>{' '}
-          <span style={{ color: C.accent }}>SHOWDOWN</span>
+          <span style={{ color: C.text }}>{BRAND_NAME.toUpperCase()}</span>
         </div>
-        <div style={{ fontSize: 12, color: C.muted }}>mockdraftshowdown.com</div>
+        <div style={{ fontSize: 12, color: C.muted }}>{SITE_DOMAIN}</div>
       </div>
     </div>
   );

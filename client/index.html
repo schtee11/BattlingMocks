@@ -3,41 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#04080f" />
+    <meta name="theme-color" content="#0d1015" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/mds-logo.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="canonical" href="https://mockdraftshowdown.com/" />
+    <link rel="canonical" href="https://gmdesk.net/" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500;600&display=swap"
     />
 
-    <title>NFL Mock Draft Simulator 2027 · MockDraft Showdown</title>
+    <title>NFL Mock Draft Simulator 2027 · GM Desk</title>
     <meta name="description" content="Free NFL Mock Draft Simulator for the 2027 NFL Draft. Build a predictive Round 1 mock, run a full 7-round team mock draft with trades, and score live on draft night against the real picks." />
     <meta name="keywords" content="NFL mock draft simulator, NFL mock draft 2027, 2027 NFL draft simulator, free NFL mock draft, 7 round mock draft simulator, NFL draft predictor, fantasy football mock draft, live NFL draft scoring, NFL draft trade simulator, predictive NFL mock draft" />
-    <meta name="author" content="MockDraft Showdown" />
+    <meta name="author" content="GM Desk" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
     <meta name="googlebot" content="index,follow" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="NFL Mock Draft Simulator 2027 · MockDraft Showdown" />
+    <meta property="og:title" content="NFL Mock Draft Simulator 2027 · GM Desk" />
     <meta property="og:description" content="Free NFL Mock Draft Simulator. Predict the 2027 NFL Draft, run 7-round team mocks with trades, and score live on draft night." />
-    <meta property="og:site_name" content="MockDraft Showdown" />
-    <meta property="og:url" content="https://mockdraftshowdown.com/" />
-    <meta property="og:image" content="https://mockdraftshowdown.com/mds-logo.png" />
-    <meta property="og:image:alt" content="MockDraft Showdown — NFL Mock Draft Simulator" />
+    <meta property="og:site_name" content="GM Desk" />
+    <meta property="og:url" content="https://gmdesk.net/" />
+    <meta property="og:image" content="https://gmdesk.net/mds-logo.png" />
+    <meta property="og:image:alt" content="GM Desk — NFL Mock Draft Simulator" />
     <meta property="og:locale" content="en_US" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="NFL Mock Draft Simulator 2027 · MockDraft Showdown" />
+    <meta name="twitter:title" content="NFL Mock Draft Simulator 2027 · GM Desk" />
     <meta name="twitter:description" content="Free NFL Mock Draft Simulator. Build a Round 1 mock, run a full 7-round team mock with trades, and score live on draft night." />
-    <meta name="twitter:image" content="https://mockdraftshowdown.com/mds-logo.png" />
-    <meta name="twitter:image:alt" content="MockDraft Showdown — NFL Mock Draft Simulator" />
+    <meta name="twitter:image" content="https://gmdesk.net/mds-logo.png" />
+    <meta name="twitter:image:alt" content="GM Desk — NFL Mock Draft Simulator" />
 
     <script type="application/ld+json">
     {
@@ -45,24 +45,24 @@
       "@graph": [
         {
           "@type": "WebSite",
-          "@id": "https://mockdraftshowdown.com/#website",
-          "url": "https://mockdraftshowdown.com/",
-          "name": "MockDraft Showdown",
+          "@id": "https://gmdesk.net/#website",
+          "url": "https://gmdesk.net/",
+          "name": "GM Desk",
           "description": "Free NFL Mock Draft Simulator for the 2027 NFL Draft with live draft-night scoring and 7-round team mocks.",
           "inLanguage": "en-US"
         },
         {
           "@type": "Organization",
-          "@id": "https://mockdraftshowdown.com/#organization",
-          "name": "MockDraft Showdown",
-          "url": "https://mockdraftshowdown.com/",
-          "logo": "https://mockdraftshowdown.com/mds-logo.png"
+          "@id": "https://gmdesk.net/#organization",
+          "name": "GM Desk",
+          "url": "https://gmdesk.net/",
+          "logo": "https://gmdesk.net/mds-logo.png"
         },
         {
           "@type": "WebApplication",
-          "@id": "https://mockdraftshowdown.com/#webapp",
-          "name": "NFL Mock Draft Simulator — MockDraft Showdown",
-          "url": "https://mockdraftshowdown.com/",
+          "@id": "https://gmdesk.net/#webapp",
+          "name": "NFL Mock Draft Simulator — GM Desk",
+          "url": "https://gmdesk.net/",
           "applicationCategory": "SportsApplication",
           "operatingSystem": "Web",
           "browserRequirements": "Requires a modern web browser with JavaScript.",
@@ -111,7 +111,7 @@
               "name": "Is the NFL mock draft simulator free?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. MockDraft Showdown is 100% free with no paywall — predictive Round 1 mocks, 7-round team mocks, and live draft-night scoring are all unlimited."
+                "text": "Yes. GM Desk is 100% free with no paywall — predictive Round 1 mocks, 7-round team mocks, and live draft-night scoring are all unlimited."
               }
             },
             {
@@ -149,12 +149,10 @@
       (function () {
         try {
           var t = localStorage.getItem('theme');
-          if (t !== 'light' && t !== 'dark') {
-            t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-          }
+          if (t !== 'light' && t !== 'dark') t = 'dark'; // dark by default; light is opt-in
           document.documentElement.setAttribute('data-theme', t);
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', t === 'light' ? '#f0f2f7' : '#04080f');
+          if (meta) meta.setAttribute('content', t === 'light' ? '#f4f5f7' : '#0d1015');
         } catch (e) {}
       })();
     </script>

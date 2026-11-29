@@ -5,28 +5,28 @@ import { usePageMeta } from '../hooks/usePageMeta.js';
 
 export default function About() {
   usePageMeta({
-    title: 'About MockDraft Showdown — Free NFL Mock Draft Simulator',
+    title: 'About GM Desk — Free NFL Mock Draft Simulator',
     description:
-      'About MockDraft Showdown: a free NFL mock draft simulator for the 2027 NFL Draft. Our scoring methodology, trade logic, and why the platform will always be free.',
+      'About GM Desk: a free NFL mock draft simulator for the 2027 NFL Draft. Our scoring methodology, trade logic, and why the platform will always be free.',
     path: '/about',
   });
 
   return (
     <article className="max-w-3xl mx-auto px-4 py-10 md:py-16 route-fade">
       <header className="text-center mb-10">
-        <div className="caption text-accent mb-3">About · MockDraft Showdown</div>
+        <div className="caption text-accent mb-3">About · GM Desk</div>
         <h1 className="font-display display-xl text-display text-text-primary">
           A Free NFL Mock Draft Simulator Built Around a Contest
         </h1>
         <p className="text-text-secondary mt-4 text-[14px] md:text-[15px] leading-relaxed max-w-2xl mx-auto">
-          MockDraft Showdown is the only NFL mock draft simulator built around a
+          GM Desk is the only NFL mock draft simulator built around a
           public, live-scored predictive contest. Every mode is free. No paywall.
           No hidden upsell.
         </p>
       </header>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           What the simulator does
         </h2>
         <ul className="text-[13.5px] text-text-secondary space-y-3 pl-4">
@@ -57,7 +57,7 @@ export default function About() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Scoring methodology
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed">
@@ -100,7 +100,7 @@ export default function About() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           How CPU teams draft
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed">
@@ -114,7 +114,7 @@ export default function About() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Trade value
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed">
@@ -128,7 +128,7 @@ export default function About() {
       </Card>
 
       <Card glass className="p-6 md:p-8 mb-8">
-        <h2 className="font-display uppercase tracking-wide text-text-primary text-[18px] mb-3">
+        <h2 className="font-display text-text-primary text-[18px] mb-3">
           Why it&apos;s free
         </h2>
         <p className="text-text-secondary text-[14px] leading-relaxed">

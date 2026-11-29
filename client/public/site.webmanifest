@@ -1,13 +1,13 @@
 {
-  "name": "MockDraft Showdown — NFL Mock Draft Simulator",
-  "short_name": "MockDraft Showdown",
+  "name": "GM Desk — NFL Mock Draft Simulator",
+  "short_name": "GM Desk",
   "description": "Free NFL Mock Draft Simulator for the 2027 NFL Draft. Predictive mocks, 7-round team mocks with trades, and live draft-night scoring.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#04080f",
-  "theme_color": "#04080f",
+  "background_color": "#0d1015",
+  "theme_color": "#0d1015",
   "categories": ["sports", "games", "entertainment"],
   "lang": "en-US",
   "icons": [

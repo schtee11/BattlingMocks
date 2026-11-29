@@ -30,7 +30,7 @@ export default function NotFound() {
       <div className="font-mono font-bold text-6xl md:text-7xl text-accent mt-2 leading-none">
         404
       </div>
-      <h1 className="font-display font-bold uppercase tracking-[0.14em] text-text-primary text-[18px] mt-5">
+      <h1 className="font-display font-bold text-text-primary text-[18px] mt-5">
         Page not found
       </h1>
       <p className="text-text-secondary text-[13.5px] mt-2 leading-relaxed max-w-xs mx-auto">
