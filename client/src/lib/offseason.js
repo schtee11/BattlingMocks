@@ -80,6 +80,7 @@ export function initialState(cap) {
     picksIn: [], // { pick, round, from }
     picksOut: [], // { pick, round, to }
     trades: 0,
+    faDay: 0, // 0 = free agency hasn't opened
   };
 }
 
@@ -256,6 +257,7 @@ export function applyMove(state, move) {
     case 'resign': {
       const i = findPending(s, move.player);
       if (i < 0) return fail('Player is no longer a pending free agent');
+      if (s.faDay > 0) return fail('Free agency is open: he’s on the market now');
       const fa = s.pending[i];
       const years = move.years | 0;
       const apy = round(move.apy);
@@ -275,6 +277,7 @@ export function applyMove(state, move) {
       if (s.tagUsed) return fail('Your franchise tag is already used');
       const i = findPending(s, move.player);
       if (i < 0) return fail('Player is no longer a pending free agent');
+      if (s.faDay > 0) return fail('The tag deadline passed when free agency opened');
       const fa = s.pending[i];
       const amount = tagCost(fa, s.tagEstimates);
       if (!amount) return fail('No tag figure for this position');
@@ -302,6 +305,35 @@ export function applyMove(state, move) {
       }
       s.drafted = { count: picks.length, firstYear };
       return { state: s, label: `Signed a ${picks.length}-player draft class, ${fmt(firstYear)} in ${season} cap numbers` };
+    }
+    case 'fa_day': {
+      const day = move.day | 0;
+      if (day !== s.faDay + 1) return fail('Free agency days run in order');
+      s.faDay = day;
+      return { state: s, label: day === 1 ? 'Free agency opened' : `Free agency, day ${day}` };
+    }
+    case 'sign': {
+      const fa = move.player || {};
+      const key = playerKey(fa);
+      if (findPlayer(s, key) >= 0) return fail(`${fa.name} is already on your roster`);
+      const years = move.years | 0;
+      const apy = round(move.apy);
+      const bonus = round(move.bonus);
+      if (years < 1 || years > 6) return fail('Sign for one to six years');
+      if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
+      if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the contract’s value');
+      const own = findPending(s, key);
+      if (own >= 0) s.pending.splice(own, 1);
+      const cap = buildYears(season, years, apy, bonus);
+      const { team: from, ...rest } = fa;
+      s.players.push({
+        ...rest, est: false, signed: season, years, apy, value: apy * years,
+        gtd: bonus + cap[season].base, lastYear: season + years - 1, cap,
+        moves: [own >= 0 ? 'Re-signed in free agency' : `Signed${from ? ` from ${from}` : ''}`],
+      });
+      const space = capTotals(s).capSpace;
+      if (space != null && space < 0) return fail(`Not enough cap space: this deal would put you ${fmt(-space)} over`);
+      return { state: s, label: `Signed ${fa.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: fa };
     }
     case 'trade': {
       const partner = String(move.partner || '');
@@ -389,7 +421,7 @@ function describe(move, state) {
   const k = String(move.player);
   const p = state.players.find((x) => playerKey(x) === k) || state.pending.find((x) => playerKey(x) === k);
   const who = p?.name || 'a player';
-  return { release: `Release ${who}`, restructure: `Restructure ${who}`, extend: `Extend ${who}`, resign: `Re-sign ${who}`, tag: `Tag ${who}`, draft: 'Sign the draft class', trade: `Trade with the ${teamName(move.partner)}` }[move.type] || 'Move';
+  return { release: `Release ${who}`, restructure: `Restructure ${who}`, extend: `Extend ${who}`, resign: `Re-sign ${who}`, tag: `Tag ${who}`, draft: 'Sign the draft class', trade: `Trade with the ${teamName(move.partner)}`, sign: `Sign ${move.player?.name || 'a free agent'}`, fa_day: `Free agency, day ${move.day}` }[move.type] || 'Move';
 }
 
 function fmt(v) {

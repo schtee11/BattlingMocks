@@ -3608,7 +3608,13 @@ export default function TeamMock() {
   // Picks traded in the offseason being drafted for change hands here too.
   const runOffseason = offseason?.team === team ? offseason : null;
   const tradedOrder = useMemo(
-    () => (runOffseason ? applyPickTrades(draftOrder, team, runOffseason.picksIn, runOffseason.picksOut) : draftOrder),
+    () => {
+      if (!runOffseason || !draftOrder) return draftOrder;
+      const traded = applyPickTrades(draftOrder, team, runOffseason.picksIn || [], runOffseason.picksOut || []);
+      // The offseason's live roster needs steer suggestions and the needs badges.
+      const needs = runOffseason.needs;
+      return needs?.length ? traded.map((r) => (r.team === team ? { ...r, team_needs: needs } : r)) : traded;
+    },
     [draftOrder, team, runOffseason],
   );
 

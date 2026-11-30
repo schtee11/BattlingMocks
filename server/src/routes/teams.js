@@ -69,6 +69,26 @@ router.get('/', async (_req, res) => {
   }
 });
 
+// GET /api/teams/free-agents — every team's pending free agents (contracts
+// that ended the season before), the pool the free-agency market is built
+// from. Trimmed to what the market reads.
+router.get('/free-agents', async (req, res) => {
+  try {
+    const season = CURRENT_DRAFT_YEAR;
+    const data = await loadContracts(season);
+    if (!data) return res.status(503).json({ error: `no contract data for ${season} yet` });
+    const players = data.pending_free_agents.map((p) => ({
+      id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast,
+      signed: p.signed, years: p.years, draft: p.draft,
+    }));
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ season, players });
+  } catch (e) {
+    console.error('[teams/free-agents]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
 // GET /api/teams/:id/cap — the team's contracts for the cap season, cap
 // commitments (top 51), cap space against the cap limit, and its pending
 // free agents. The cap limit is the admin's projection when one is set,

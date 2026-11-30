@@ -42,6 +42,13 @@ const move = z.discriminatedUnion('type', [
     })).min(1).max(40),
   }),
   z.object({
+    type: z.literal('sign'),
+    player: z.looseObject({ id: key.nullable().optional(), name: z.string().trim().min(1).max(80), pos: z.string().max(8) }),
+    years: z.number().int().min(1).max(6), apy: money, bonus: money,
+    day: z.number().int().min(0).max(30).optional(),
+  }),
+  z.object({ type: z.literal('fa_day'), day: z.number().int().min(1).max(30) }),
+  z.object({
     type: z.literal('trade'),
     partner: z.string().regex(/^[A-Z]{2,3}$/),
     send: z.object({ players: z.array(key).max(12), picks: z.array(tradePick).max(20) }),

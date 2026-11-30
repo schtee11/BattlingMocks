@@ -9,6 +9,7 @@ import { TradeDialog } from './TradeDialog.jsx';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
 import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
+import { rosterNeeds } from '../lib/teamNeeds.js';
 import toast from 'react-hot-toast';
 
 // Masthead figures for the cap view, after the save's moves.
@@ -33,7 +34,7 @@ const COLUMNS = [
   { key: 'through', label: 'Signed through', num: true, hide: 'hidden sm:table-cell' },
 ];
 
-export function CapTab({ cap, error, off, picks: orderPicks = null, order = null, onDraft }) {
+export function CapTab({ cap, error, off, picks: orderPicks = null, order = null, scoutNeeds = [], onDraft, onFreeAgency }) {
   const [sort, setSort] = useState({ key: 'cap', dir: 'desc' });
   const [target, setTarget] = useState(null);
   const [showAllFA, setShowAllFA] = useState(false);
@@ -46,6 +47,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   // The team's picks after any trades.
   const picks = useMemo(() => (orderPicks && state ? effectivePicks(orderPicks, state) : orderPicks), [orderPicks, state]);
   const rows = useMemo(() => (state ? sortContracts(state.players, season, sort.key, sort.dir) : []), [state, season, sort]);
+  const needs = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
   const spend = useMemo(() => (state ? spendByPosition(state.players, season) : []), [state, season]);
   // What the team's picks will cost once signed, before the draft is run.
   const classCost = useMemo(() => {
@@ -85,7 +87,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
       {off.active || off.moves.length ? (
         <>
           <OffseasonBar off={off} />
-          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} />
+          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} />
         </>
       ) : (
         <StartOffseason off={off} season={season} state={state} totals={totals} classCost={classCost} />
@@ -147,6 +149,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
         </Panel>
 
         <div className="grid gap-5 content-start min-w-0">
+          <NeedsPanel needs={needs} />
           <MovesPanel off={off} season={season} />
 
           <Panel title="Cap outlook" meta={cap.cap_limit_source === 'admin' ? 'Projection' : 'OverTheCap projection'}>
@@ -187,7 +190,9 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
                       <td className="max-w-0 w-full"><span className="flex items-center gap-2 min-w-0"><PositionBadge position={capPos(p.pos)} /><span className="font-semibold truncate">{p.name}</span></span></td>
                       <td className="num">{money(p.capLast)}</td>
                       <td className="num text-text-secondary hidden sm:table-cell xl:hidden 2xl:table-cell">{money(p.apy)}</td>
-                      <td className="text-right"><Button size="xs" variant="outline" onClick={() => setTarget({ kind: 'fa', player: p })} aria-label={`Re-sign or tag ${p.name}`}>Re-sign</Button></td>
+                      <td className="text-right">{state.faDay > 0
+                        ? <Button size="xs" variant="ghost" onClick={onFreeAgency} aria-label={`${p.name} is on the market`}>On the market</Button>
+                        : <Button size="xs" variant="outline" onClick={() => setTarget({ kind: 'fa', player: p })} aria-label={`Re-sign or tag ${p.name}`}>Re-sign</Button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -232,6 +237,7 @@ const STEP_TEXT = {
   fa: 'Re-sign or tag the players you want back. Anyone left unsigned goes to free agency.',
   cap: 'Release, restructure or extend contracts to make room.',
   trade: 'Trade players and picks with any team. They answer based on value and their own cap space.',
+  market: 'Bid on every free agent in the league, day by day, against the other 31 teams.',
   draft: 'Run all seven rounds in the draft room, trades included. Your picks sign rookie-scale contracts on this cap.',
 };
 const spaceText = (v) => (v < 0 ? `${money(-v)} over the cap` : `${money(v)} in cap space`);
@@ -244,6 +250,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
     ['Your free agents', `${state.pending.length} contracts just ended. ${STEP_TEXT.fa}`],
     ['Cap space', `You start with ${spaceText(totals.capSpace)}${classCost ? `, about ${money(classCost.after)} once your draft class signs` : ''}. ${STEP_TEXT.cap}`],
     ['Trades', STEP_TEXT.trade],
+    ['Free agency', STEP_TEXT.market],
     ['The draft', STEP_TEXT.draft],
   ];
   return (
@@ -255,7 +262,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
               Run the {teamName(state.team)} {season} offseason
             </h2>
             <p className="text-[15px] text-text-secondary mt-2 max-w-[68ch]">
-              Four steps, in the order a front office works them. Every move updates the cap as you make it, saves as you go and can be undone.
+              Five steps, in the order a front office works them. Every move updates the cap as you make it, saves as you go and can be undone.
             </p>
           </div>
           <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
@@ -263,7 +270,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
             <span className="text-[12px] text-text-muted">{off.signedIn ? 'Saves to your account' : 'Saves on this device. Sign in to keep it across devices.'}</span>
           </div>
         </div>
-        <ol className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <ol className="mt-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5">
           {steps.map(([t, d], i) => (
             <li key={t} className="flex gap-3 border-t border-border-subtle pt-3">
               <span className="figure text-[30px] leading-none text-accent w-6 shrink-0">{i + 1}</span>
@@ -280,12 +287,13 @@ function StartOffseason({ off, season, state, totals, classCost }) {
 }
 
 // The offseason's three steps, with where each one stands.
-function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft, onTrade, canTrade }) {
+function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft, onTrade, canTrade, onFreeAgency }) {
   const [busy, setBusy] = useState(false);
   const done = (off.result?.ledger || []).filter((l) => !l.error).map((l) => l.move.type);
   const kept = done.filter((t) => t === 'resign' || t === 'tag').length;
   const capMoves = done.filter((t) => t === 'release' || t === 'restructure' || t === 'extend').length;
   const trades = done.filter((t) => t === 'trade').length;
+  const signings = done.filter((t) => t === 'sign').length;
   const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const draft = async () => { setBusy(true); try { await onDraft?.(); } finally { setBusy(false); } };
 
@@ -312,6 +320,13 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
       action: <Button size="sm" variant="secondary" onClick={onTrade} disabled={!canTrade}>Make a trade</Button>,
     },
     {
+      title: 'Free agency',
+      status: state.faDay ? (state.faDay >= 5 ? 'Market closed' : `Day ${state.faDay} of 5`) + (signings ? `, ${signings} signed` : '') : 'Not open yet',
+      body: STEP_TEXT.market,
+      done: signings > 0,
+      action: <Button size="sm" variant="secondary" onClick={onFreeAgency}>{state.faDay ? 'Back to the market' : 'Open the market'}</Button>,
+    },
+    {
       title: 'The draft',
       status: state.drafted
         ? `${state.drafted.count} rookies signed, ${money(state.drafted.firstYear)} in ${season} cap numbers`
@@ -328,7 +343,7 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
 
   return (
     <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
-      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Offseason steps">
+      <ol className="grid gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Offseason steps">
         {steps.map((s, i) => (
           <li key={s.title} className="bg-panel border border-border-subtle rounded-lg p-4 flex flex-col gap-2 min-w-0">
             <div className="flex items-center gap-2.5">
@@ -410,6 +425,29 @@ function OffseasonBar({ off }) {
         confirmVariant="danger"
       />
     </div>
+  );
+}
+
+// Where the roster is thin, recomputed after every move.
+function NeedsPanel({ needs }) {
+  const top = needs.slice(0, 6);
+  return (
+    <Panel title="Team needs" meta="Updates with every move">
+      <ol className="divide-y divide-[color:var(--border-subtle)]">
+        {top.map((n, i) => (
+          <li key={n.pos} className="flex items-center gap-3 px-4 py-2 min-h-[44px]">
+            <span className="figure text-[16px] w-5 text-text-muted">{i + 1}</span>
+            <PositionBadge position={n.pos} />
+            <span className="flex-1 min-w-0">
+              <span className="block h-1.5 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
+                <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.min(100, Math.round(n.score * 100))}%` }} />
+              </span>
+              <span className="block text-[12px] text-text-muted mt-1 truncate">{n.note}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Panel>
   );
 }
 

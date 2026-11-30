@@ -83,6 +83,10 @@ export function useOffseason(team, cap, user) {
   }, [activeId, persist, team, signedIn]);
 
   const addMove = useCallback((m) => commit([...moves, { ...m, at: new Date().toISOString() }]), [moves, commit]);
+  const addMoves = useCallback((list) => {
+    const at = new Date().toISOString();
+    return commit([...moves, ...list.map((m) => ({ ...m, at }))]);
+  }, [moves, commit]);
   const undo = useCallback(() => moves.length && commit(moves.slice(0, -1)), [moves, commit]);
   const removeMove = useCallback((i) => commit(moves.filter((_, k) => k !== i)), [moves, commit]);
   const reset = useCallback(() => commit([]), [commit]);
@@ -160,6 +164,6 @@ export function useOffseason(team, cap, user) {
     status,
     error,
     signedIn,
-    addMove, undo, removeMove, reset, open, newSave, rename, remove, ensure,
+    addMove, addMoves, undo, removeMove, reset, open, newSave, rename, remove, ensure,
   };
 }

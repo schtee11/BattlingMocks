@@ -191,6 +191,7 @@ export const api = {
   // Phase 6: enterprise upgrade endpoints
   getTeams: () => cached('teams', 5 * 60_000, () => request('/api/teams')),
   getTeamCap: (team) => cached(`team-cap-${team}`, 5 * 60_000, () => request(`/api/teams/${encodeURIComponent(team)}/cap`)),
+  getFreeAgents: () => cached('free-agents', 5 * 60_000, () => request('/api/teams/free-agents')),
   getPlayerById: (id) => cached(`player-${id}`, 5 * 60_000, () => request(`/api/players/${id}`)),
   getUserProfile: (userId) => request(`/api/users/${userId}/profile`),
   getPredictiveLive: ({ fresh = false } = {}) => {

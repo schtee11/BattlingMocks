@@ -17,6 +17,8 @@ import { Button } from '../components/ui/Button.jsx';
 import { PositionBadge } from '../components/ui/Badge.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { CapTab, capFigures } from '../components/CapTab.jsx';
+import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
+import { needNames, rosterNeeds } from '../lib/teamNeeds.js';
 
 const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
 
@@ -28,7 +30,8 @@ export default function FrontOffice() {
   const [params, setParams] = useSearchParams();
   // The offseason is the front office's home; draft capital is a reference
   // view. (?tab=cap is the offseason's old address.)
-  const tab = params.get('tab') === 'capital' ? 'overview' : 'cap';
+  const tabParam = params.get('tab');
+  const tab = tabParam === 'capital' ? 'overview' : tabParam === 'fa' ? 'fa' : 'cap';
   const location = useLocation();
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
@@ -58,7 +61,7 @@ export default function FrontOffice() {
 
   // Contracts load when the cap tab first opens for this team.
   useEffect(() => {
-    if (tab !== 'cap' || !team || capRequested.current === team) return;
+    if (tab === 'overview' || !team || capRequested.current === team) return;
     capRequested.current = team;
     api.getTeamCap(team)
       .then((d) => capRequested.current === team && setCap({ team, data: d, error: null }))
@@ -106,6 +109,8 @@ export default function FrontOffice() {
     return {
       id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
       picksIn: st?.picksIn || [], picksOut: st?.picksOut || [],
+      // Needs from the roster as it stands after the offseason's moves.
+      needs: st ? needNames(rosterNeeds(st, needs)) : null,
     };
   };
   // The masthead's draft room link runs for the open offseason if there is
@@ -116,7 +121,10 @@ export default function FrontOffice() {
     if (save) navigate('/team-mock', { state: { team, offseason: draftFor(save) } });
   };
 
-  const showTab = (t) => setParams(t === 'cap' ? {} : { tab: 'capital' }, { replace: true });
+  const showTab = (t) => {
+    setParams(t === 'cap' ? {} : { tab: t === 'fa' ? 'fa' : 'capital' }, { replace: true });
+    window.scrollTo({ top: 0 });
+  };
 
   const draftFigures = loading ? [] : [
     { label: 'Draft picks', value: picks.length },
@@ -130,17 +138,20 @@ export default function FrontOffice() {
       <TeamMasthead
         team={team}
         subtitle={`${TEAMS[team].conf} ${TEAMS[team].div}, ${CURRENT_DRAFT_YEAR} offseason`}
-        figures={tab === 'cap' ? capFigures(capData, off.loading ? null : off.result) : draftFigures}
+        figures={tab !== 'overview' ? capFigures(capData, off.loading ? null : off.result) : draftFigures}
       >
         <MastheadTabs tabs={[
           { label: 'Offseason', active: tab === 'cap', onClick: () => showTab('cap') },
+          { label: 'Free agency', active: tab === 'fa', onClick: () => showTab('fa') },
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
           { label: 'Draft room', onClick: openDraft },
         ]} />
       </TeamMasthead>
 
-      {tab === 'cap' ? (
-        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} onDraft={draftFromOffseason} />
+      {tab === 'fa' ? (
+        <FreeAgencyTab cap={capData} off={off} scoutNeeds={needs} onBack={() => showTab('cap')} />
+      ) : tab === 'cap' ? (
+        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={needs} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} />
       ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel
