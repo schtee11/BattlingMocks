@@ -108,7 +108,7 @@ export default function FrontOffice() {
     const st = save.id === off.active?.id ? off.result?.state : null;
     return {
       id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
-      picksIn: st?.picksIn || [], picksOut: st?.picksOut || [],
+      picksIn: st?.picksIn || [], picksOut: st?.picksOut || [], pickOwner: st?.pickOwner || {},
       // Needs from the roster as it stands after the offseason's moves.
       needs: st ? needNames(rosterNeeds(st, needs)) : null,
     };

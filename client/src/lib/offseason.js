@@ -61,6 +61,9 @@ function clone(state) {
     deadItems: [...state.deadItems],
     picksIn: [...state.picksIn],
     picksOut: [...state.picksOut],
+    pickOwner: { ...(state.pickOwner || {}) },
+    whereabouts: { ...(state.whereabouts || {}) },
+    tradeLog: [...(state.tradeLog || [])],
   };
 }
 
@@ -79,6 +82,13 @@ export function initialState(cap) {
     drafted: null,
     picksIn: [], // { pick, round, from }
     picksOut: [], // { pick, round, to }
+    // Who holds each pick and player a trade has touched, so a pick or a
+    // player can't change hands twice: { [pick]: { team, round } } and
+    // { [playerKey]: team | 'FA' }. tradeLog keeps each trade so a partner's
+    // roster and cap can be rebuilt (partnerState).
+    pickOwner: {},
+    whereabouts: {},
+    tradeLog: [],
     trades: 0,
     faDay: 0, // 0 = free agency hasn't opened
   };
@@ -183,10 +193,28 @@ function buildYears(season, years, apy, bonus) {
 // --- applying moves -------------------------------------------------------
 
 const fail = (error) => ({ error });
+
+// Every move that adds to this season's cap must leave the team under it.
+// Moves that free room (releases, restructures, salary-shedding trades) are
+// always allowed, even while over.
+function capGate(before, s) {
+  const after = capTotals(s).capSpace;
+  if (after == null || after >= 0 || after >= before) return null;
+  return `Not enough cap space: this would put you ${fmt(-after)} over. Clear room first`;
+}
 const findPlayer = (s, key) => s.players.findIndex((p) => playerKey(p) === String(key));
 const findPending = (s, key) => s.pending.findIndex((p) => playerKey(p) === String(key));
 
 export function applyMove(state, move) {
+  const r = applyRaw(state, move);
+  if (r.error || move.unchecked || !GATED.has(move.type)) return r;
+  const blocked = capGate(capTotals(state).capSpace, r.state);
+  return blocked ? fail(blocked) : r;
+}
+
+const GATED = new Set(['resign', 'tag', 'extend', 'sign', 'trade']);
+
+function applyRaw(state, move) {
   const s = clone(state);
   const { season } = s;
   switch (move.type) {
@@ -197,6 +225,7 @@ export function applyMove(state, move) {
       if (move.postJune1 && s.postJune1Used >= POST_JUNE1_LIMIT) return fail(`Only ${POST_JUNE1_LIMIT} post-June 1 releases are allowed`);
       const { now, next } = releaseImpact(p, season, !!move.postJune1);
       s.players.splice(i, 1);
+      if (s.whereabouts[playerKey(p)]) s.whereabouts[playerKey(p)] = 'FA';
       if (now) s.dead[season] = (s.dead[season] || 0) + now;
       if (next) s.dead[season + 1] = (s.dead[season + 1] || 0) + next;
       s.deadItems.push({ name: p.name, pos: p.pos, now, next });
@@ -330,8 +359,6 @@ export function applyMove(state, move) {
         gtd: bonus + cap[season].base, lastYear: season + years - 1, cap,
         moves: [own >= 0 ? 'Re-signed in free agency' : `Signed${from ? ` from ${from}` : ''}`],
       });
-      const space = capTotals(s).capSpace;
-      if (space != null && space < 0) return fail(`Not enough cap space: this deal would put you ${fmt(-space)} over`);
       return { state: s, label: `Signed ${fa.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: fa };
     }
     case 'trade': {
@@ -342,10 +369,13 @@ export function applyMove(state, move) {
       if (!send.players.length && !send.picks.length && !get.players.length && !get.picks.length) return fail('The trade is empty');
       if (s.drafted && (send.picks.length || get.picks.length)) return fail('The draft class is signed: this year’s picks can’t be traded now');
       const sentNames = [];
+      const sentRecords = [];
       for (const key of send.players) {
         const i = findPlayer(s, key);
         if (i < 0) return fail('A player in this trade is no longer on your roster');
         const p = s.players[i];
+        sentRecords.push(p);
+        s.whereabouts[playerKey(p)] = partner;
         const dead = tradeDeadMoney(p, season);
         s.players.splice(i, 1);
         if (dead) {
@@ -356,6 +386,9 @@ export function applyMove(state, move) {
       }
       for (const pk of send.picks) {
         if (s.picksOut.some((x) => x.pick === pk.pick)) return fail(`Pick ${pk.pick} is already traded away`);
+        const held = s.pickOwner[pk.pick];
+        if (held && held.team !== s.team) return fail(`Pick ${pk.pick} belongs to the ${teamName(held.team)} now`);
+        s.pickOwner[pk.pick] = { team: partner, round: pk.round };
         const back = s.picksIn.findIndex((x) => x.pick === pk.pick);
         if (back >= 0) s.picksIn.splice(back, 1);
         else s.picksOut.push({ pick: pk.pick, round: pk.round, to: partner });
@@ -364,17 +397,24 @@ export function applyMove(state, move) {
       const gotNames = [];
       for (const p of get.players) {
         if (findPlayer(s, playerKey(p)) >= 0) return fail(`${p.name} is already on your roster`);
+        const at = s.whereabouts[playerKey(p)];
+        if (at && at !== partner) return fail(at === 'FA' ? `${p.name} was released: he's a free agent now` : `${p.name} is with the ${teamName(at)} now`);
+        s.whereabouts[playerKey(p)] = s.team;
         s.players.push(asAcquired(p, season, partner));
         gotNames.push(p.name);
       }
       for (const pk of get.picks) {
         if (s.picksIn.some((x) => x.pick === pk.pick)) return fail(`Pick ${pk.pick} is already yours`);
+        const held = s.pickOwner[pk.pick];
+        if (held && held.team !== partner) return fail(held.team === s.team ? `Pick ${pk.pick} is already yours` : `Pick ${pk.pick} belongs to the ${teamName(held.team)} now`);
+        s.pickOwner[pk.pick] = { team: s.team, round: pk.round };
         const back = s.picksOut.findIndex((x) => x.pick === pk.pick);
         if (back >= 0) s.picksOut.splice(back, 1);
         else s.picksIn.push({ pick: pk.pick, round: pk.round, from: partner });
         gotNames.push(`pick ${pk.pick}`);
       }
       s.trades += 1;
+      s.tradeLog.push({ partner, sent: sentRecords, received: get.players.map(playerKey) });
       const list = (xs) => (xs.length ? xs.join(', ') : 'nothing');
       return { state: s, label: `Trade with the ${teamName(partner)}: sent ${list(sentNames)}; got ${list(gotNames)}` };
     }
@@ -382,6 +422,23 @@ export function applyMove(state, move) {
       return fail('Unknown move');
   }
 }
+
+// A CPU team's contracts after this offseason's trades with it: players it
+// sent you leave, players you sent it arrive on salary only (as they would
+// on your side). Pass the team's own /cap response.
+export function partnerState(partnerCap, state) {
+  let s = initialState(partnerCap);
+  for (const t of state?.tradeLog || []) {
+    if (t.partner !== s.team) continue;
+    const mirror = { type: 'trade', partner: state.team, unchecked: true, send: { players: t.received, picks: [] }, receive: { players: t.sent, picks: [] } };
+    const r = applyMove(s, mirror);
+    if (!r.error) s = r.state;
+  }
+  return s;
+}
+
+// Who holds a pick in the draft order now: its trade owner, else the order's.
+export const pickHolder = (row, state) => state?.pickOwner?.[row.pick_number]?.team ?? row.team;
 
 // The draft move for a set of picks before any player is chosen, so the
 // offseason can show what the class will cost.

@@ -5,19 +5,21 @@ import { PositionBadge } from './ui/Badge.jsx';
 import { api } from '../lib/api.js';
 import { capPos, money } from '../lib/cap.js';
 import { TEAM_IDS, teamName } from '../lib/teams.js';
-import { teamPicks } from '../lib/draftCapital.js';
-import { effectivePicks, playerKey, previewMove } from '../lib/offseason.js';
+import { viaOf } from '../lib/draftCapital.js';
+import { effectivePicks, partnerState, pickHolder, playerKey, previewMove } from '../lib/offseason.js';
 import { decideTrade, evaluateTrade, interestLabel, playerValue } from '../lib/tradeValue.js';
 
 // Build a trade with one CPU team: tick players and picks on each side and
 // the panel shows both values in draft-chart points, how likely they are to
 // say yes, and what it does to each team's cap. The answer is fixed by the
-// offer, so proposing the same deal twice gets the same reply.
+// offer, so proposing the same deal twice gets the same reply, and a team
+// that would take a deal takes any better one. The partner's side reflects
+// earlier trades with it: players and picks change hands only once.
 
 const ROUND = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
 const empty = () => ({ players: new Set(), picks: new Set() });
 
-export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, initialPartner = '' }) {
+export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, initialPartner = '', seed = 'unsaved' }) {
   const [partner, setPartner] = useState(initialPartner);
   const [partnerCap, setPartnerCap] = useState({ team: null, data: null, error: null });
   const [send, setSend] = useState(empty);
@@ -45,14 +47,14 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
   const theirPlayers = useMemo(() => {
     if (!theirCap || !state) return [];
     const mine = new Set(state.players.map(playerKey));
-    return theirCap.players.filter((p) => !mine.has(playerKey(p)));
+    return partnerState(theirCap, state).players.filter((p) => !mine.has(playerKey(p)));
   }, [theirCap, state]);
   const theirPickList = useMemo(() => {
     if (!partner || !state || state.drafted) return [];
-    const taken = new Set(state.picksIn.map((p) => p.pick));
-    const own = teamPicks(order, partner).filter((p) => !taken.has(p.pick_number));
-    const back = state.picksOut.filter((p) => p.to === partner).map((p) => ({ pick_number: p.pick, round: p.round, via: state.team }));
-    return [...own, ...back].sort((a, b) => a.pick_number - b.pick_number);
+    return (order || [])
+      .filter((r) => pickHolder(r, state) === partner)
+      .map((r) => ({ pick_number: r.pick_number, round: r.round ?? 1, via: r.team !== partner ? r.team : viaOf(r.team_name) }))
+      .sort((a, b) => a.pick_number - b.pick_number);
   }, [partner, state, order]);
 
   const move = useMemo(() => {
@@ -83,16 +85,16 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
   };
   const propose = () => {
     if (!verdict || preview?.error) return;
-    const ok = decideTrade(state.team, move, verdict.probability);
-    if (ok) { onTrade(move); return; }
-    setAnswer({ ok: false, text: verdict.reason || `The ${teamName(partner)} said no. Add value on your side or ask for less.` });
+    const d = decideTrade({ seed, team: state.team, move, verdict });
+    if (d.ok) { onTrade(move); return; }
+    setAnswer({ ok: false, text: d.reason || `The ${teamName(partner)} said no. They'd want about ${d.short.toLocaleString()} more points of value: add to your side or ask for less.` });
   };
   const pct = verdict ? Math.round(verdict.probability * 100) : 0;
 
   return (
     <Modal open={open} onClose={onClose} size="2xl" title="Make a trade" footer={<>
       <Button variant="ghost" onClick={onClose}>Cancel</Button>
-      <Button onClick={propose} disabled={empty_ || !!preview?.error || !theirCap}>Propose trade</Button>
+      <Button onClick={propose} disabled={empty_ || !!preview?.error || !!verdict?.blocked || !theirCap}>Propose trade</Button>
     </>}>
       <div className="grid gap-4 text-text-primary">
         <label className="flex flex-wrap items-center gap-2">
@@ -134,6 +136,7 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
               {verdict.space && <span>Their cap space: {spaceText(verdict.space.before)} → {spaceText(verdict.space.after)}</span>}
             </div>
             {preview?.error && <p className="text-[13px] text-bad">{preview.error}.</p>}
+            {verdict.blocked && <p className="text-[13px] text-bad">Both teams have to be under the cap after a trade. Take salary back from them, or send less.</p>}
             {answer && <p className="banner-error border rounded-md px-3 py-2 text-[14px]" role="status">{answer.text}</p>}
           </div>
         )}

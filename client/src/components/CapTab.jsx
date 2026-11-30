@@ -244,7 +244,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
       </div>
       <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} starters={starters}
         seed={String(off.active?.id ?? 'unsaved')} firmness={firmness} onLowball={(k) => setFirmness((f) => ({ ...f, [k]: (f[k] || 0) + 1 }))} />
-      <TradeDialog open={trading} onClose={() => setTrading(false)} state={state} order={order} ourPicks={orderPicks || []}
+      <TradeDialog open={trading} onClose={() => setTrading(false)} state={state} order={order} ourPicks={orderPicks || []} seed={String(off.active?.id ?? 'unsaved')}
         onTrade={(m) => { off.addMove(m); setTrading(false); toast.success(`Trade accepted by the ${teamName(m.partner)}`); }} />
     </>
   );

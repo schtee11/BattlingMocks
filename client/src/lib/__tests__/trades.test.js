@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { effectivePicks, replay, tradeDeadMoney } from '../offseason.js';
-import { evaluateTrade, playerValue, decideTrade } from '../tradeValue.js';
+import { applyMove, effectivePicks, partnerState, pickHolder, playerKey, replay, tradeDeadMoney } from '../offseason.js';
+import { evaluateTrade, playerValue, decideTrade, tradeBar } from '../tradeValue.js';
 import { applyPickTrades } from '../draftCapital.js';
 
 const M = 1e6;
@@ -87,7 +87,7 @@ describe('trade values', () => {
     const lopsided = { type: 'trade', partner: 'BUF', send: { players: ['2'], picks: [] }, receive: { players: [theirs.players[0]], picks: [{ pick: 1, round: 1 }] } };
     const v1 = evaluateTrade({ state, move: lopsided, sentPlayers: [mine.players[1]], partnerCap: theirs });
     expect(v1.probability).toBe(0);
-    expect(decideTrade('NYJ', lopsided, v1.probability)).toBe(false);
+    expect(decideTrade({ seed: 's', team: 'NYJ', move: lopsided, verdict: v1 }).ok).toBe(false);
 
     const generous = { type: 'trade', partner: 'BUF', send: { players: ['1'], picks: [] }, receive: { players: [theirs.players[0]], picks: [] } };
     const v2 = evaluateTrade({ state, move: generous, sentPlayers: [mine.players[0]], partnerCap: theirs });
@@ -102,5 +102,71 @@ describe('trade values', () => {
     const v = evaluateTrade({ state, move, sentPlayers: [mine.players[0]], partnerCap: broke });
     expect(v.probability).toBe(0);
     expect(v.reason).toMatch(/over the cap/);
+  });
+});
+
+const pickT = (partner, send = [], get = [], sendPl = [], getPl = []) => ({
+  type: 'trade', partner,
+  send: { players: sendPl, picks: send.map((pick) => ({ pick, round: 2 })) },
+  receive: { players: getPl, picks: get.map((pick) => ({ pick, round: 2 })) },
+});
+
+describe('trade integrity (release cases)', () => {
+  it('R3: a pick changes hands once — a flipped pick can’t be bought again from its old team', () => {
+    const r = replay(mine, [pickT('DAL', [], [46]), pickT('KC', [46]), pickT('DAL', [], [46])]);
+    expect(r.ledger[2].error).toMatch(/belongs to the Kansas City Chiefs now/);
+    expect(pickHolder({ pick_number: 46, team: 'DAL' }, r.state)).toBe('KC');
+    // KC can trade it back.
+    const back = replay(mine, [pickT('DAL', [], [46]), pickT('KC', [46]), pickT('KC', [], [46])]);
+    expect(back.ledger[2].error).toBeUndefined();
+    expect(back.state.picksIn.map((p) => p.pick)).toEqual([46]);
+  });
+
+  it('R4: a player changes hands once and shows up on his new team', () => {
+    const cb = theirs.players[0];
+    const r = replay(mine, [pickT('BUF', [], [], [], [cb]), pickT('KC', [], [], ['10']), pickT('BUF', [], [], [], [cb])]);
+    expect(r.ledger[2].error).toMatch(/with the Kansas City Chiefs now/);
+    const kcCap = { ...theirs, team: 'KC', players: [] };
+    expect(partnerState(kcCap, r.state).players.map(playerKey)).toEqual(['10']);
+    expect(partnerState(theirs, r.state).players).toEqual([]);
+  });
+
+  it('R5: moves that add cap are blocked while over; moves that free room are not', () => {
+    const tight = { ...mine, cap_limit: 25 * M, pending_free_agents: [{ id: 7, name: 'FA', pos: 'WR', capLast: 10 * M }] };
+    const s = replay(tight, []).state; // 30M committed against 25M: 5M over
+    expect(applyMove(s, pickT('BUF', [], [], [], [theirs.players[0]])).error).toMatch(/Not enough cap space/);
+    expect(applyMove(s, { type: 'resign', player: '7', years: 2, apy: 5 * M, bonus: 0 }).error).toMatch(/Not enough cap space/);
+    expect(applyMove(s, { type: 'tag', player: '7' }).error).toMatch(/Not enough cap space/);
+    expect(applyMove(s, { type: 'release', player: '2' }).error).toBeUndefined();
+    expect(applyMove(s, { type: 'restructure', player: '1', amount: 5 * M }).error).toBeUndefined();
+    // Shedding salary by trade is allowed while over.
+    expect(applyMove(s, pickT('BUF', [], [], ['2'])).error).toBeUndefined();
+  });
+
+  it('R7: the partner’s cap carries earlier trades with it', () => {
+    const state = replay(mine, [pickT('BUF', [], [], ['2'])]).state;
+    const v = evaluateTrade({ state, move: pickT('BUF', [], [], ['1']), sentPlayers: [state.players[0]], partnerCap: theirs });
+    // BUF: 300M − 14M CB − 6M LB from trade one = 280M before trade two.
+    expect(v.space.before).toBe(280 * M);
+  });
+
+  it('R1/R2: same offer, same answer; adding value never turns a yes into a no', () => {
+    const state = replay(mine, []).state;
+    const cb = theirs.players[0];
+    let flips = 0;
+    for (let n = 0; n < 400; n++) {
+      const seed = `seed${n}`;
+      const base = pickT('BUF', [60 + (n % 40)], [], [], [cb]);
+      const v = evaluateTrade({ state, move: base, sentPlayers: [], partnerCap: theirs });
+      const a = decideTrade({ seed, team: 'NYJ', move: base, verdict: v });
+      expect(decideTrade({ seed, team: 'NYJ', move: base, verdict: v })).toEqual(a);
+      const more = pickT('BUF', [60 + (n % 40), 200], [], [], [cb]);
+      const v2 = evaluateTrade({ state, move: more, sentPlayers: [], partnerCap: theirs });
+      expect(v2.probability).toBeGreaterThanOrEqual(v.probability);
+      if (a.ok && !decideTrade({ seed, team: 'NYJ', move: more, verdict: v2 }).ok) flips++;
+      if (!a.ok && a.short) expect(a.short).toBeGreaterThan(0);
+    }
+    expect(flips).toBe(0);
+    expect(tradeBar('a', 'NYJ', 'BUF')).not.toBe(tradeBar('b', 'NYJ', 'BUF'));
   });
 });

@@ -7,8 +7,9 @@
 // years of control. A player still on his rookie deal is also valued from
 // the slot he was drafted at, since his pay says little about him.
 import { pickValue } from './draftCapital.js';
-import { acceptanceProbability, tradeHash } from './tradeAcceptance.js';
-import { applyMove, capTotals, initialState, playerKey, restructureRoom, tagGroup } from './offseason.js';
+import { acceptanceProbability } from './tradeAcceptance.js';
+import { applyMove, capTotals, partnerState, playerKey, tagGroup } from './offseason.js';
+import { hash01 } from './freeAgency.js';
 
 // What the best player at each position is worth, in chart points.
 const ELITE = { QB: 1000, DE: 650, WR: 550, CB: 480, OL: 450, DT: 450, TE: 300, LB: 250, S: 250, RB: 220, KP: 30 };
@@ -45,22 +46,20 @@ export function playerValue(p, season, tags = {}) {
 
 const pickPoints = (picks) => picks.reduce((a, p) => a + pickValue(p.pick), 0);
 
-// The partner's cap space after the trade, replayed on its own contracts.
-export function partnerSpaceAfter(partnerCap, move, sentPlayers) {
-  if (!partnerCap) return null;
-  const start = initialState(partnerCap);
+// The partner's cap space after the trade, replayed on its contracts as
+// they stand after your earlier trades with it (`start`, from partnerState).
+export function partnerSpaceAfter(start, move, sentPlayers) {
+  if (!start) return null;
   const mirror = {
     type: 'trade',
     partner: move.team || 'YOU',
+    unchecked: true,
     send: { players: move.receive.players.map(playerKey), picks: [] },
     receive: { players: sentPlayers, picks: [] },
   };
   const r = applyMove(start, mirror);
   if (r.error) return null;
-  // Room a CPU team could still clear by restructuring: half of every
-  // multi-year contract's salary above the floor.
-  const room = Math.round(r.state.players.reduce((a, p) => a + restructureRoom(p, start.season).max, 0) / 2);
-  return { before: capTotals(start).capSpace, after: capTotals(r.state).capSpace, room };
+  return { before: capTotals(start).capSpace, after: capTotals(r.state).capSpace };
 }
 
 // The CPU partner's view of a trade. `sentPlayers` are the full player
@@ -70,26 +69,42 @@ export function evaluateTrade({ state, move, sentPlayers, partnerCap }) {
   const give = sentPlayers.reduce((a, p) => a + playerValue(p, season, tags), 0) + pickPoints(move.send.picks);
   const get = move.receive.players.reduce((a, p) => a + playerValue(p, season, tags), 0) + pickPoints(move.receive.picks);
   const surplus = (give - get) / Math.max(get, 40);
-  const space = partnerSpaceAfter(partnerCap, { ...move, team: state.team }, sentPlayers);
+  const space = partnerSpaceAfter(partnerCap ? partnerState(partnerCap, state) : null, { ...move, team: state.team }, sentPlayers);
   let probability;
   let reason = null;
+  let blocked = false;
   if (!give && !get) probability = 0;
-  else if (space && space.after + space.room < 0 && space.after < space.before) {
+  else if (space && space.after < 0 && space.after < space.before) {
+    // A rule, not a judgment: a team can't take on salary it has no room for.
     probability = 0;
-    reason = `They can’t fit it: ${fmt(-space.after)} over the cap, more than they could clear`;
+    blocked = true;
+    reason = `They can’t fit it: this would put them ${fmt(-space.after)} over the cap`;
   } else if (surplus < HARD_UNDERPAY) {
     probability = 0;
     reason = 'Not close: they want a lot more value back';
   } else probability = acceptanceProbability(Math.min(surplus, 0.3));
-  return { give, get, surplus, probability, reason, space };
+  return { give, get, surplus, probability, reason, blocked, space };
 }
 
-// The answer is fixed by the offer: proposing the same deal again gets the
-// same reply.
-export function decideTrade(team, move, probability) {
-  const a = [...move.send.players.map(String), ...move.send.picks.map((p) => `p${p.pick}`)];
-  const b = [...move.receive.players.map(playerKey), ...move.receive.picks.map((p) => `p${p.pick}`)];
-  return tradeHash(team, move.partner, a, b) < probability;
+// How much each partner needs to like a deal, fixed per save: 0..1 against
+// the acceptance probability. A team that would take a deal takes every
+// better one, and the same offer always gets the same answer; across saves,
+// a deal shown at 40% gets a yes in about 40% of them.
+export const tradeBar = (seed, team, partner) => hash01(`${seed}|${team}|${partner}|trade`);
+
+export function decideTrade({ seed, team, move, verdict }) {
+  const bar = tradeBar(seed, team, move.partner);
+  if (verdict.probability > 0 && verdict.probability >= bar) return { ok: true };
+  if (verdict.reason) return { ok: false, reason: verdict.reason };
+  return { ok: false, short: pointsShort(verdict, bar) };
+}
+
+// Points of value you'd need to add for this partner to say yes.
+function pointsShort({ give, get }, bar) {
+  let s = -0.25;
+  while (s < 0.3 && acceptanceProbability(s) < bar) s += 0.005;
+  const need = get + s * Math.max(get, 40);
+  return Math.max(1, Math.ceil(need - give));
 }
 
 export function interestLabel(p) {

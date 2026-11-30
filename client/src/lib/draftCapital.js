@@ -20,13 +20,18 @@ export function teamPicks(order, team) {
 
 // The draft order after an offseason's pick trades: picks traded in become
 // the team's, picks traded away belong to the partner (with its needs).
-export function applyPickTrades(order, team, picksIn = [], picksOut = []) {
-  if (!order || (!picksIn.length && !picksOut.length)) return order;
+export function applyPickTrades(order, team, picksIn = [], picksOut = [], pickOwner = {}) {
+  if (!order || (!picksIn.length && !picksOut.length && !Object.keys(pickOwner).length)) return order;
   const needs = new Map();
   for (const r of order) if (!needs.has(r.team) && Array.isArray(r.team_needs) && r.team_needs.length) needs.set(r.team, r.team_needs);
   const ins = new Set(picksIn.map((p) => p.pick));
   const outs = new Map(picksOut.map((p) => [p.pick, p.to]));
   return order.map((r) => {
+    // A pick that changed hands between other teams after you traded it.
+    const held = pickOwner[r.pick_number]?.team;
+    if (held && held !== team && held !== r.team && !ins.has(r.pick_number)) {
+      return { ...r, team: held, team_name: `${teamName(held)} (via ${r.team})`, team_needs: needs.get(held) ?? r.team_needs };
+    }
     if (ins.has(r.pick_number) && r.team !== team) {
       return { ...r, team, team_name: `${teamName(team)} (via ${r.team})`, team_needs: needs.get(team) ?? r.team_needs };
     }
