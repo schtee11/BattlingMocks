@@ -49,6 +49,8 @@ export function TradeOffersPanel({
   );
 
   if (collapsed && onToggleCollapsed) {
+    // The best call on one line, so the board stays in view.
+    const best = [...offers].sort((a, b) => b.summary.surplusPct - a.summary.surplusPct)[0];
     return (
       <button
         type="button"
@@ -61,7 +63,11 @@ export function TradeOffersPanel({
           {label}
         </span>
         {countTag}
-        <span className="flex-1" />
+        <span className="flex-1 min-w-0 truncate text-left text-xs text-text-secondary">
+          Best: <b className="text-text-primary">{best.botTeam}</b> offers {best.theirPicks.map(formatPickLabelCompact).join(' · ')} for {best.yourPicks.map(formatPickLabelCompact).join(' · ')}
+          <span className={best.summary.surplusPct >= 0 ? 'text-good' : 'text-bad'}> ({best.summary.surplusPct >= 0 ? '+' : ''}{best.summary.surplusPct}%)</span>
+        </span>
+        <span className="text-xs font-semibold text-gold shrink-0">See offers</span>
         <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" className="text-text-muted" aria-hidden="true">
           <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
         </svg>

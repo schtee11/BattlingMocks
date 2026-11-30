@@ -22,6 +22,8 @@ import { TradeModal } from '../components/TradeModal.jsx';
 import { TradeOffersPanel } from '../components/TradeOffersPanel.jsx';
 import { ConfirmModal } from '../components/ui/ConfirmModal.jsx';
 import { OffseasonDraftCard } from '../components/OffseasonDraftCard.jsx';
+import { OnTheClock } from '../components/OnTheClock.jsx';
+import { pickAdvice, pickReaction, slotCost } from '../lib/draftAdvice.js';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import {
   buildFutureOwnership,
@@ -1918,9 +1920,9 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
 
     offersForPickRef.current = currentSlot.pick_number;
     setDismissedOfferIds(new Set());
-    // Auto-expand the panel for a fresh on-clock slot so the user sees
-    // the first ring even if they previously collapsed it.
-    setOffersCollapsed(false);
+    // Each new slot starts with the calls collapsed to one line (the best
+    // offer), so the board and the suggestions stay in view.
+    setOffersCollapsed(true);
     // Toggled off by the user — short-circuit. We still bumped the ref
     // above so re-enabling mid-pick doesn't replay stale generation.
     if (!offersEnabled) {
@@ -2175,6 +2177,8 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
   function handleUserPick(player) {
     if (phase !== PHASE_ON_CLOCK || !currentSlot) return;
     if (usedIds.has(player.id)) { toast.error('Player already drafted'); return; }
+    const r = pickReaction(player, currentSlot.pick_number, myNeedList);
+    if (r) toast(`${player.name}: ${r.text}`, { icon: r.tone === 'good' ? '▲' : r.tone === 'bad' ? '▼' : '•', duration: 3200 });
     setPicks((prev) => [
       ...prev,
       {
@@ -2385,6 +2389,25 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
   // Only the user's picks, in draft order (not reversed — small list, easier to
   // read chronologically so users can see their roster build out top to bottom)
   const myPicks = useMemo(() => picks.filter((p) => p.is_user), [picks]);
+
+  // ── On the clock: suggestions, slot cost, reactions ───────────────────
+  // Needs for your team, minus positions you've already drafted here.
+  const myNeedList = useMemo(() => {
+    const row = liveOrder.find((s) => s.team === team && Array.isArray(s.team_needs) && s.team_needs.length);
+    const taken = new Set(myPicks.map((p) => normalizePos(byId.get(p.player_id)?.position)));
+    return (row?.team_needs || []).filter((n) => !taken.has(normalizePos(n)));
+  }, [liveOrder, team, myPicks, byId]);
+  const draftSeason = offseason?.season || CURRENT_DRAFT_YEAR;
+  const onClockAdvice = useMemo(() => (phase === PHASE_ON_CLOCK && currentSlot
+    ? pickAdvice({ available: effectivePlayers.filter((p) => !usedIds.has(p.id)), slot: currentSlot, needs: myNeedList, roster: offseason?.roster, season: draftSeason })
+    : []), [phase, currentSlot, effectivePlayers, usedIds, myNeedList, offseason, draftSeason]);
+  const onClockCost = useMemo(() => (phase === PHASE_ON_CLOCK && currentSlot ? slotCost(currentSlot, draftSeason, offseason?.capLimit) : null), [phase, currentSlot, draftSeason, offseason]);
+  // In an offseason: cap space after this pick, net of the rookies signed so far.
+  const capAfterPick = useMemo(() => {
+    if (offseason?.capSpace == null || !onClockCost) return null;
+    const signed = myPicks.reduce((a, p) => a + (slotCost(p, draftSeason, offseason.capLimit)?.firstYear || 0), 0);
+    return offseason.capSpace - signed - onClockCost.firstYear;
+  }, [offseason, onClockCost, myPicks, draftSeason]);
 
   const FILTERS = ['ALL', ...POSITIONS];
 
@@ -2618,6 +2641,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
     const player = byId.get(pick.player_id);
     if (!player) return null;
     const color = posHex(player.position);
+    const r = pickReaction(player, pick.pick_number);
     return (
       <div
         key={pick.pick_number}
@@ -2639,6 +2663,11 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
             {player.school}
           </div>
         </div>
+        {r && r.value !== 'Fair' && (
+          <span title={r.text} className={`text-[11px] font-semibold tabular shrink-0 ${r.tone === 'good' ? 'text-good' : 'text-bad'}`}>
+            {r.delta > 0 ? '+' : ''}{r.delta}
+          </span>
+        )}
         <PositionBadge position={player.position} />
       </div>
     );
@@ -2867,6 +2896,9 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
           <div className="border-b border-border-subtle">
             <StatusBanner />
           </div>
+          {phase === PHASE_ON_CLOCK && (
+            <OnTheClock slot={currentSlot} advice={onClockAdvice} cost={onClockCost} capAfter={capAfterPick} season={draftSeason} onDraft={handleUserPick} />
+          )}
           {phase === PHASE_ON_CLOCK && visibleOffers.length > 0 && (
             <div className="px-4 py-3 border-b border-border-subtle bg-bg-deep/40">
               <TradeOffersPanel
@@ -3049,6 +3081,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
                       <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M8.34 1.804A1 1 0 019.32 1h1.36a1 1 0 01.98.804l.295 1.473c.497.144.971.342 1.416.587l1.25-.834a1 1 0 011.262.125l.962.962a1 1 0 01.125 1.262l-.834 1.25c.245.445.443.919.587 1.416l1.473.294a1 1 0 01.804.98v1.362a1 1 0 01-.804.98l-1.473.295a6.95 6.95 0 01-.587 1.416l.834 1.25a1 1 0 01-.125 1.262l-.962.962a1 1 0 01-1.262.125l-1.25-.834a6.953 6.953 0 01-1.416.587l-.294 1.473a1 1 0 01-.98.804H9.32a1 1 0 01-.98-.804l-.295-1.473a6.957 6.957 0 01-1.416-.587l-1.25.834a1 1 0 01-1.262-.125l-.962-.962a1 1 0 01-.125-1.262l.834-1.25a6.957 6.957 0 01-.587-1.416l-1.473-.294A1 1 0 011 11.18V9.82a1 1 0 01.804-.98l1.473-.295c.144-.497.342-.971.587-1.416l-.834-1.25a1 1 0 01.125-1.262l.962-.962A1 1 0 015.38 3.53l1.25.834a6.957 6.957 0 011.416-.587l.294-1.473zM13 10a3 3 0 11-6 0 3 3 0 016 0z" clipRule="evenodd" /></svg>
                     </button>
                   </div>
+                  <OnTheClock compact slot={currentSlot} advice={onClockAdvice} cost={onClockCost} capAfter={capAfterPick} season={draftSeason} onDraft={handleUserPick} />
                   {/* Incoming trade offers (bot-initiated) */}
                   {visibleOffers.length > 0 && (
                     <div className="px-3 pb-3">

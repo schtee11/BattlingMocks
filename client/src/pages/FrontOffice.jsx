@@ -19,6 +19,7 @@ import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { CapTab, capFigures } from '../components/CapTab.jsx';
 import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
 import { needNames, rosterNeeds } from '../lib/teamNeeds.js';
+import { capTotals, replay } from '../lib/offseason.js';
 
 const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
 
@@ -106,11 +107,18 @@ export default function FrontOffice() {
   const draftFor = (save) => {
     if (!save) return null;
     const st = save.id === off.active?.id ? off.result?.state : null;
+    // The roster and cap space before any class is signed (a redraft
+    // replaces the old class), so the draft room can show what each pick
+    // costs and who's already at each position.
+    const pre = st && capData ? replay(capData, off.moves.filter((m) => m.type !== 'draft')).state : null;
     return {
       id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
       picksIn: st?.picksIn || [], picksOut: st?.picksOut || [], pickOwner: st?.pickOwner || {},
       // Needs from the roster as it stands after the offseason's moves.
       needs: st ? needNames(rosterNeeds(st, needs)) : null,
+      season: pre?.season ?? null,
+      capSpace: pre ? capTotals(pre).capSpace : null,
+      roster: pre ? pre.players.map((p) => ({ name: p.name, pos: p.pos, cap: p.cap[pre.season]?.cap || 0, lastYear: p.lastYear ?? null })) : null,
     };
   };
   // The masthead's draft room link runs for the open offseason if there is
