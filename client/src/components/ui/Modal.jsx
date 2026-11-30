@@ -5,6 +5,7 @@ const SIZE_MAP = {
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
+  '2xl': 'max-w-5xl',
 };
 
 // Base modal used by both plain info dialogs and ConfirmModal. Handles:
@@ -98,7 +99,7 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className={`relative w-full ${widthCls} glass rounded-xl p-6 animate-fade-in outline-none`}
+        className={`relative w-full ${widthCls} glass rounded-xl p-5 sm:p-6 animate-fade-in outline-none max-h-[calc(100dvh-24px)] overflow-y-auto`}
       >
         {title && (
           <h3

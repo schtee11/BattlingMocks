@@ -4,6 +4,7 @@
 // uses for trades, so these numbers agree with the draft room.
 import VALUES from './tradeValues2026.json';
 import { normalizePos } from './botPicker.js';
+import { teamName } from './teams.js';
 
 const VALUE_BY_PICK = new Map(VALUES.map((v) => [v.pick, v.value]));
 export const pickValue = (pickNumber) => VALUE_BY_PICK.get(pickNumber) ?? 1;
@@ -15,6 +16,26 @@ export function teamPicks(order, team) {
   return (order || [])
     .filter((r) => r.team === team)
     .map((r) => ({ ...r, round: r.round ?? 1, via: viaOf(r.team_name), value: pickValue(r.pick_number) }));
+}
+
+// The draft order after an offseason's pick trades: picks traded in become
+// the team's, picks traded away belong to the partner (with its needs).
+export function applyPickTrades(order, team, picksIn = [], picksOut = []) {
+  if (!order || (!picksIn.length && !picksOut.length)) return order;
+  const needs = new Map();
+  for (const r of order) if (!needs.has(r.team) && Array.isArray(r.team_needs) && r.team_needs.length) needs.set(r.team, r.team_needs);
+  const ins = new Set(picksIn.map((p) => p.pick));
+  const outs = new Map(picksOut.map((p) => [p.pick, p.to]));
+  return order.map((r) => {
+    if (ins.has(r.pick_number) && r.team !== team) {
+      return { ...r, team, team_name: `${teamName(team)} (via ${r.team})`, team_needs: needs.get(team) ?? r.team_needs };
+    }
+    const to = outs.get(r.pick_number);
+    if (to && r.team === team) {
+      return { ...r, team: to, team_name: `${teamName(to)} (via ${team})`, team_needs: needs.get(to) ?? r.team_needs };
+    }
+    return r;
+  });
 }
 
 // Total chart value per team, ranked (1 = most capital).

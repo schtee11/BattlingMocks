@@ -23,8 +23,13 @@
 //   the position's tag figure and 120% of the player's last cap number.
 // - One draft class: each pick signs a four-year rookie-scale deal
 //   (rookieScale.js).
+// - Trades: a player traded away leaves his remaining bonus proration
+//   behind as dead money; his salary (and its guarantees) goes with him. A
+//   player traded for arrives carrying only his salary: his old team keeps
+//   the bonus. Draft picks change hands until the class is signed.
 
 import { rookieContract } from './rookieScale.js';
+import { teamName } from './teams.js';
 
 export const SALARY_FLOOR = 1_300_000; // lowest base a veteran can be cut to
 export const MAX_PRORATION_YEARS = 5;
@@ -54,6 +59,8 @@ function clone(state) {
     pending: [...state.pending],
     dead: { ...state.dead },
     deadItems: [...state.deadItems],
+    picksIn: [...state.picksIn],
+    picksOut: [...state.picksOut],
   };
 }
 
@@ -70,6 +77,9 @@ export function initialState(cap) {
     postJune1Used: 0,
     tagUsed: false,
     drafted: null,
+    picksIn: [], // { pick, round, from }
+    picksOut: [], // { pick, round, to }
+    trades: 0,
   };
 }
 
@@ -112,6 +122,33 @@ export function releaseImpact(p, season, postJune1 = false) {
   const cur = p.cap[season];
   const now = proration(cur) + gtdSalary(cur);
   return { now, next: allPror + allGtd - now, estimate: false };
+}
+
+// Dead money left behind when a player is traded: every remaining year of
+// bonus proration, void years included. (No breakdown: none known.)
+export function tradeDeadMoney(p, season) {
+  if (p.est) return 0;
+  return yearsOf(p, season).reduce((a, y) => a + proration(p.cap[y]), 0) + (p.void || 0);
+}
+
+// A player as he arrives by trade: salary only, the bonus stays behind.
+export function asAcquired(p, season, from) {
+  const cap = {};
+  for (const y of yearsOf(p, season)) {
+    const row = p.cap[y];
+    cap[y] = p.est ? { ...row } : { ...row, cap: row.cap - proration(row), bonus: 0, option: 0 };
+  }
+  const { void: _void, ...rest } = p;
+  return { ...rest, team: undefined, cap, acquired: from, moves: [`Acquired from ${from}`] };
+}
+
+// The team's picks after its trades: the draft order's picks, minus those
+// traded away, plus those traded for.
+export function effectivePicks(picks, state) {
+  const out = new Set((state?.picksOut || []).map((p) => p.pick));
+  const kept = (picks || []).filter((p) => !out.has(p.pick_number));
+  const added = (state?.picksIn || []).map((p) => ({ pick_number: p.pick, round: p.round, via: p.from }));
+  return [...kept, ...added].sort((a, b) => a.pick_number - b.pick_number);
 }
 
 export function restructureRoom(p, season) {
@@ -266,6 +303,50 @@ export function applyMove(state, move) {
       s.drafted = { count: picks.length, firstYear };
       return { state: s, label: `Signed a ${picks.length}-player draft class, ${fmt(firstYear)} in ${season} cap numbers` };
     }
+    case 'trade': {
+      const partner = String(move.partner || '');
+      if (!partner || partner === s.team) return fail('Choose a team to trade with');
+      const send = { players: move.send?.players || [], picks: move.send?.picks || [] };
+      const get = { players: move.receive?.players || [], picks: move.receive?.picks || [] };
+      if (!send.players.length && !send.picks.length && !get.players.length && !get.picks.length) return fail('The trade is empty');
+      if (s.drafted && (send.picks.length || get.picks.length)) return fail('The draft class is signed: this year’s picks can’t be traded now');
+      const sentNames = [];
+      for (const key of send.players) {
+        const i = findPlayer(s, key);
+        if (i < 0) return fail('A player in this trade is no longer on your roster');
+        const p = s.players[i];
+        const dead = tradeDeadMoney(p, season);
+        s.players.splice(i, 1);
+        if (dead) {
+          s.dead[season] = (s.dead[season] || 0) + dead;
+          s.deadItems.push({ name: p.name, pos: p.pos, now: dead, next: 0, traded: true });
+        }
+        sentNames.push(p.name);
+      }
+      for (const pk of send.picks) {
+        if (s.picksOut.some((x) => x.pick === pk.pick)) return fail(`Pick ${pk.pick} is already traded away`);
+        const back = s.picksIn.findIndex((x) => x.pick === pk.pick);
+        if (back >= 0) s.picksIn.splice(back, 1);
+        else s.picksOut.push({ pick: pk.pick, round: pk.round, to: partner });
+        sentNames.push(`pick ${pk.pick}`);
+      }
+      const gotNames = [];
+      for (const p of get.players) {
+        if (findPlayer(s, playerKey(p)) >= 0) return fail(`${p.name} is already on your roster`);
+        s.players.push(asAcquired(p, season, partner));
+        gotNames.push(p.name);
+      }
+      for (const pk of get.picks) {
+        if (s.picksIn.some((x) => x.pick === pk.pick)) return fail(`Pick ${pk.pick} is already yours`);
+        const back = s.picksOut.findIndex((x) => x.pick === pk.pick);
+        if (back >= 0) s.picksOut.splice(back, 1);
+        else s.picksIn.push({ pick: pk.pick, round: pk.round, from: partner });
+        gotNames.push(`pick ${pk.pick}`);
+      }
+      s.trades += 1;
+      const list = (xs) => (xs.length ? xs.join(', ') : 'nothing');
+      return { state: s, label: `Trade with the ${teamName(partner)}: sent ${list(sentNames)}; got ${list(gotNames)}` };
+    }
     default:
       return fail('Unknown move');
   }
@@ -308,7 +389,7 @@ function describe(move, state) {
   const k = String(move.player);
   const p = state.players.find((x) => playerKey(x) === k) || state.pending.find((x) => playerKey(x) === k);
   const who = p?.name || 'a player';
-  return { release: `Release ${who}`, restructure: `Restructure ${who}`, extend: `Extend ${who}`, resign: `Re-sign ${who}`, tag: `Tag ${who}`, draft: 'Sign the draft class' }[move.type] || 'Move';
+  return { release: `Release ${who}`, restructure: `Restructure ${who}`, extend: `Extend ${who}`, resign: `Re-sign ${who}`, tag: `Tag ${who}`, draft: 'Sign the draft class', trade: `Trade with the ${teamName(move.partner)}` }[move.type] || 'Move';
 }
 
 function fmt(v) {

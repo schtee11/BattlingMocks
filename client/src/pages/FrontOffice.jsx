@@ -99,7 +99,15 @@ export default function FrontOffice() {
 
   const loading = !order || !players;
   const firsts = picks.filter((p) => p.round === 1);
-  const draftFor = (save) => (save ? { id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null } : null);
+  // Picks traded in the open offseason carry into the draft room.
+  const draftFor = (save) => {
+    if (!save) return null;
+    const st = save.id === off.active?.id ? off.result?.state : null;
+    return {
+      id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
+      picksIn: st?.picksIn || [], picksOut: st?.picksOut || [],
+    };
+  };
   // The masthead's draft room link runs for the open offseason if there is
   // one; the offseason's draft step creates one first.
   const openDraft = () => navigate('/team-mock', { state: { team, offseason: draftFor(off.active) } });
@@ -132,7 +140,7 @@ export default function FrontOffice() {
       </TeamMasthead>
 
       {tab === 'cap' ? (
-        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} onDraft={draftFromOffseason} />
+        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} onDraft={draftFromOffseason} />
       ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel

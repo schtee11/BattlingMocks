@@ -5,9 +5,11 @@ import { PositionBadge } from './ui/Badge.jsx';
 import { Skeleton } from './ui/Skeleton.jsx';
 import { ConfirmModal } from './ui/ConfirmModal.jsx';
 import { MoveDialog } from './MoveDialog.jsx';
+import { TradeDialog } from './TradeDialog.jsx';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
-import { placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
+import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
+import toast from 'react-hot-toast';
 
 // Masthead figures for the cap view, after the save's moves.
 export function capFigures(cap, result) {
@@ -31,15 +33,18 @@ const COLUMNS = [
   { key: 'through', label: 'Signed through', num: true, hide: 'hidden sm:table-cell' },
 ];
 
-export function CapTab({ cap, error, off, picks = null, onDraft }) {
+export function CapTab({ cap, error, off, picks: orderPicks = null, order = null, onDraft }) {
   const [sort, setSort] = useState({ key: 'cap', dir: 'desc' });
   const [target, setTarget] = useState(null);
   const [showAllFA, setShowAllFA] = useState(false);
+  const [trading, setTrading] = useState(false);
   const closeDialog = useCallback(() => setTarget(null), []);
 
   const state = off?.result?.state;
   const totals = off?.result?.totals;
   const season = cap?.season;
+  // The team's picks after any trades.
+  const picks = useMemo(() => (orderPicks && state ? effectivePicks(orderPicks, state) : orderPicks), [orderPicks, state]);
   const rows = useMemo(() => (state ? sortContracts(state.players, season, sort.key, sort.dir) : []), [state, season, sort]);
   const spend = useMemo(() => (state ? spendByPosition(state.players, season) : []), [state, season]);
   // What the team's picks will cost once signed, before the draft is run.
@@ -80,7 +85,7 @@ export function CapTab({ cap, error, off, picks = null, onDraft }) {
       {off.active || off.moves.length ? (
         <>
           <OffseasonBar off={off} />
-          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} />
+          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} />
         </>
       ) : (
         <StartOffseason off={off} season={season} state={state} totals={totals} classCost={classCost} />
@@ -217,6 +222,8 @@ export function CapTab({ cap, error, off, picks = null, onDraft }) {
         </div>
       </div>
       <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} />
+      <TradeDialog open={trading} onClose={() => setTrading(false)} state={state} order={order} ourPicks={orderPicks || []}
+        onTrade={(m) => { off.addMove(m); setTrading(false); toast.success(`Trade accepted by the ${teamName(m.partner)}`); }} />
     </>
   );
 }
@@ -224,6 +231,7 @@ export function CapTab({ cap, error, off, picks = null, onDraft }) {
 const STEP_TEXT = {
   fa: 'Re-sign or tag the players you want back. Anyone left unsigned goes to free agency.',
   cap: 'Release, restructure or extend contracts to make room.',
+  trade: 'Trade players and picks with any team. They answer based on value and their own cap space.',
   draft: 'Run all seven rounds in the draft room, trades included. Your picks sign rookie-scale contracts on this cap.',
 };
 const spaceText = (v) => (v < 0 ? `${money(-v)} over the cap` : `${money(v)} in cap space`);
@@ -235,6 +243,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
   const steps = [
     ['Your free agents', `${state.pending.length} contracts just ended. ${STEP_TEXT.fa}`],
     ['Cap space', `You start with ${spaceText(totals.capSpace)}${classCost ? `, about ${money(classCost.after)} once your draft class signs` : ''}. ${STEP_TEXT.cap}`],
+    ['Trades', STEP_TEXT.trade],
     ['The draft', STEP_TEXT.draft],
   ];
   return (
@@ -246,7 +255,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
               Run the {teamName(state.team)} {season} offseason
             </h2>
             <p className="text-[15px] text-text-secondary mt-2 max-w-[68ch]">
-              Three steps, in the order a front office works them. Every move updates the cap as you make it, saves as you go and can be undone.
+              Four steps, in the order a front office works them. Every move updates the cap as you make it, saves as you go and can be undone.
             </p>
           </div>
           <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
@@ -254,7 +263,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
             <span className="text-[12px] text-text-muted">{off.signedIn ? 'Saves to your account' : 'Saves on this device. Sign in to keep it across devices.'}</span>
           </div>
         </div>
-        <ol className="mt-6 grid gap-4 md:grid-cols-3">
+        <ol className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {steps.map(([t, d], i) => (
             <li key={t} className="flex gap-3 border-t border-border-subtle pt-3">
               <span className="figure text-[30px] leading-none text-accent w-6 shrink-0">{i + 1}</span>
@@ -271,11 +280,12 @@ function StartOffseason({ off, season, state, totals, classCost }) {
 }
 
 // The offseason's three steps, with where each one stands.
-function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft }) {
+function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft, onTrade, canTrade }) {
   const [busy, setBusy] = useState(false);
   const done = (off.result?.ledger || []).filter((l) => !l.error).map((l) => l.move.type);
   const kept = done.filter((t) => t === 'resign' || t === 'tag').length;
   const capMoves = done.filter((t) => t === 'release' || t === 'restructure' || t === 'extend').length;
+  const trades = done.filter((t) => t === 'trade').length;
   const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const draft = async () => { setBusy(true); try { await onDraft?.(); } finally { setBusy(false); } };
 
@@ -295,6 +305,13 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft 
       action: <Button size="sm" variant="secondary" onClick={() => go('contracts')}>Review contracts</Button>,
     },
     {
+      title: 'Trades',
+      status: trades ? `${trades} trade${trades === 1 ? '' : 's'} made` : 'No trades yet',
+      body: STEP_TEXT.trade,
+      done: trades > 0,
+      action: <Button size="sm" variant="secondary" onClick={onTrade} disabled={!canTrade}>Make a trade</Button>,
+    },
+    {
       title: 'The draft',
       status: state.drafted
         ? `${state.drafted.count} rookies signed, ${money(state.drafted.firstYear)} in ${season} cap numbers`
@@ -311,7 +328,7 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft 
 
   return (
     <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
-      <ol className="grid gap-3 md:grid-cols-3" aria-label="Offseason steps">
+      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Offseason steps">
         {steps.map((s, i) => (
           <li key={s.title} className="bg-panel border border-border-subtle rounded-lg p-4 flex flex-col gap-2 min-w-0">
             <div className="flex items-center gap-2.5">

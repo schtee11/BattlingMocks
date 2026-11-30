@@ -13,6 +13,7 @@ import { computeTeamMockGrade, letterFromScore, gradeColor } from '../lib/draftG
 import { POSITIONS, posHex } from '../lib/positions.js';
 import { TeamLogo } from '../components/ui/TeamLogo.jsx';
 import { TEAMS, teamTheme } from '../lib/teams.js';
+import { applyPickTrades } from '../lib/draftCapital.js';
 import { TeamPicker as NewTeamPicker } from '../components/TeamPicker.jsx';
 import { PlayerHeadshot } from '../components/ui/PlayerHeadshot.jsx';
 import { PositionBadge } from '../components/ui/Badge.jsx';
@@ -3604,6 +3605,13 @@ export default function TeamMock() {
     setShowPickerExplicit(true);
   }
 
+  // Picks traded in the offseason being drafted for change hands here too.
+  const runOffseason = offseason?.team === team ? offseason : null;
+  const tradedOrder = useMemo(
+    () => (runOffseason ? applyPickTrades(draftOrder, team, runOffseason.picksIn, runOffseason.picksOut) : draftOrder),
+    [draftOrder, team, runOffseason],
+  );
+
   const loading = players === null || draftOrder === null || savedMocks === undefined;
 
   if (loading) {
@@ -3627,10 +3635,10 @@ export default function TeamMock() {
         <DraftSimulator
           team={team}
           players={players}
-          draftOrder={draftOrder}
+          draftOrder={tradedOrder}
           onSaved={handleSaved}
           onChangeTeam={() => { setOffseason(null); setTeam(null); setShowPickerExplicit(true); }}
-          offseason={offseason?.team === team ? offseason : null}
+          offseason={runOffseason}
         />
       </div>
     );

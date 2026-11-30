@@ -15,6 +15,16 @@ const MAX_MOVES = 300;
 
 const money = z.number().finite().min(0).max(1_000_000_000);
 const key = z.union([z.string().max(120), z.number().int()]);
+const tradePick = z.object({ pick: z.number().int().min(1).max(300), round: z.number().int().min(1).max(7) });
+// A player traded for is stored with his contract, so the log replays
+// without the other team's data.
+const tradedPlayer = z.looseObject({
+  id: key.nullable().optional(),
+  name: z.string().trim().min(1).max(80),
+  pos: z.string().max(8),
+  lastYear: z.number().int().min(2000).max(2100),
+  cap: z.record(z.string().regex(/^\d{4}$/), z.record(z.string(), z.number().finite())),
+});
 const move = z.discriminatedUnion('type', [
   z.object({ type: z.literal('release'), player: key, postJune1: z.boolean().optional() }),
   z.object({ type: z.literal('restructure'), player: key, amount: money }),
@@ -30,6 +40,12 @@ const move = z.discriminatedUnion('type', [
       pos: z.string().max(8),
       prospect: key.optional(),
     })).min(1).max(40),
+  }),
+  z.object({
+    type: z.literal('trade'),
+    partner: z.string().regex(/^[A-Z]{2,3}$/),
+    send: z.object({ players: z.array(key).max(12), picks: z.array(tradePick).max(20) }),
+    receive: z.object({ players: z.array(tradedPlayer).max(12), picks: z.array(tradePick).max(20) }),
   }),
 ]).and(z.object({ at: z.string().max(40).optional() }).passthrough());
 
