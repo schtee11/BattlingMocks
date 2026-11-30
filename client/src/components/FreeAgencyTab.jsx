@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Panel } from './ui/Card.jsx';
 import { Button } from './ui/Button.jsx';
 import { Modal } from './ui/Modal.jsx';
@@ -6,39 +6,34 @@ import { PositionBadge } from './ui/Badge.jsx';
 import { Skeleton } from './ui/Skeleton.jsx';
 import { api } from '../lib/api.js';
 import { capPos, money } from '../lib/cap.js';
-import { applyMove, playerKey, previewMove } from '../lib/offseason.js';
-import {
-  FA_DAYS, buildMarket, cpuContract, isLeftover, offerOdds, offerPresets, statusOf, wins, wire,
-} from '../lib/freeAgency.js';
+import { playerKey, previewMove } from '../lib/offseason.js';
+import { askOf, buildMarket, interest, interestLabel, negotiate, offerPresets } from '../lib/freeAgency.js';
 import { teamName } from '../lib/teams.js';
 import { rosterNeeds } from '../lib/teamNeeds.js';
+import toast from 'react-hot-toast';
 
-// The free-agency market: a board of every free agent in the league, a day
-// clock you advance, a wire of signings around the league, and your offers
-// with live odds. Offers resolve when a player's day comes.
+// Free agency: every free agent in the league, available until you sign
+// him. Pick a player, make an offer, and he answers on the spot: signs,
+// counters, or turns it down.
 
-const offersKey = (seed) => `gmdesk_fa_offers_${seed}`;
-const readOffers = (seed) => { try { return JSON.parse(localStorage.getItem(offersKey(seed)) || '{}'); } catch { return {}; } };
 const PAGE = 40;
 const snapshot = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast, signed: p.signed, draft: p.draft });
 const spaceText = (v) => (v < 0 ? `${money(-v)} over` : money(v));
-const short = (t) => teamName(t).split(' ').slice(-1)[0];
+const signMove = (e, o) => ({ type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus });
 
 export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
   const state = off?.result?.state;
   const totals = off?.result?.totals;
   const season = state?.season;
   const team = state?.team;
-  const day = state?.faDay || 0;
   const seed = String(off?.active?.id ?? 'unsaved');
   const [pool, setPool] = useState(null);
   const [poolError, setPoolError] = useState(null);
-  const [offers, setOffers] = useState(() => readOffers(seed));
   const [target, setTarget] = useState(null);
-  const [report, setReport] = useState(null);
-  const [pos, setPos] = useState('ALL');
+  const [firm, setFirm] = useState({}); // lowballs each player has turned down this visit
+  const [pos, setPos] = useState('NEEDS');
   const [q, setQ] = useState('');
-  const [showGone, setShowGone] = useState(false);
+  const [affordable, setAffordable] = useState(false);
   const [limit, setLimit] = useState(PAGE);
 
   useEffect(() => {
@@ -46,105 +41,60 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
     api.getFreeAgents().then((r) => live && setPool(r)).catch((e) => live && setPoolError(e.message || 'didn’t load'));
     return () => { live = false; };
   }, []);
-  useEffect(() => { setOffers(readOffers(seed)); setReport(null); }, [seed]);
-  const saveOffers = useCallback((next) => {
-    setOffers(next);
-    localStorage.setItem(offersKey(seed), JSON.stringify(next));
-  }, [seed]);
+  useEffect(() => { setFirm({}); }, [seed]);
 
   const entries = useMemo(() => (pool && season ? buildMarket(pool.players, { season, team, seed }) : []), [pool, season, team, seed]);
-  const byKey = useMemo(() => new Map(entries.map((e) => [e.key, e])), [entries]);
   const mine = useMemo(() => new Set((state?.players || []).map(playerKey)), [state]);
-  const news = useMemo(() => wire(entries, day, mine, team), [entries, day, mine, team]);
-  const positions = useMemo(() => ['ALL', 'NEEDS', ...new Set(entries.map((e) => capPos(e.p.pos)))], [entries]);
-  // Top needs from the roster as it stands, so they shift as you sign.
+  const positions = useMemo(() => ['NEEDS', 'ALL', ...new Set(entries.map((e) => capPos(e.p.pos)))], [entries]);
   const needs = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
   const topNeeds = useMemo(() => new Set(needs.slice(0, 3).map((n) => n.pos)), [needs]);
+  const space = totals?.capSpace ?? 0;
+  const signedHere = useMemo(() => (off?.result?.ledger || []).filter((l) => !l.error && l.move.type === 'sign'), [off?.result]);
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return entries
-      .map((e) => ({ e, s: statusOf(e, day, mine) }))
-      .filter(({ e, s }) => (showGone || s.kind === 'open' || offers[e.key])
+      .filter((e) => !mine.has(e.key)
         && (pos === 'ALL' || (pos === 'NEEDS' ? topNeeds.has(capPos(e.p.pos)) : capPos(e.p.pos) === pos))
+        && (!affordable || askOf(e).apy <= space)
         && (!ql || e.p.name.toLowerCase().includes(ql)))
-      .sort((a, b) => (a.s.kind === 'open' ? 0 : 1) - (b.s.kind === 'open' ? 0 : 1) || b.e.market - a.e.market);
-  }, [entries, day, mine, showGone, offers, pos, q, topNeeds]);
-
-  const open = Object.entries(offers).filter(([k]) => byKey.has(k) && statusOf(byKey.get(k), day, mine).kind === 'open');
-  const committed = open.reduce((a, [, o]) => a + o.apy, 0);
-  const deciding = entries.filter((e) => e.day === day + 1 && !e.resigned && !mine.has(e.key)).length;
-  const offersTomorrow = open.filter(([k]) => byKey.get(k).day === day + 1).length;
+      .sort((a, b) => b.market - a.market);
+  }, [entries, mine, pos, q, topNeeds, affordable, space]);
 
   if (!cap || !state || off.loading) return <Wrap><Skeleton className="h-[480px]" /></Wrap>;
   if (poolError) return <Wrap><Panel title="Free agency"><p className="p-4 text-[14px]">The free-agent list didn&apos;t load: {poolError}. Reload to try again.</p></Panel></Wrap>;
 
-  // Advance the clock: players whose day it is pick the best offer.
-  const advance = async () => {
-    const next = day + 1;
-    const moves = [{ type: 'fa_day', day: next }];
-    let sim = applyMove(state, moves[0]).state;
-    const won = []; const lost = []; const voided = [];
-    const rest = { ...offers };
-    const due = open.filter(([k]) => byKey.get(k).day === next).sort((a, b) => byKey.get(b[0]).market - byKey.get(a[0]).market);
-    for (const [k, o] of due) {
-      const e = byKey.get(k);
-      delete rest[k];
-      if (wins(o, e, next)) {
-        const m = { type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus, day: next };
-        const r = applyMove(sim, m);
-        if (r.error) voided.push({ e, why: r.error });
-        else { sim = r.state; moves.push(m); won.push({ e, o }); }
-      } else lost.push({ e, c: cpuContract(e) });
-    }
-    // Offers on players already gone are dropped.
-    for (const k of Object.keys(rest)) if (!byKey.has(k) || statusOf(byKey.get(k), day, mine).kind !== 'open') delete rest[k];
-    saveOffers(rest);
-    await off.addMoves(moves);
-    const signedLeague = entries.filter((e) => e.day === next && !e.resigned).length - won.length;
-    setReport({ day: next, won, lost, voided, signedLeague });
-  };
-
-  const signNow = (e, o) => {
-    off.addMove({ type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus, day });
-    const rest = { ...offers }; delete rest[e.key]; saveOffers(rest);
+  const sign = async (e, o) => {
+    await off.addMove(signMove(e, o));
     setTarget(null);
+    toast.success(`${e.p.name} signs: ${o.years} yr, ${money(o.apy)} a year`);
   };
-
-  const label = day === 0 ? 'Open free agency' : day < FA_DAYS ? `Advance to day ${day + 1}` : 'The market has closed';
 
   return (
     <>
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6">
-        <section className="bg-panel border border-border-subtle rounded-lg p-4 sm:p-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-          <div className="min-w-0 grid gap-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="font-cond font-extrabold text-[28px] sm:text-[34px] leading-none">Free agency</h2>
-              <span className="text-[14px] text-text-secondary">
-                {day === 0 ? `Before the market opens: place offers now, they're decided on each player's day.`
-                  : day < FA_DAYS ? `Day ${day} of ${FA_DAYS}. ${deciding} player${deciding === 1 ? '' : 's'} decide tomorrow.`
-                    : 'The market is closed. Unsigned depth players will still take a one-year deal.'}
-              </span>
-            </div>
-            <DayClock day={day} />
+        <section className="bg-panel border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-cond font-extrabold text-[28px] sm:text-[34px] leading-none">Free agency</h2>
+            <p className="text-[14px] text-text-secondary mt-2 max-w-[70ch]">
+              Every free agent in the league is available until you sign him. Make an offer and he answers right away: he signs, counters, or passes. Lowballs make him firmer.
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="flex items-end gap-6">
             <div>
               <div className="text-[12px] text-text-muted">{season} cap space</div>
-              <div className={`figure text-[26px] ${totals.capSpace < 0 ? 'text-bad' : 'text-text-primary'}`}>{spaceText(totals.capSpace)}</div>
-              {open.length > 0 && <div className="text-[12px] text-text-muted tabular">{open.length} offer{open.length === 1 ? '' : 's'} out, about {money(committed)} a year</div>}
+              <div className={`figure text-[26px] ${space < 0 ? 'text-bad' : 'text-text-primary'}`}>{spaceText(space)}</div>
             </div>
-            <div className="grid gap-1">
-              <Button size="lg" onClick={advance} disabled={day >= FA_DAYS || off.status === 'saving'}>{label}</Button>
-              {day < FA_DAYS && <span className="text-[12px] text-text-muted">{offersTomorrow ? `${offersTomorrow} of your offers get an answer` : 'None of your offers are due yet'}</span>}
+            <div>
+              <div className="text-[12px] text-text-muted">Signed</div>
+              <div className="figure text-[26px]">{signedHere.length}</div>
             </div>
           </div>
         </section>
-        {report && <DayReport report={report} onClose={() => setReport(null)} />}
       </div>
 
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
-        <Panel title="The market" meta={`${entries.filter((e) => statusOf(e, day, mine).kind === 'open').length} still available`}>
+        <Panel title="The market" meta={`${rows.length} available`}>
           <div className="px-4 py-3 border-b border-border-subtle grid gap-2">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Position">
               {positions.map((p) => (
@@ -157,43 +107,32 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
             <div className="flex flex-wrap items-center gap-3">
               <input className="field flex-1 min-w-[180px]" type="search" placeholder="Find a player" aria-label="Find a free agent" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
               <label className="flex items-center gap-2 text-[13px] text-text-secondary">
-                <input type="checkbox" checked={showGone} onChange={(e) => setShowGone(e.target.checked)} /> Show signed players
+                <input type="checkbox" checked={affordable} onChange={(e) => setAffordable(e.target.checked)} /> Only players I can afford
               </label>
             </div>
           </div>
           {!pool ? <div className="p-4 space-y-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-9" />)}</div> : (
             <div className="overflow-x-auto">
               <table className="data-table">
-                <thead><tr><th>Player</th><th className="num">Market</th><th className="hidden sm:table-cell">Decides</th><th className="w-px text-right">Your offer</th></tr></thead>
+                <thead><tr><th>Player</th><th className="num">Asking</th><th className="num hidden sm:table-cell">Years</th><th className="w-px"><span className="sr-only">Sign</span></th></tr></thead>
                 <tbody>
-                  {rows.slice(0, limit).map(({ e, s }) => {
-                    const o = offers[e.key];
-                    const odds = o && s.kind === 'open' ? offerOdds(o, e, day) : null;
+                  {rows.slice(0, limit).map((e) => {
+                    const ask = askOf(e);
+                    const fits = ask.apy <= space;
                     return (
-                      <tr key={e.key} className={s.kind === 'gone' ? 'opacity-60' : ''}>
+                      <tr key={e.key}>
                         <td className="max-w-0 w-full">
                           <span className="flex items-center gap-2 min-w-0">
                             <PositionBadge position={capPos(e.p.pos)} />
                             <span className="font-semibold truncate">{e.p.name}</span>
                             {topNeeds.has(capPos(e.p.pos)) && <span className="text-[11px] font-semibold text-accent">Need</span>}
-                            <span className="text-[12px] text-text-muted whitespace-nowrap">{e.age ? `${e.age}, ` : ''}{e.p.team === team ? 'yours' : e.p.team}</span>
+                            <span className="text-[12px] text-text-muted whitespace-nowrap">{e.age ? `${e.age}, ` : ''}{e.own ? 'yours' : e.p.team}</span>
                           </span>
                         </td>
-                        <td className="num whitespace-nowrap">{money(e.market)}</td>
-                        <td className="hidden sm:table-cell whitespace-nowrap text-[13px]">
-                          {s.kind === 'yours' ? <span className="text-good font-semibold">Signed with you</span>
-                            : s.kind === 'gone' ? <span className="text-text-muted">{s.resigned ? 'Re-signed' : 'Signed'}, {short(s.team)}</span>
-                              : s.leftover ? <span className="text-accent font-semibold">Available now</span>
-                                : <span className={s.day === day + 1 ? 'text-text-primary font-semibold' : 'text-text-secondary'}>{s.day === day + 1 ? 'Tomorrow' : `Day ${s.day}`}</span>}
-                        </td>
-                        <td className="text-right whitespace-nowrap">
-                          {s.kind !== 'open' ? null : o ? (
-                            <button type="button" onClick={() => setTarget(e)} className="inline-flex items-center gap-1.5 min-h-[32px] px-2 rounded-md border border-border-subtle hover:border-border-focus" aria-label={`Edit your offer to ${e.p.name}, ${Math.round(odds * 100)}% chance`}>
-                              <Odds odds={odds} /><span className="text-[12px] text-text-secondary">{money(o.apy)}</span>
-                            </button>
-                          ) : (
-                            <Button size="xs" variant={s.leftover ? 'primary' : 'outline'} onClick={() => setTarget(e)} aria-label={`Make an offer to ${e.p.name}`}>{s.leftover ? 'Sign' : 'Offer'}</Button>
-                          )}
+                        <td className={`num whitespace-nowrap ${fits ? '' : 'text-text-muted'}`}>{money(ask.apy)}</td>
+                        <td className="num hidden sm:table-cell">{ask.years}</td>
+                        <td className="text-right">
+                          <Button size="xs" variant="outline" onClick={() => setTarget(e)} aria-label={`Make an offer to ${e.p.name}`}>Offer</Button>
                         </td>
                       </tr>
                     );
@@ -212,167 +151,152 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
         </Panel>
 
         <div className="grid gap-5 content-start min-w-0">
-          <Panel title="Your offers" meta={open.length ? `${open.length} out` : null}>
-            {open.length === 0 ? (
-              <p className="p-4 text-[14px] text-text-muted">No offers out. Use Offer on any player; it&apos;s decided on his day.</p>
+          <Panel title="Your signings" meta={signedHere.length ? `${money(signedHere.reduce((a, l) => a + l.delta, 0), { sign: true })} of cap space` : null}>
+            {signedHere.length === 0 ? (
+              <p className="p-4 text-[14px] text-text-muted">Nobody yet. Start with your needs: {[...topNeeds].join(', ')}.</p>
             ) : (
               <ul className="divide-y divide-[color:var(--border-subtle)]">
-                {open.sort((a, b) => byKey.get(a[0]).day - byKey.get(b[0]).day).map(([k, o]) => {
-                  const e = byKey.get(k);
-                  return (
-                    <li key={k} className="flex items-center gap-2 px-4 py-2 min-h-[48px]">
-                      <PositionBadge position={capPos(e.p.pos)} />
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-[14px] font-semibold truncate">{e.p.name}</span>
-                        <span className="block text-[12px] text-text-muted tabular">{o.years} yr, {money(o.apy)} a year · {e.day === day + 1 ? 'decides tomorrow' : `day ${e.day}`}</span>
-                      </span>
-                      <Odds odds={offerOdds(o, e, day)} />
-                      <Button size="xs" variant="ghost" onClick={() => setTarget(e)} aria-label={`Change offer to ${e.p.name}`}>Edit</Button>
-                    </li>
-                  );
-                })}
+                {signedHere.map((l) => (
+                  <li key={playerKey(l.move.player)} className="flex items-center gap-2 px-4 py-2 min-h-[48px]">
+                    <PositionBadge position={capPos(l.move.player.pos)} />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[14px] font-semibold truncate">{l.move.player.name}</span>
+                      <span className="block text-[12px] text-text-muted tabular">{l.move.years} yr, {money(l.move.apy)} a year</span>
+                    </span>
+                    <span className="tabular text-[13px] font-semibold text-bad">{money(l.delta, { sign: true })}</span>
+                    <Button size="xs" variant="ghost" onClick={() => off.removeMove(off.result.ledger.indexOf(l))} aria-label={`Undo signing ${l.move.player.name}`}>Undo</Button>
+                  </li>
+                ))}
               </ul>
             )}
           </Panel>
-
-          <Panel title="League wire" meta={day === 0 ? 'Before the market' : `Through day ${day}`}>
-            {news.length === 0 ? <p className="p-4 text-[14px] text-text-muted">Quiet so far.</p> : (
-              <ol className="max-h-[520px] overflow-y-auto divide-y divide-[color:var(--border-subtle)]">
-                {news.slice(0, 120).map((n) => (
-                  <li key={n.key} className={`px-4 py-2 ${n.day === day && day > 0 ? 'bg-accent/5' : ''}`}>
-                    <span className="block text-[13px] text-text-primary">{n.text}</span>
-                    <span className="block text-[12px] text-text-muted">{n.day === 0 ? 'Before free agency' : `Day ${n.day}`}{n.terms ? ` · ${n.terms}` : ''}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
+          <Panel title="Team needs" meta="Updates as you sign">
+            <ol className="divide-y divide-[color:var(--border-subtle)]">
+              {needs.slice(0, 5).map((n) => (
+                <li key={n.pos}>
+                  <button type="button" onClick={() => { setPos(n.pos); setLimit(PAGE); }} className="w-full flex items-center gap-3 px-4 py-2 min-h-[44px] text-left hover:bg-bg-elevated">
+                    <PositionBadge position={n.pos} />
+                    <span className="flex-1 min-w-0">
+                      <span className="block h-1.5 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
+                        <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.min(100, Math.round(n.score * 100))}%` }} />
+                      </span>
+                      <span className="block text-[12px] text-text-muted mt-1 truncate">{n.note}</span>
+                    </span>
+                    <span className="text-[12px] text-text-secondary">Browse</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
           </Panel>
           {onBack && <Button variant="ghost" onClick={onBack}>Back to the offseason</Button>}
         </div>
       </div>
 
-      <OfferDialog e={target} day={day} state={state} existing={target ? offers[target.key] : null}
+      <OfferDialog e={target} state={state} firmness={target ? firm[target.key] || 0 : 0}
         onClose={() => setTarget(null)}
-        onPlace={(o) => { saveOffers({ ...offers, [target.key]: o }); setTarget(null); }}
-        onWithdraw={() => { const r = { ...offers }; delete r[target.key]; saveOffers(r); setTarget(null); }}
-        onSignNow={(o) => signNow(target, o)} />
+        onLowball={() => setFirm((f) => ({ ...f, [target.key]: (f[target.key] || 0) + 1 }))}
+        onSign={(o) => sign(target, o)} />
     </>
   );
 }
 
 const Wrap = ({ children }) => <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6">{children}</div>;
 
-function Odds({ odds }) {
-  const pct = Math.round(odds * 100);
-  const tone = odds >= 0.7 ? 'text-good border-[color:var(--success-text)]' : odds >= 0.35 ? 'text-accent border-accent' : 'text-bad border-[color:var(--error-text)]';
-  return <span className={`inline-block min-w-[46px] text-center text-[12px] font-bold tabular border rounded px-1.5 py-0.5 ${tone}`}>{pct}%</span>;
-}
-
-function DayClock({ day }) {
-  const steps = ['Before', ...Array.from({ length: FA_DAYS }, (_, i) => `Day ${i + 1}`)];
+function Meter({ value }) {
+  const tone = value >= 1 ? 'bg-good' : value >= 0.5 ? 'bg-accent' : 'bg-bad';
   return (
-    <ol className="flex items-center gap-1" aria-label={`Free agency: ${day === 0 ? 'not open yet' : `day ${day} of ${FA_DAYS}`}`}>
-      {steps.map((s, i) => (
-        <li key={s} className="flex-1 min-w-0">
-          <div className={`h-1.5 rounded-full ${i < day ? 'bg-accent/50' : i === day ? 'bg-accent' : 'bg-bg-elevated'}`} />
-          <div className={`mt-1 text-[11px] truncate ${i === day ? 'text-text-primary font-semibold' : 'text-text-muted'}`}>{s}</div>
-        </li>
-      ))}
-    </ol>
+    <span className="flex items-center gap-2">
+      <span className="flex-1 h-2 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
+        <span className={`block h-full transition-all duration-300 ${tone}`} style={{ width: `${Math.round(value * 100)}%` }} />
+      </span>
+      <span className={`text-[12px] font-semibold whitespace-nowrap ${value >= 1 ? 'text-good' : value >= 0.5 ? 'text-accent' : 'text-bad'}`}>{interestLabel(value)}</span>
+    </span>
   );
 }
 
-function DayReport({ report, onClose }) {
-  const { day, won, lost, voided, signedLeague } = report;
-  return (
-    <div className="mt-3 bg-panel border border-accent/50 rounded-lg p-4 grid gap-2" role="status">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-[16px] font-bold">{day === 1 ? 'Free agency is open' : `Day ${day}`}: {signedLeague} signing{signedLeague === 1 ? '' : 's'} around the league</h3>
-        <Button size="xs" variant="ghost" onClick={onClose}>Dismiss</Button>
-      </div>
-      {won.length === 0 && lost.length === 0 && voided.length === 0 && <p className="text-[14px] text-text-secondary">None of your offers were due today.</p>}
-      <ul className="grid gap-1 text-[14px]">
-        {won.map(({ e, o }) => <li key={e.key} className="text-good"><b>Signed</b> {e.p.pos} {e.p.name}: {o.years} yr, {money(o.apy)} a year</li>)}
-        {lost.map(({ e, c }) => <li key={e.key} className="text-text-secondary"><b className="text-bad">Lost</b> {e.p.pos} {e.p.name} to the {teamName(e.dest)}, who paid {money(c.apy)} a year</li>)}
-        {voided.map(({ e, why }) => <li key={e.key} className="text-text-secondary"><b className="text-bad">Fell through</b> {e.p.name}: {why}</li>)}
-      </ul>
-    </div>
-  );
-}
-
-function OfferDialog({ e, day, state, existing, onClose, onPlace, onWithdraw, onSignNow }) {
-  const presets = useMemo(() => (e ? offerPresets(e, day) : []), [e, day]);
-  const [sel, setSel] = useState(null);
-  const [custom, setCustom] = useState(null);
-  useEffect(() => {
-    if (!e) return;
-    setCustom(existing ? { ...existing } : null);
-    setSel(existing ? null : presets[1]?.id || presets[0]?.id);
-  }, [e, existing, presets]);
-  if (!e) return null;
-  const leftover = isLeftover(e, day);
-  const chosen = custom || presets.find((p) => p.id === sel) || presets[0];
-  const signMove = (o) => ({ type: 'sign', player: { id: e.p.id, name: e.p.name, pos: e.p.pos }, years: o.years, apy: o.apy, bonus: o.bonus });
-  const pv = previewMove(state, signMove(chosen));
-  const odds = offerOdds(chosen, e, day);
+function OfferDialog({ e, state, firmness, onClose, onLowball, onSign }) {
+  const presets = useMemo(() => (e ? offerPresets(e) : []), [e]);
+  const [terms, setTerms] = useState(null);
+  const [reply, setReply] = useState(null);
+  useEffect(() => { if (e) { setTerms({ ...presets[0] }); setReply(null); } }, [e, presets]);
+  if (!e || !terms) return null;
+  const pv = previewMove(state, signMove(e, terms));
+  const warm = interest(terms, e, firmness);
+  const ask = askOf(e);
   const setField = (k) => (ev) => {
     const v = k === 'years' ? parseInt(ev.target.value, 10) || 1 : Math.round(parseFloat(ev.target.value || '0') * 1e6) || 0;
-    setCustom({ ...(custom || chosen), [k]: v });
-    setSel(null);
+    setTerms({ ...terms, id: null, [k]: v });
+    setReply(null);
+  };
+  const submit = () => {
+    const r = negotiate(terms, e, firmness);
+    if (r.kind === 'accept') return onSign(terms);
+    if (r.kind === 'reject') onLowball();
+    setReply(r);
   };
 
   return (
     <Modal open={!!e} onClose={onClose} size="xl" title={<span className="flex items-center gap-2"><PositionBadge position={capPos(e.p.pos)} />{e.p.name}</span>} footer={<>
-      {existing && <Button variant="ghost" onClick={onWithdraw}>Withdraw offer</Button>}
       <Button variant="ghost" onClick={onClose}>Cancel</Button>
-      <Button onClick={() => (leftover ? onSignNow(chosen) : onPlace({ years: chosen.years, apy: chosen.apy, bonus: chosen.bonus }))} disabled={!!pv.error}>
-        {leftover ? 'Sign him' : existing ? 'Update offer' : 'Place offer'}
-      </Button>
+      <Button onClick={submit} disabled={!!pv.error}>{warm >= 1 ? 'Sign him' : 'Make offer'}</Button>
     </>}>
       <p className="text-[14px] text-text-secondary -mt-1">
-        {e.age ? `Age ${e.age}. ` : ''}{e.p.team === state.team ? 'Your own free agent. ' : `Last with the ${teamName(e.p.team)}. `}
-        Market price about {money(e.market)} a year; he&apos;s looking for {e.ideal} year{e.ideal === 1 ? '' : 's'}.
-        {leftover ? ' Still unsigned, so he takes a one-year deal now.' : ` He decides on day ${e.day}${e.day === day + 1 ? ' (tomorrow)' : ''}.`}
+        {e.age ? `Age ${e.age}. ` : ''}{e.own ? 'Your own free agent. ' : `Last with the ${teamName(e.p.team)}. `}
+        Asking {money(ask.apy)} a year for {ask.years} year{ask.years === 1 ? '' : 's'}.
+        {firmness > 0 && <span className="text-bad"> He&apos;s turned down {firmness} lowball{firmness === 1 ? '' : 's'} and is firmer now.</span>}
       </p>
-      <div className={`mt-4 grid gap-2 ${presets.length > 2 ? 'sm:grid-cols-2' : ''}`} role="group" aria-label="Choose an offer">
+      <div className="mt-4 grid gap-2 sm:grid-cols-3" role="group" aria-label="Choose an offer">
         {presets.map((p) => {
-          const o = offerOdds(p, e, day);
-          const d = previewMove(state, signMove(p));
+          const d = previewMove(state, signMove(e, p));
+          const on = terms.id === p.id;
           return (
-            <button key={p.id} type="button" aria-pressed={!custom && sel === p.id} onClick={() => { setSel(p.id); setCustom(null); }}
-              className={`text-left rounded-md border p-3 grid gap-1 ${!custom && sel === p.id ? 'border-accent bg-accent/10' : 'border-border-subtle hover:border-border-focus'}`}>
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="font-semibold text-[15px] text-text-primary">{p.title}</span>
-                <Odds odds={o} />
-              </span>
+            <button key={p.id} type="button" aria-pressed={on} onClick={() => { setTerms({ ...p }); setReply(null); }}
+              className={`text-left rounded-md border p-3 grid gap-1 ${on ? 'border-accent bg-accent/10' : 'border-border-subtle hover:border-border-focus'}`}>
+              <span className="font-semibold text-[15px] text-text-primary">{p.title}</span>
               <span className="text-[13px] text-text-secondary">{p.years} yr, {money(p.apy)} a year{p.bonus ? `, ${money(p.bonus)} bonus` : ''}</span>
               {d.error ? <span className="text-[12px] text-bad">{d.error}</span>
-                : <span className="text-[13px] font-semibold text-bad tabular">{money(d.delta, { sign: true })} cap space in {state.season}</span>}
-              <span className="text-[12px] text-text-muted">{p.note}</span>
+                : <span className="text-[13px] font-semibold text-bad tabular">{money(d.delta, { sign: true })} cap space</span>}
+              <span className="text-[12px] text-text-muted">{p.id === 'ask' && firmness > 0 ? 'His ask has gone up since' : p.note}</span>
+              <Meter value={interest(p, e, firmness)} />
             </button>
           );
         })}
       </div>
-      {!leftover && (
-        <div className="mt-4 grid gap-3">
-          <p className="text-[13px] font-semibold text-text-primary">Or set your own terms</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="grid gap-1"><span className="text-[12px] text-text-muted">Years</span>
-              <select className="field" value={chosen.years} onChange={setField('years')}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
-            </label>
-            <label className="grid gap-1"><span className="text-[12px] text-text-muted">Per year ($M)</span>
-              <input className="field" type="number" step="0.1" min="0" value={chosen.apy / 1e6} onChange={setField('apy')} />
-            </label>
-            <label className="grid gap-1"><span className="text-[12px] text-text-muted">Signing bonus ($M)</span>
-              <input className="field" type="number" step="0.1" min="0" value={chosen.bonus / 1e6} onChange={setField('bonus')} />
-            </label>
-          </div>
-          <p className="text-[14px] tabular" aria-live="polite">
-            Chance he picks you: <b className={odds >= 0.7 ? 'text-good' : odds >= 0.35 ? 'text-accent' : 'text-bad'}>{Math.round(odds * 100)}%</b>
-            {pv.error ? <span className="text-bad"> · {pv.error}</span> : <span className="text-text-secondary"> · {money(pv.delta, { sign: true })} cap space in {state.season}</span>}
-          </p>
+      <div className="mt-4 grid gap-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1"><span className="text-[12px] text-text-muted">Years</span>
+            <select className="field" value={terms.years} onChange={setField('years')}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          </label>
+          <label className="grid gap-1"><span className="text-[12px] text-text-muted">Per year ($M)</span>
+            <input className="field" type="number" step="0.1" min="0" value={terms.apy / 1e6} onChange={setField('apy')} />
+          </label>
+          <label className="grid gap-1"><span className="text-[12px] text-text-muted">Signing bonus ($M)</span>
+            <input className="field" type="number" step="0.1" min="0" value={terms.bonus / 1e6} onChange={setField('bonus')} />
+          </label>
         </div>
-      )}
+        <div className="grid gap-1" aria-live="polite">
+          <span className="text-[12px] text-text-muted">How he feels about this offer</span>
+          <Meter value={warm} />
+          <span className="text-[13px] text-text-secondary tabular">
+            {pv.error ? <span className="text-bad">{pv.error}</span> : <>Cap space after: <b className={pv.after.capSpace < 0 ? 'text-bad' : 'text-text-primary'}>{spaceText(pv.after.capSpace)}</b> ({money(pv.delta, { sign: true })})</>}
+          </span>
+        </div>
+        {reply && (
+          <div className={`rounded-md border p-3 text-[14px] ${reply.kind === 'counter' ? 'border-accent bg-accent/10' : 'border-[color:var(--error-text)] bg-bad/10'}`} role="status">
+            {reply.kind === 'counter' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span><b>He counters:</b> {reply.offer.years} yr, {money(reply.offer.apy)} a year{reply.offer.bonus ? `, ${money(reply.offer.bonus)} bonus` : ''}.</span>
+                <span className="flex gap-2">
+                  <Button size="sm" onClick={() => onSign(reply.offer)} disabled={!!previewMove(state, signMove(e, reply.offer)).error}>Accept counter</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setTerms({ ...reply.offer, id: null }); setReply(null); }}>Edit it</Button>
+                </span>
+              </div>
+            ) : (
+              <span><b className="text-bad">He passes.</b> That&apos;s well under what he&apos;s looking for, and he&apos;ll want a bit more now.</span>
+            )}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

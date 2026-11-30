@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel } from './ui/Card.jsx';
 import { Button } from './ui/Button.jsx';
 import { PositionBadge } from './ui/Badge.jsx';
@@ -10,6 +10,7 @@ import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } 
 import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
 import { rosterNeeds } from '../lib/teamNeeds.js';
+import { capIdeas } from '../lib/capIdeas.js';
 import toast from 'react-hot-toast';
 
 // Masthead figures for the cap view, after the save's moves.
@@ -49,6 +50,12 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   const rows = useMemo(() => (state ? sortContracts(state.players, season, sort.key, sort.dir) : []), [state, season, sort]);
   const needs = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
   const spend = useMemo(() => (state ? spendByPosition(state.players, season) : []), [state, season]);
+  const starters = useMemo(() => new Set(needs.flatMap((n) => n.starters)), [needs]);
+  const ideas = useMemo(() => capIdeas(state, { starters }), [state, starters]);
+  // The player the last move touched, so his row can flash.
+  const ledger = off?.result?.ledger || [];
+  const lastMove = ledger.length ? ledger[ledger.length - 1].move : null;
+  const touched = lastMove?.player == null ? null : typeof lastMove.player === 'object' ? playerKey(lastMove.player) : String(lastMove.player);
   // What the team's picks will cost once signed, before the draft is run.
   const classCost = useMemo(() => {
     if (!state || state.drafted || !picks?.length) return null;
@@ -87,6 +94,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
       {off.active || off.moves.length ? (
         <>
           <OffseasonBar off={off} />
+          <CapPulse off={off} cap={cap} totals={totals} classCost={classCost} />
           <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} />
         </>
       ) : (
@@ -119,7 +127,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
                 {rows.map((p) => {
                   const y = p.cap[season] || {};
                   return (
-                    <tr key={playerKey(p)}>
+                    <tr key={playerKey(p) === touched ? `${touched}-${ledger.length}` : playerKey(p)} className={playerKey(p) === touched ? 'row-flash' : undefined}>
                       <td className="max-w-0 w-full">
                         <span className="flex items-center gap-2 min-w-0">
                           <PositionBadge position={capPos(p.pos)} />
@@ -149,6 +157,8 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
         </Panel>
 
         <div className="grid gap-5 content-start min-w-0">
+          <IdeasPanel ideas={ideas} space={totals.capSpace} onOpen={(p) => setTarget({ kind: 'player', player: p })}
+            onDo={(i) => { off.addMove(i.move); toast.success(`${i.kind === 'release' ? 'Released' : 'Restructured'} ${i.player.name}: ${money(i.gain, { sign: true })} cap space`); }} />
           <NeedsPanel needs={needs} />
           <MovesPanel off={off} season={season} />
 
@@ -190,9 +200,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
                       <td className="max-w-0 w-full"><span className="flex items-center gap-2 min-w-0"><PositionBadge position={capPos(p.pos)} /><span className="font-semibold truncate">{p.name}</span></span></td>
                       <td className="num">{money(p.capLast)}</td>
                       <td className="num text-text-secondary hidden sm:table-cell xl:hidden 2xl:table-cell">{money(p.apy)}</td>
-                      <td className="text-right">{state.faDay > 0
-                        ? <Button size="xs" variant="ghost" onClick={onFreeAgency} aria-label={`${p.name} is on the market`}>On the market</Button>
-                        : <Button size="xs" variant="outline" onClick={() => setTarget({ kind: 'fa', player: p })} aria-label={`Re-sign or tag ${p.name}`}>Re-sign</Button>}</td>
+                      <td className="text-right"><Button size="xs" variant="outline" onClick={() => setTarget({ kind: 'fa', player: p })} aria-label={`Re-sign or tag ${p.name}`}>Re-sign</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -237,7 +245,7 @@ const STEP_TEXT = {
   fa: 'Re-sign or tag the players you want back. Anyone left unsigned goes to free agency.',
   cap: 'Release, restructure or extend contracts to make room.',
   trade: 'Trade players and picks with any team. They answer based on value and their own cap space.',
-  market: 'Bid on every free agent in the league, day by day, against the other 31 teams.',
+  market: 'Sign anyone left on the market. Every free agent answers your offer on the spot.',
   draft: 'Run all seven rounds in the draft room, trades included. Your picks sign rookie-scale contracts on this cap.',
 };
 const spaceText = (v) => (v < 0 ? `${money(-v)} over the cap` : `${money(v)} in cap space`);
@@ -321,10 +329,10 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
     },
     {
       title: 'Free agency',
-      status: state.faDay ? (state.faDay >= 5 ? 'Market closed' : `Day ${state.faDay} of 5`) + (signings ? `, ${signings} signed` : '') : 'Not open yet',
+      status: signings ? `${signings} signed` : 'No signings yet',
       body: STEP_TEXT.market,
       done: signings > 0,
-      action: <Button size="sm" variant="secondary" onClick={onFreeAgency}>{state.faDay ? 'Back to the market' : 'Open the market'}</Button>,
+      action: <Button size="sm" variant="secondary" onClick={onFreeAgency}>{signings ? 'Back to the market' : 'Open the market'}</Button>,
     },
     {
       title: 'The draft',
@@ -425,6 +433,95 @@ function OffseasonBar({ off }) {
         confirmVariant="danger"
       />
     </div>
+  );
+}
+
+// Counts a figure toward its new value so each move visibly lands.
+function useCountUp(value, ms = 600) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const a = from.current;
+    if (a === value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { from.current = value; setShown(value); return undefined; }
+    const start = performance.now();
+    let raf;
+    const tick = (t) => {
+      const k = Math.min(1, (t - start) / ms);
+      setShown(a + (value - a) * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); from.current = value; };
+  }, [value, ms]);
+  return shown;
+}
+
+// The cap at a glance, pinned under the nav while you work: space counts to
+// its new figure, the bar shows where the money goes, and the last move
+// pops in with what it did.
+function CapPulse({ off, cap, totals, classCost }) {
+  const space = useCountUp(totals.capSpace ?? 0);
+  const ledger = off.result?.ledger || [];
+  const last = [...ledger].reverse().find((l) => !l.error);
+  const limit = cap.cap_limit || 1;
+  const w = (v) => `${Math.max(0, Math.min(100, (v / limit) * 100))}%`;
+  const over = totals.capSpace < 0;
+  return (
+    <div className="sticky top-[var(--nav-h)] z-30 max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
+      <div className="bg-panel border border-border-subtle rounded-lg px-4 py-2 sm:py-2.5 flex items-center gap-x-5 gap-y-2 shadow-lg">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[12px] text-text-muted">{over ? 'Over the cap' : 'Cap space'}</span>
+          <span className={`figure text-[24px] leading-none tabular ${over ? 'text-bad' : 'text-good'}`}>{money(Math.abs(space))}</span>
+        </div>
+        <div className="flex-1 min-w-[160px] grid gap-1">
+          <div className="h-2.5 rounded-full bg-bg-elevated overflow-hidden flex" role="img"
+            aria-label={`${money(totals.top51)} in contracts, ${money(totals.dead)} dead money, ${over ? `${money(-totals.capSpace)} over` : `${money(totals.capSpace)} free`} of ${money(limit)}`}>
+            <span className="h-full bg-text-muted transition-all duration-500" style={{ width: w(totals.top51) }} />
+            <span className="h-full bg-bad transition-all duration-500" style={{ width: w(totals.dead) }} />
+            {classCost && !over && <span className="h-full bg-accent/60 transition-all duration-500" style={{ width: w(Math.min(-classCost.delta, totals.capSpace)) }} />}
+          </div>
+          <div className="hidden sm:flex flex-wrap gap-x-3 text-[11px] text-text-muted">
+            <span>Contracts {money(totals.top51)}</span>
+            {totals.dead > 0 && <span className="text-bad">Dead money {money(totals.dead)}</span>}
+            {classCost && <span className="text-accent">Draft class about {money(-classCost.delta)}</span>}
+            <span>Cap {money(limit)}</span>
+          </div>
+        </div>
+        {last && (
+          <span key={ledger.length} className="delta-pop hidden sm:flex items-center gap-2 text-[13px] min-w-0" role="status">
+            <span className="truncate max-w-[260px] text-text-secondary">{last.label}</span>
+            <span className={`tabular font-bold ${last.delta > 0 ? 'text-good' : last.delta < 0 ? 'text-bad' : 'text-text-muted'}`}>{money(last.delta, { sign: true })}</span>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// The biggest ways to make room right now, one click each.
+function IdeasPanel({ ideas, space, onDo, onOpen }) {
+  return (
+    <Panel title="Ways to make room" meta={space < 0 ? `You need ${money(-space)}` : 'Biggest savings first'}>
+      {ideas.length === 0 ? <p className="p-4 text-[14px] text-text-muted">No big savings left without hurting the roster.</p> : (
+        <ul className="divide-y divide-[color:var(--border-subtle)]">
+          {ideas.map((i) => (
+            <li key={i.id} className="flex items-center gap-3 px-4 py-2 min-h-[52px]">
+              <PositionBadge position={capPos(i.player.pos)} />
+              <button type="button" className="flex-1 min-w-0 text-left" onClick={() => onOpen(i.player)} aria-label={`All moves for ${i.player.name}`}>
+                <span className="block text-[14px] font-semibold truncate">
+                  {i.kind === 'release' ? 'Release' : 'Restructure'} {i.player.name}
+                </span>
+                <span className="block text-[12px] text-text-muted truncate">
+                  {i.starter && i.kind === 'release' && <span className="font-semibold text-accent">Starter · </span>}{i.cost}
+                </span>
+              </button>
+              <span className="tabular text-[14px] font-bold text-good">{money(i.gain, { sign: true })}</span>
+              <Button size="xs" variant="outline" onClick={() => onDo(i)} aria-label={`${i.kind === 'release' ? 'Release' : 'Restructure'} ${i.player.name} now`}>Do it</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 

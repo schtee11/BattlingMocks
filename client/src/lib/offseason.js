@@ -257,7 +257,6 @@ export function applyMove(state, move) {
     case 'resign': {
       const i = findPending(s, move.player);
       if (i < 0) return fail('Player is no longer a pending free agent');
-      if (s.faDay > 0) return fail('Free agency is open: he’s on the market now');
       const fa = s.pending[i];
       const years = move.years | 0;
       const apy = round(move.apy);
@@ -277,7 +276,6 @@ export function applyMove(state, move) {
       if (s.tagUsed) return fail('Your franchise tag is already used');
       const i = findPending(s, move.player);
       if (i < 0) return fail('Player is no longer a pending free agent');
-      if (s.faDay > 0) return fail('The tag deadline passed when free agency opened');
       const fa = s.pending[i];
       const amount = tagCost(fa, s.tagEstimates);
       if (!amount) return fail('No tag figure for this position');
@@ -306,6 +304,7 @@ export function applyMove(state, move) {
       s.drafted = { count: picks.length, firstYear };
       return { state: s, label: `Signed a ${picks.length}-player draft class, ${fmt(firstYear)} in ${season} cap numbers` };
     }
+    // Left from the day-by-day market; old saves may still contain these.
     case 'fa_day': {
       const day = move.day | 0;
       if (day !== s.faDay + 1) return fail('Free agency days run in order');
