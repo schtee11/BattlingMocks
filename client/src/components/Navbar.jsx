@@ -37,11 +37,13 @@ function Icon({ name, className = 'w-5 h-5' }) {
   );
 }
 
-function Mark() {
-  // Goalpost-yellow notched square: the GM Desk mark.
+export function Mark({ size = 24, className = '' }) {
+  // The GM Desk mark: goalpost uprights on a goalpost-yellow tile.
   return (
-    <span aria-hidden="true" className="w-[18px] h-[18px] bg-brand inline-block"
-      style={{ clipPath: 'polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%)' }} />
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 64 64" className={`shrink-0 ${className}`}>
+      <rect width="64" height="64" rx="12" fill="#f2b705" />
+      <path fill="#0b111a" d="M14 10h6v20h24V10h6v26H35v18h-6V36H14Z" />
+    </svg>
   );
 }
 
@@ -115,7 +117,7 @@ export default function Navbar() {
         <div className="max-w-[1680px] mx-auto px-3 sm:px-6 flex items-center gap-4 h-[var(--nav-h)]">
           <Link to="/" className="flex items-center gap-2 shrink-0 h-full" aria-label={`${BRAND_NAME} home`}>
             <Mark />
-            <span className="text-[17px] font-extrabold font-semi tracking-[-0.01em]">{BRAND_NAME}</span>
+            <span className="text-[16px] font-extrabold uppercase tracking-[0.08em]" style={{ fontStretch: '110%' }}>{BRAND_NAME}</span>
           </Link>
           <div className="hidden md:flex items-center h-full ml-4">
             {NAV.map((item) => (

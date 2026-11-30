@@ -1,7 +1,7 @@
 {
-  "name": "GM Desk — NFL Mock Draft Simulator",
+  "name": "GM Desk: NFL Offseason Simulator",
   "short_name": "GM Desk",
-  "description": "Free NFL Mock Draft Simulator for the 2027 NFL Draft. Predictive mocks, 7-round team mocks with trades, and live draft-night scoring.",
+  "description": "Run an NFL front office through the 2027 offseason: re-sign or tag free agents, clear cap space, and draft a class on rookie contracts.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,16 +11,8 @@
   "categories": ["sports", "games", "entertainment"],
   "lang": "en-US",
   "icons": [
-    {
-      "src": "/mds-logo.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }
