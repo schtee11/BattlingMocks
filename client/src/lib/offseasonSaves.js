@@ -19,10 +19,10 @@ export async function listSaves(team, signedIn) {
   return lsAll().filter((s) => s.team === team).sort(byRecent);
 }
 
-export async function createSave({ team, name, moves = [] }, signedIn) {
-  if (signedIn) return api.createOffseason({ team, name, moves });
+export async function createSave({ team, name, moves = [], snapshot }, signedIn) {
+  if (signedIn) return api.createOffseason({ team, name, moves, ...(snapshot ? { snapshot } : {}) });
   const now = new Date().toISOString();
-  const save = { id: `local-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, team, season: CURRENT_DRAFT_YEAR, name, moves, created_at: now, updated_at: now };
+  const save = { id: `local-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, team, season: CURRENT_DRAFT_YEAR, name, moves, snapshot: snapshot || null, created_at: now, updated_at: now };
   lsWrite([save, ...lsAll()]);
   return save;
 }

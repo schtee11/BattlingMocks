@@ -28,8 +28,8 @@ const tradedPlayer = z.looseObject({
 const move = z.discriminatedUnion('type', [
   z.object({ type: z.literal('release'), player: key, postJune1: z.boolean().optional() }),
   z.object({ type: z.literal('restructure'), player: key, amount: money }),
-  z.object({ type: z.literal('extend'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money, convert: z.boolean().optional() }),
-  z.object({ type: z.literal('resign'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money }),
+  z.object({ type: z.literal('extend'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money, gtd: money.optional(), convert: z.boolean().optional() }),
+  z.object({ type: z.literal('resign'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money, gtd: money.optional() }),
   z.object({ type: z.literal('tag'), player: key }),
   z.object({
     type: z.literal('draft'),
@@ -44,7 +44,7 @@ const move = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('sign'),
     player: z.looseObject({ id: key.nullable().optional(), name: z.string().trim().min(1).max(80), pos: z.string().max(8) }),
-    years: z.number().int().min(1).max(6), apy: money, bonus: money,
+    years: z.number().int().min(1).max(6), apy: money, bonus: money, gtd: money.optional(),
     day: z.number().int().min(0).max(30).optional(),
   }),
   z.object({ type: z.literal('fa_day'), day: z.number().int().min(1).max(30) }),
@@ -56,11 +56,21 @@ const move = z.discriminatedUnion('type', [
   }),
 ]).and(z.object({ at: z.string().max(40).optional() }).passthrough());
 
+// What the save looked like when last written, so reopening it after a
+// contract data update can show what changed: the starting roster (key →
+// name) and cap space, and the result (cap space, moves skipped).
+const snapshot = z.object({
+  at: z.string().max(40),
+  base: z.object({ space: z.number().finite(), players: z.record(z.string().max(120), z.string().max(80)) }),
+  result: z.object({ space: z.number().finite(), moves: z.number().int().min(0).max(MAX_MOVES).optional(), skipped: z.array(z.number().int().min(0)).max(MAX_MOVES) }),
+}).refine((s) => Object.keys(s.base.players).length <= 200, 'too many players');
+
 const team = z.string().regex(/^[A-Z]{2,3}$/);
 const name = z.string().trim().min(1).max(80);
 const idParam = validate({ params: z.object({ id: z.coerce.number().int().positive() }) });
 
-const SELECT = 'SELECT id, team, season, name, moves, created_at, updated_at FROM offseason_saves';
+const COLS = 'id, team, season, name, moves, snapshot, created_at, updated_at';
+const SELECT = `SELECT ${COLS} FROM offseason_saves`;
 
 // GET /api/offseasons?team=NYJ — the user's saves for the current season.
 router.get('/', requireAuth, async (req, res) => {
@@ -80,7 +90,7 @@ router.get('/', requireAuth, async (req, res) => {
 });
 
 // POST /api/offseasons — create a save.
-router.post('/', requireAuth, validate({ body: z.object({ team, name, moves: z.array(move).max(MAX_MOVES).optional() }) }), async (req, res) => {
+router.post('/', requireAuth, validate({ body: z.object({ team, name, moves: z.array(move).max(MAX_MOVES).optional(), snapshot: snapshot.optional() }) }), async (req, res) => {
   try {
     const { rows: [{ n }] } = await pool.query(
       'SELECT COUNT(*)::int AS n FROM offseason_saves WHERE user_id = $1 AND season = $2',
@@ -88,9 +98,9 @@ router.post('/', requireAuth, validate({ body: z.object({ team, name, moves: z.a
     );
     if (n >= MAX_SAVES) return res.status(409).json({ error: `you can keep up to ${MAX_SAVES} offseasons; delete one first` });
     const { rows } = await pool.query(
-      `INSERT INTO offseason_saves (user_id, team, season, name, moves) VALUES ($1, $2, $3, $4, $5::jsonb)
-       RETURNING id, team, season, name, moves, created_at, updated_at`,
-      [req.userId, req.body.team, CURRENT_DRAFT_YEAR, req.body.name, JSON.stringify(req.body.moves || [])]
+      `INSERT INTO offseason_saves (user_id, team, season, name, moves, snapshot) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+       RETURNING ${COLS}`,
+      [req.userId, req.body.team, CURRENT_DRAFT_YEAR, req.body.name, JSON.stringify(req.body.moves || []), req.body.snapshot ? JSON.stringify(req.body.snapshot) : null]
     );
     res.status(201).json(rows[0]);
   } catch (e) {
@@ -99,19 +109,20 @@ router.post('/', requireAuth, validate({ body: z.object({ team, name, moves: z.a
   }
 });
 
-// PUT /api/offseasons/:id — rename and/or replace the move log.
-router.put('/:id', requireAuth, idParam, validate({ body: z.object({ name: name.optional(), moves: z.array(move).max(MAX_MOVES).optional() }) }), async (req, res) => {
+// PUT /api/offseasons/:id — rename, replace the move log, and/or store a snapshot.
+router.put('/:id', requireAuth, idParam, validate({ body: z.object({ name: name.optional(), moves: z.array(move).max(MAX_MOVES).optional(), snapshot: snapshot.optional() }) }), async (req, res) => {
   try {
-    const { name: n, moves } = req.body;
-    if (n === undefined && moves === undefined) return res.status(400).json({ error: 'nothing to update' });
+    const { name: n, moves, snapshot: snap } = req.body;
+    if (n === undefined && moves === undefined && snap === undefined) return res.status(400).json({ error: 'nothing to update' });
     const { rows } = await pool.query(
       `UPDATE offseason_saves
           SET name = COALESCE($3, name),
               moves = COALESCE($4::jsonb, moves),
+              snapshot = COALESCE($5::jsonb, snapshot),
               updated_at = NOW()
         WHERE id = $1 AND user_id = $2
-        RETURNING id, team, season, name, moves, created_at, updated_at`,
-      [req.params.id, req.userId, n ?? null, moves ? JSON.stringify(moves) : null]
+        RETURNING ${COLS}`,
+      [req.params.id, req.userId, n ?? null, moves ? JSON.stringify(moves) : null, snap ? JSON.stringify(snap) : null]
     );
     if (!rows[0]) return res.status(404).json({ error: 'not found' });
     res.json(rows[0]);

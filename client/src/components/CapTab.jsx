@@ -7,6 +7,7 @@ import { ConfirmModal } from './ui/ConfirmModal.jsx';
 import { MoveDialog } from './MoveDialog.jsx';
 import { TradeDialog } from './TradeDialog.jsx';
 import { UndoButton } from './UndoButton.jsx';
+import { SinceBanner } from './SinceBanner.jsx';
 import { useFirmness } from '../hooks/useFirmness.js';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
 import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
@@ -98,6 +99,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
       {off.active || off.moves.length ? (
         <>
           <OffseasonBar off={off} />
+          <SinceBanner since={off.since} onDone={off.acknowledge} />
           <CapPulse off={off} cap={cap} totals={totals} classCost={classCost} />
           <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} />
         </>
@@ -565,7 +567,7 @@ function MovesPanel({ off, season }) {
   const ledger = off.result?.ledger || [];
   const net = ledger.reduce((a, l) => a + l.delta, 0);
   return (
-    <Panel title="Moves" meta={ledger.length ? `${money(net, { sign: true })} of ${season} cap space` : null}>
+    <Panel id="moves" title="Moves" meta={ledger.length ? `${money(net, { sign: true })} of ${season} cap space` : null}>
       {ledger.length === 0 ? (
         <p className="p-4 text-[14px] text-text-muted max-w-[52ch]">
           No moves yet. Use Re-sign on a pending free agent, or Moves on any contract to release, restructure or extend it.

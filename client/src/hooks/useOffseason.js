@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { brokenBy, replay } from '../lib/offseason.js';
+import { diffSnapshot, makeSnapshot } from '../lib/saveSnapshot.js';
 import { createSave, deleteSave, listSaves, readActive, updateSave, writeActive } from '../lib/offseasonSaves.js';
 import { teamName } from '../lib/teams.js';
 
 // The active offseason for a team: its saves, the move log of the one being
 // worked on, and the cap state replayed from that log. The first move creates
 // a save automatically. Account saves are written a moment after the last
-// change; device saves are written at once.
+// change; device saves are written at once. Each write stores a snapshot;
+// reopening a save after the contract data changed reports what changed
+// (`since`) until acknowledged.
 export function useOffseason(team, cap, user) {
   const signedIn = !!user;
   const [saves, setSaves] = useState(null);
@@ -16,6 +19,9 @@ export function useOffseason(team, cap, user) {
   const [error, setError] = useState(null);
   const timer = useRef(null);
   const pending = useRef(null);
+  const [since, setSince] = useState(null);
+  const checked = useRef(null); // the save `since` was worked out for
+  const snap = useCallback((next) => (cap ? makeSnapshot(cap, replay(cap, next)) : undefined), [cap]);
 
   // Load the team's saves and open the last one used.
   useEffect(() => {
@@ -48,7 +54,7 @@ export function useOffseason(team, cap, user) {
     if (!job) return;
     try {
       setStatus('saving');
-      const saved = await updateSave(job.id, { moves: job.moves }, signedIn);
+      const saved = await updateSave(job.id, { moves: job.moves, ...(job.snapshot ? { snapshot: job.snapshot } : {}) }, signedIn);
       setSaves((list) => list?.map((s) => (s.id === job.id ? { ...s, ...saved } : s)) || list);
       setStatus('saved');
     } catch (e) {
@@ -59,11 +65,11 @@ export function useOffseason(team, cap, user) {
   useEffect(() => () => { flush(); }, [flush]);
 
   const persist = useCallback((id, next) => {
-    pending.current = { id, moves: next };
+    pending.current = { id, moves: next, snapshot: snap(next) };
     clearTimeout(timer.current);
     if (signedIn) { setStatus('saving'); timer.current = setTimeout(flush, 700); }
     else flush();
-  }, [signedIn, flush]);
+  }, [signedIn, flush, snap]);
 
   const commit = useCallback(async (next) => {
     setMoves(next);
@@ -71,7 +77,8 @@ export function useOffseason(team, cap, user) {
     if (activeId != null) { persist(activeId, next); return; }
     try {
       setStatus('saving');
-      const save = await createSave({ team, name: `${teamName(team)} offseason`, moves: next }, signedIn);
+      const s = snap(next);
+      const save = await createSave({ team, name: `${teamName(team)} offseason`, moves: next, ...(s ? { snapshot: s } : {}) }, signedIn);
       setSaves((list) => [save, ...(list || [])]);
       setActiveId(save.id);
       writeActive(team, save.id);
@@ -80,7 +87,7 @@ export function useOffseason(team, cap, user) {
       setStatus('error');
       setError(e.message || 'Save failed');
     }
-  }, [activeId, persist, team, signedIn]);
+  }, [activeId, persist, team, signedIn, snap]);
 
   const addMove = useCallback((m) => commit([...moves, { ...m, at: new Date().toISOString() }]), [moves, commit]);
   const addMoves = useCallback((list) => {
@@ -153,6 +160,25 @@ export function useOffseason(team, cap, user) {
   }, [activeId, saves, signedIn, team]);
 
   const result = useMemo(() => (cap ? replay(cap, moves) : null), [cap, moves]);
+
+  // Once per opened save, with its contracts loaded: what changed since it
+  // was last written.
+  useEffect(() => {
+    if (!cap || !saves || activeId == null || checked.current === activeId) return;
+    checked.current = activeId;
+    const s = saves.find((x) => x.id === activeId);
+    setSince(s ? diffSnapshot(s.snapshot, cap, replay(cap, s.moves || [])) : null);
+  }, [cap, saves, activeId]);
+  // Seen: store a fresh snapshot so the same changes aren't reported again.
+  const acknowledge = useCallback(async () => {
+    setSince(null);
+    const s = snap(moves);
+    if (activeId == null || !s) return;
+    try {
+      const saved = await updateSave(activeId, { snapshot: s }, signedIn);
+      setSaves((list) => list?.map((x) => (x.id === activeId ? { ...x, ...saved } : x)) || list);
+    } catch { /* it'll be reported again next time */ }
+  }, [snap, moves, activeId, signedIn]);
   const wouldBreak = useCallback((i) => (cap ? brokenBy(cap, moves, i) : []), [cap, moves]);
   const active = saves?.find((s) => s.id === activeId) || null;
 
@@ -165,6 +191,7 @@ export function useOffseason(team, cap, user) {
     status,
     error,
     signedIn,
+    since, acknowledge,
     addMove, addMoves, undo, removeMove, wouldBreak, reset, open, newSave, rename, remove, ensure,
   };
 }
