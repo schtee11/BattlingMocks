@@ -15,7 +15,7 @@ export function playerAge(p, season) {
   return y ? 22 + (season - y) : null;
 }
 
-const onRookieDeal = (p) => !!p?.draft?.year && p.signed === p.draft.year;
+export const onRookieDeal = (p) => !!p?.draft?.year && p.signed === p.draft.year;
 
 export function marketApy(p, season) {
   const age = playerAge(p, season);
@@ -33,7 +33,7 @@ export function marketApy(p, season) {
 }
 
 // Longest deal a team would sensibly offer at this age.
-function maxYears(p, season) {
+export function maxYears(p, season) {
   const age = playerAge(p, season);
   if (age == null) return 4;
   if (age <= 28) return 5;

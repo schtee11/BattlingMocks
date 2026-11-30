@@ -11,6 +11,7 @@ import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib
 import { teamName } from '../lib/teams.js';
 import { rosterNeeds } from '../lib/teamNeeds.js';
 import { capIdeas } from '../lib/capIdeas.js';
+import { situations } from '../lib/contractDesk.js';
 import toast from 'react-hot-toast';
 
 // Masthead figures for the cap view, after the save's moves.
@@ -40,6 +41,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   const [target, setTarget] = useState(null);
   const [showAllFA, setShowAllFA] = useState(false);
   const [trading, setTrading] = useState(false);
+  const [firmness, setFirmness] = useState({}); // lowballs each player turned down this visit
   const closeDialog = useCallback(() => setTarget(null), []);
 
   const state = off?.result?.state;
@@ -134,6 +136,12 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
                           <span className="font-semibold truncate">{p.name}</span>
                           {p.moves?.length > 0 && <span className="hidden sm:inline text-xs font-semibold text-accent whitespace-nowrap">{p.moves.join(', ')}</span>}
                           {p.est && <span className="text-xs text-text-muted whitespace-nowrap" title="No year-by-year breakdown yet; cap number is the contract's average per year">estimate</span>}
+                          {situations(p, state, starters).slice(0, 1).map((c) => (
+                            <button key={c.id} type="button" onClick={() => setTarget({ kind: 'player', player: p, action: c.action })}
+                              className={`hidden md:inline text-[11px] font-semibold border rounded px-1.5 py-0.5 whitespace-nowrap hover:bg-bg-elevated ${c.tone === 'bad' ? 'text-bad border-[color:var(--error-text)]' : c.tone === 'good' ? 'text-good border-[color:var(--success-text)]' : 'text-accent border-accent'}`}>
+                              {c.label}
+                            </button>
+                          ))}
                         </span>
                       </td>
                       <td className="num font-semibold">{money(y.cap)}</td>
@@ -234,7 +242,8 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
           </p>
         </div>
       </div>
-      <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} />
+      <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} starters={starters}
+        seed={String(off.active?.id ?? 'unsaved')} firmness={firmness} onLowball={(k) => setFirmness((f) => ({ ...f, [k]: (f[k] || 0) + 1 }))} />
       <TradeDialog open={trading} onClose={() => setTrading(false)} state={state} order={order} ourPicks={orderPicks || []}
         onTrade={(m) => { off.addMove(m); setTrading(false); toast.success(`Trade accepted by the ${teamName(m.partner)}`); }} />
     </>
