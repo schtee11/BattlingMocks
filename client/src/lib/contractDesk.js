@@ -6,7 +6,7 @@
 // move on the offseason state. It also spots each contract's situation
 // (extension window, cap casualty, restructure room) for the contracts
 // table, and builds the negotiation for re-signs and extensions.
-import { POST_JUNE1_LIMIT, applyMove, capTotals, playerKey, releaseImpact, restructureRoom, tagCost } from './offseason.js';
+import { POST_JUNE1_LIMIT, applyMove, capTotals, cashOf, guaranteedLeft, playerKey, releaseImpact, restructureRoom, tagCost } from './offseason.js';
 import { extendOffers, marketApy, onRookieDeal, playerAge, resignOffers, restructureOffers } from './contractOffers.js';
 import { buildMarket } from './freeAgency.js';
 
@@ -33,6 +33,35 @@ export function capTimeline(state, move, key, n = TIMELINE_YEARS) {
   // Cap space change in later years (positive = more room).
   const later = rows.slice(1).reduce((a, r) => a + r.was - r.now - r.dead, 0);
   return { rows, error, thisYear, later };
+}
+
+// One side of a comparison: what a contract costs year by year after a
+// move (or none). Per year: cap hit (dead money included), cash paid, and
+// the dead money if he were cut before that season. Plus the guaranteed
+// money still owed and the cash over the window.
+export function dealLedger(state, move, key, n = TIMELINE_YEARS) {
+  const { season } = state;
+  const k = String(key);
+  let after = state;
+  let error = null;
+  if (move) {
+    const r = applyMove(state, move);
+    if (r.error) error = r.error; else after = r.state;
+  }
+  const before = state.players.find((p) => playerKey(p) === k);
+  const p = after.players.find((x) => playerKey(x) === k);
+  const released = !p && before && move?.type === 'release';
+  const rows = Array.from({ length: n }, (_, i) => {
+    const y = season + i;
+    const dead = (after.dead[y] || 0) - (state.dead[y] || 0);
+    const row = p?.cap[y];
+    if (row) return { y, cap: row.cap + dead, cash: cashOf(row), cut: releaseImpact(p, y, false).now };
+    // Released: his guaranteed salary is still paid, on schedule.
+    const old = released ? before.cap[y] : null;
+    return { y, cap: dead, cash: old ? Math.min(old.gtd || 0, (old.base || 0) + (old.roster || 0)) : 0, cut: null };
+  });
+  const gtd = p ? guaranteedLeft(p, season) : released ? rows.reduce((a, r) => a + r.cash, 0) : 0;
+  return { rows, error, gtd, cash: rows.reduce((a, r) => a + r.cash, 0), cap: rows.reduce((a, r) => a + r.cap, 0) };
 }
 
 // The scenarios for a player under contract or a pending free agent.

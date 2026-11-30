@@ -32,12 +32,21 @@ export function idealYears(age) {
   return 1;
 }
 
-// How a player rates an offer: money per year, more for guaranteed bonus,
-// less the further the length is from what he wants.
+// How a player rates an offer: money per year, more for guaranteed money
+// (the bonus, or the offer's full guarantee when it names one), less the
+// further the length is from what he wants.
 export function offerScore(offer, ideal) {
   const total = offer.apy * offer.years;
-  const g = total ? Math.min(1, offer.bonus / total) : 0;
+  const g = total ? Math.min(1, impliedGtd(offer) / total) : 0;
   return offer.apy * (1 + 0.25 * g) * Math.max(0.7, 1 - 0.04 * Math.abs(offer.years - ideal));
+}
+
+// Guaranteed money in an offer: what it names, else what a contract
+// guarantees by default (the bonus and the first year's salary).
+export function impliedGtd(offer) {
+  if (offer.gtd != null) return Math.max(offer.gtd, offer.bonus || 0);
+  const total = offer.apy * offer.years;
+  return (offer.bonus || 0) + (offer.years ? (total - (offer.bonus || 0)) / offer.years : 0);
 }
 
 // His asking contract: market price, the length he wants, a normal bonus.

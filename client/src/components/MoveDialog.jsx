@@ -5,7 +5,7 @@ import { PositionBadge } from './ui/Badge.jsx';
 import { capPos, money } from '../lib/cap.js';
 import { POST_JUNE1_LIMIT, playerKey, releaseImpact, restructureRoom, tagCost, tagGroup } from '../lib/offseason.js';
 import { maxYears, playerAge } from '../lib/contractOffers.js';
-import { capTimeline, negotiationEntry, scenarios, situations } from '../lib/contractDesk.js';
+import { capTimeline, dealLedger, negotiationEntry, scenarios, situations } from '../lib/contractDesk.js';
 import { askOf, interest, interestLabel, negotiate } from '../lib/freeAgency.js';
 
 // The contract desk: one place for every move on a player.
@@ -14,17 +14,28 @@ import { askOf, interest, interestLabel, negotiate } from '../lib/freeAgency.js'
 // this season's cap and the years after. Pick one and shape it with
 // sliders; the year-by-year chart redraws as you drag. Re-signs and
 // extensions are negotiated: he signs, counters, or passes, and a pass
-// makes him firmer. All numbers come from replaying the move on the save.
+// makes him firmer. Under it, a table compares the scenario with another
+// (the current deal by default) on cap hit, cash, guarantees and the dead
+// money if he were cut each year. All numbers come from replaying the move
+// on the save.
 
 const NEGOTIATED = new Set(['resign', 'extend']);
 const CONFIRM = { restructure: 'Restructure', extend: 'Offer extension', resign: 'Offer contract', release: 'Release him', tag: 'Apply the tag' };
 const roundTo = (v, step = 100_000) => Math.round(v / step) * step;
+const up5 = (x) => Math.min(1, Math.ceil(x * 20 - 1e-9) / 20);
+// The default guarantee: the bonus plus the first year's salary.
+const defaultGtdShare = (years, share) => up5(share + (1 - share) / Math.max(1, years));
+const bonusOf = (t) => (t.years > 1 ? roundTo(t.apy * t.years * t.share) : 0);
+const gtdOf = (t) => Math.max(bonusOf(t), roundTo(t.apy * t.years * (t.gtdShare ?? 0)));
 
 function defaultTerms(sc) {
   const m = sc?.move;
   if (!m) return {};
   if (m.type === 'restructure') return { amount: m.amount };
-  if (m.type === 'extend' || m.type === 'resign') return { years: m.years, apy: m.apy, share: m.years > 1 ? m.bonus / (m.apy * m.years) : 0, convert: m.convert ?? true };
+  if (m.type === 'extend' || m.type === 'resign') {
+    const share = m.years > 1 ? m.bonus / (m.apy * m.years) : 0;
+    return { years: m.years, apy: m.apy, share, gtdShare: defaultGtdShare(m.years, share), convert: m.convert ?? true };
+  }
   if (m.type === 'release') return { postJune1: !!m.postJune1 };
   return {};
 }
@@ -33,8 +44,8 @@ function moveFrom(sc, t, key) {
   if (!sc?.move) return null;
   switch (sc.kind) {
     case 'restructure': return { type: 'restructure', player: key, amount: t.amount };
-    case 'extend': return { type: 'extend', player: key, years: t.years, apy: t.apy, bonus: t.years > 1 ? roundTo(t.apy * t.years * t.share) : 0, convert: !!t.convert };
-    case 'resign': return { type: 'resign', player: key, years: t.years, apy: t.apy, bonus: t.years > 1 ? roundTo(t.apy * t.years * t.share) : 0 };
+    case 'extend': return { type: 'extend', player: key, years: t.years, apy: t.apy, bonus: bonusOf(t), gtd: gtdOf(t), convert: !!t.convert };
+    case 'resign': return { type: 'resign', player: key, years: t.years, apy: t.apy, bonus: bonusOf(t), gtd: gtdOf(t) };
     case 'release': return { type: 'release', player: key, postJune1: !!t.postJune1 };
     default: return sc.move;
   }
@@ -49,6 +60,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
   const [sel, setSel] = useState(null);
   const [terms, setTerms] = useState({});
   const [reply, setReply] = useState(null);
+  const [baseId, setBaseId] = useState(null);
 
   // Opens on the scenario the caller asked for, or the first real move.
   useEffect(() => {
@@ -58,6 +70,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
     setSel(first?.id || null);
     setTerms(defaultTerms(first));
     setReply(null);
+    setBaseId(null);
     // only when the player changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p, target]);
@@ -65,6 +78,12 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
   const sc = list.find((s) => s.id === sel) || list[0];
   const move = useMemo(() => moveFrom(sc, terms, key), [sc, terms, key]);
   const timeline = useMemo(() => (state && key ? capTimeline(state, move, key) : null), [state, move, key]);
+  // The comparison's other side: the chosen scenario as offered, else the
+  // no-move one (keep, or let him go), else the first other scenario.
+  const others = list.filter((s) => s.id !== sc?.id && !s.error);
+  const base = others.find((s) => s.id === baseId) || others.find((s) => !s.move) || others[0] || null;
+  const ledgerA = useMemo(() => (state && key && base ? dealLedger(state, base.move, key) : null), [state, key, base]);
+  const ledgerB = useMemo(() => (state && key ? dealLedger(state, move, key) : null), [state, key, move]);
   const firm = firmness[key] || 0;
   const entry = useMemo(() => (p && sc && NEGOTIATED.has(sc.kind)
     ? negotiationEntry(p, { season, team: state.team, seed, extend: sc.kind === 'extend' }) : null), [p, sc, season, state, seed]);
@@ -77,7 +96,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
     setReply(null);
   };
   const setT = (patch) => { setTerms((t) => ({ ...t, ...patch })); setReply(null); };
-  const offer = move && entry ? { years: move.years, apy: move.apy, bonus: move.bonus } : null;
+  const offer = move && entry ? { years: move.years, apy: move.apy, bonus: move.bonus, gtd: move.gtd } : null;
   const warm = offer ? interest(offer, entry, firm) : null;
 
   const submit = () => {
@@ -90,7 +109,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
   };
   const acceptCounter = () => {
     const o = reply.offer;
-    onConfirm({ ...move, years: o.years, apy: o.apy, bonus: o.bonus });
+    onConfirm({ ...move, years: o.years, apy: o.apy, bonus: o.bonus, gtd: undefined });
   };
 
   const age = playerAge(p, season);
@@ -131,13 +150,17 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
           )}
           {reply && <Reply reply={reply} onAccept={acceptCounter} onEdit={() => {
             const o = reply.offer;
-            setT({ years: o.years, apy: o.apy, share: o.years > 1 ? o.bonus / (o.apy * o.years) : 0 });
+            const share = o.years > 1 ? o.bonus / (o.apy * o.years) : 0;
+            setT({ years: o.years, apy: o.apy, share, gtdShare: defaultGtdShare(o.years, share) });
           }} />}
         </div>
         <div className="min-w-0">
           <Timeline t={timeline} season={season} released={sc.kind === 'release'} />
         </div>
       </div>
+      {ledgerA && ledgerB && !ledgerB.error && (
+        <Compare a={ledgerA} b={ledgerB} aTitle={base.id === 'keep' ? 'Current deal' : base.title} bTitle={sc.title} others={others} baseId={base.id} onBase={setBaseId} />
+      )}
     </Modal>
   );
 }
@@ -245,8 +268,11 @@ function Editor({ sc, p, state, terms, setT, entry }) {
           <Slider label={ext ? 'New money per year' : 'Per year'} value={Math.min(hi, Math.max(lo, terms.apy || market))} min={lo} max={hi} step={100_000}
             onChange={(v) => setT({ apy: v })} format={money} marks={ask ? [{ value: Math.min(hi, ask.apy), label: 'His ask' }] : []} />
           <Slider label="Paid as signing bonus" value={Math.round((terms.share || 0) * 100)} min={0} max={60} step={5}
-            onChange={(v) => setT({ share: v / 100 })} format={(v) => (terms.years > 1 ? `${v}% · ${money(roundTo((terms.apy || 0) * terms.years * v / 100))}` : 'None on one year')} />
-          <p className="text-[12px] text-text-muted -mt-1">More bonus is more guaranteed money: players value it, and it spreads over up to five years on the cap.</p>
+            onChange={(v) => setT({ share: v / 100, gtdShare: Math.max(terms.gtdShare ?? 0, terms.years > 1 ? v / 100 : 0) })} format={(v) => (terms.years > 1 ? `${v}% · ${money(roundTo((terms.apy || 0) * terms.years * v / 100))}` : 'None on one year')} />
+          <Slider label="Guaranteed in total" value={Math.round(Math.max(terms.gtdShare ?? 0, terms.years > 1 ? terms.share || 0 : 0) * 100)}
+            min={terms.years > 1 ? Math.round((terms.share || 0) * 100) : 0} max={100} step={5}
+            onChange={(v) => setT({ gtdShare: v / 100 })} format={(v) => `${v}% · ${money(roundTo((terms.apy || 0) * terms.years * v / 100))}`} />
+          <p className="text-[12px] text-text-muted -mt-1">Players value guaranteed money. The bonus spreads over up to five years on the cap; guaranteed salary becomes dead money if you cut him.</p>
           {ext && (
             <label className="flex items-center gap-2 text-[14px] text-text-primary">
               <input type="checkbox" checked={!!terms.convert} onChange={(e) => setT({ convert: e.target.checked })} />
@@ -359,5 +385,67 @@ function TagInfo({ p, state }) {
       <p>A one-year, fully guaranteed deal at {money(cost)}: the larger of the {g || p.pos} tag ({figure ? money(figure) : 'no figure'}) and 120% of last season&apos;s cap number ({money(Math.round((p.capLast || 0) * 1.2))}).</p>
       <p className="text-[13px] text-text-muted">Tag figures are estimates from the five largest cap numbers at each position over the last five seasons. One tag per team.</p>
     </div>
+  );
+}
+
+// Two scenarios side by side, year by year: cap hit, cash, and what cutting
+// him before that season would leave as dead money. The other side can be
+// any scenario (the current deal by default); this one follows the sliders.
+const METRICS = [
+  { id: 'cap', label: 'Cap hit' },
+  { id: 'cash', label: 'Cash' },
+  { id: 'cut', label: 'Dead if cut' },
+];
+
+function Compare({ a, b, aTitle, bTitle, others, baseId, onBase }) {
+  // Millions, no symbol, so five seasons fit on a phone.
+  const cell = (v) => (v == null ? '—' : !v ? '0' : (v / 1e6).toFixed(Math.abs(v) >= 1e8 ? 0 : 1));
+  return (
+    <section className="mt-5 border border-border-subtle rounded-md p-3 sm:p-4 grid gap-3" aria-label="Compare scenarios">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px]">
+        <span className="font-semibold text-text-primary">Compare</span>
+        <span className="font-semibold text-accent">{bTitle}</span>
+        <span className="text-text-muted">with</span>
+        <select className="field !min-h-[34px] !py-1 text-[13px] w-auto" value={baseId} onChange={(e) => onBase(e.target.value)} aria-label="Compare with">
+          {others.map((s) => <option key={s.id} value={s.id}>{s.id === 'keep' ? 'Current deal' : s.title}</option>)}
+        </select>
+      </div>
+      <div className="grid grid-cols-[auto_repeat(5,minmax(0,1fr))] gap-x-1.5 sm:gap-x-3 text-[12px] sm:text-[13px] tabular" role="table">
+        <span role="columnheader" className="text-[11px] text-text-muted">$M</span>
+        {b.rows.map((r) => <span key={r.y} role="columnheader" className="text-right font-semibold text-text-primary">{r.y}</span>)}
+        {METRICS.map((m) => (
+          <div key={m.id} role="row" className="contents">
+            <span role="rowheader" className="pt-2 border-t border-border-subtle text-text-secondary font-semibold whitespace-nowrap">{m.label}</span>
+            {b.rows.map((r, i) => {
+              const was = a.rows[i][m.id];
+              const now = r[m.id];
+              const d = (now ?? 0) - (was ?? 0);
+              return (
+                <span key={r.y} role="cell" className="pt-2 border-t border-border-subtle text-right min-w-0">
+                  <span className="block text-text-muted truncate">{cell(was)}</span>
+                  <span className={`block font-semibold truncate ${d > 0 ? 'text-bad' : d < 0 ? 'text-good' : 'text-text-primary'}`}>{cell(now)}</span>
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-1 sm:grid-cols-2 text-[13px] tabular border-t border-border-subtle pt-2">
+        <Sum label="Guaranteed still owed" a={a.gtd} b={b.gtd} />
+        <Sum label={`Cash, ${b.rows[0].y}–${b.rows[b.rows.length - 1].y}`} a={a.cash} b={b.cash} />
+      </div>
+      <p className="text-[11px] text-text-muted">Each cell: <span className="text-text-secondary">{aTitle}</span> on top, <span className="text-accent">{bTitle}</span> below; red where it costs more. &ldquo;Dead if cut&rdquo; is a release before that season.</p>
+    </section>
+  );
+}
+
+function Sum({ label, a, b }) {
+  const d = b - a;
+  return (
+    <span>
+      <span className="text-text-secondary">{label}: </span>
+      <span className="text-text-muted">{money(a)}</span> → <b className="text-text-primary">{money(b)}</b>
+      {d !== 0 && <span className={d > 0 ? 'text-bad' : 'text-good'}> ({money(d, { sign: true })})</span>}
+    </span>
   );
 }

@@ -50,6 +50,10 @@ const proration = (y) => (y?.bonus || 0) + (y?.option || 0);
 // Guaranteed salary that isn't already proration: OTC's per-year guarantee
 // can include bonus cash, so cap it at the salary items.
 const gtdSalary = (y) => Math.min(y?.gtd || 0, (y?.base || 0) + (y?.roster || 0));
+// Cash paid in a contract year: salary plus any bonus paid up front that
+// year (`paid`, set by the moves that pay one: signings, restructures,
+// extensions). Earlier bonuses were paid in past seasons.
+export const cashOf = (y) => (y ? (y.base || 0) + (y.roster || 0) + (y.paid || 0) : 0);
 const yearsOf = (p, season) => Object.keys(p.cap).map(Number).filter((y) => y >= season).sort((a, b) => a - b);
 
 function clone(state) {
@@ -177,18 +181,33 @@ export function tagCost(fa, tagEstimates) {
   return Math.max(base, round((fa.capLast || 0) * 1.2));
 }
 
-// Flat contract: equal base salary each year, bonus prorated up to 5 years.
-function buildYears(season, years, apy, bonus) {
+// Guaranteed money a contract still owes from `season` on: guaranteed
+// salary plus bonus not yet paid.
+export function guaranteedLeft(p, season) {
+  if (!p?.cap) return 0;
+  return yearsOf(p, season).reduce((a, y) => a + gtdSalary(p.cap[y]) + (p.cap[y].paid || 0), 0);
+}
+
+// Flat contract: equal base salary each year, bonus paid now and prorated
+// up to 5 years. `gtd` is the total guaranteed (bonus included); the
+// guaranteed salary goes to the earliest years. Without it, the first
+// year's salary is guaranteed.
+function buildYears(season, years, apy, bonus, gtd) {
   const n = Math.min(MAX_PRORATION_YEARS, years);
   const per = round(bonus / n);
   const base = Math.max(SALARY_FLOOR, round((apy * years - bonus) / years));
+  let left = gtd == null ? base : Math.max(0, round(gtd) - bonus);
   const cap = {};
   for (let i = 0; i < years; i++) {
     const b = i < n ? per + (i === 0 ? bonus - per * n : 0) : 0;
-    cap[season + i] = { cap: base + b, base, bonus: b, roster: 0, option: 0, gtd: i === 0 ? base : 0 };
+    const g = Math.min(base, left);
+    left -= g;
+    cap[season + i] = { cap: base + b, base, bonus: b, roster: 0, option: 0, gtd: g, paid: i === 0 ? bonus : 0 };
   }
   return cap;
 }
+const gtdTotal = (cap) => Object.values(cap).reduce((a, y) => a + (y.gtd || 0) + (y.paid || 0), 0);
+const badGtd = (move, apy, years) => move.gtd != null && (move.gtd < 0 || round(move.gtd) > apy * years);
 
 // --- applying moves -------------------------------------------------------
 
@@ -247,7 +266,7 @@ function applyRaw(state, move) {
         const row = p.cap[y];
         row.bonus = (row.bonus || 0) + add;
         row.cap += add;
-        if (y === season) { row.base -= amount; row.cap -= amount; }
+        if (y === season) { row.base -= amount; row.cap -= amount; row.paid = (row.paid || 0) + amount; }
       });
       p.moves.push('Restructured');
       return { state: s, label: `Restructured ${p.name}, converted ${fmt(amount)}`, player: p };
@@ -265,13 +284,20 @@ function applyRaw(state, move) {
       if (years < 1 || years > 6) return fail('Add between one and six years');
       if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
       if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the new money');
+      if (badGtd(move, apy, years)) return fail('Guarantees can’t exceed the new money');
       const current = yearsOf(p, season);
       const last = current[current.length - 1];
       const convert = move.convert ? Math.max(0, (p.cap[season]?.base || 0) - SALARY_FLOOR) : 0;
       const newBase = Math.max(SALARY_FLOOR, round((apy * years - bonus) / years));
-      for (let k = 1; k <= years; k++) p.cap[last + k] = { cap: newBase, base: newBase, bonus: 0, roster: 0, option: 0, gtd: 0 };
+      let gLeft = move.gtd == null ? 0 : Math.max(0, round(move.gtd) - bonus);
+      for (let k = 1; k <= years; k++) {
+        const g = Math.min(newBase, gLeft);
+        gLeft -= g;
+        p.cap[last + k] = { cap: newBase, base: newBase, bonus: 0, roster: 0, option: 0, gtd: g };
+      }
       if (convert) { p.cap[season].base -= convert; p.cap[season].cap -= convert; }
       const total = bonus + convert;
+      p.cap[season].paid = (p.cap[season].paid || 0) + total;
       const spread = yearsOf(p, season).slice(0, MAX_PRORATION_YEARS);
       const per = round(total / spread.length);
       spread.forEach((y, k) => {
@@ -293,11 +319,12 @@ function applyRaw(state, move) {
       if (years < 1 || years > 6) return fail('Sign for one to six years');
       if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
       if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the contract’s value');
-      const cap = buildYears(season, years, apy, bonus);
+      if (badGtd(move, apy, years)) return fail('Guarantees can’t exceed the contract’s value');
+      const cap = buildYears(season, years, apy, bonus, move.gtd);
       s.pending.splice(i, 1);
       s.players.push({
         ...fa, est: false, signed: season, years, apy, value: apy * years,
-        gtd: bonus + cap[season].base, lastYear: season + years - 1, cap, moves: ['Re-signed'],
+        gtd: gtdTotal(cap), lastYear: season + years - 1, cap, moves: ['Re-signed'],
       });
       return { state: s, label: `Re-signed ${fa.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: fa };
     }
@@ -350,13 +377,14 @@ function applyRaw(state, move) {
       if (years < 1 || years > 6) return fail('Sign for one to six years');
       if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
       if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the contract’s value');
+      if (badGtd(move, apy, years)) return fail('Guarantees can’t exceed the contract’s value');
       const own = findPending(s, key);
       if (own >= 0) s.pending.splice(own, 1);
-      const cap = buildYears(season, years, apy, bonus);
+      const cap = buildYears(season, years, apy, bonus, move.gtd);
       const { team: from, ...rest } = fa;
       s.players.push({
         ...rest, est: false, signed: season, years, apy, value: apy * years,
-        gtd: bonus + cap[season].base, lastYear: season + years - 1, cap,
+        gtd: gtdTotal(cap), lastYear: season + years - 1, cap,
         moves: [own >= 0 ? 'Re-signed in free agency' : `Signed${from ? ` from ${from}` : ''}`],
       });
       return { state: s, label: `Signed ${fa.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: fa };
