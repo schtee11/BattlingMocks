@@ -9,9 +9,9 @@ export function Card({ className = '', glass: _glass = false, children, ...rest 
 }
 
 // Panel with a title row: the default container for a data section.
-export function Panel({ title, meta, actions, children, className = '', bodyClassName = '' }) {
+export function Panel({ id, title, meta, actions, children, className = '', bodyClassName = '' }) {
   return (
-    <section className={`bg-panel border border-border-subtle rounded-lg min-w-0 ${className}`}>
+    <section id={id} className={`bg-panel border border-border-subtle rounded-lg min-w-0 scroll-mt-[calc(var(--nav-h)+16px)] ${className}`}>
       {(title || actions || meta) && (
         <header className="flex items-center justify-between gap-3 px-4 min-h-[46px] py-2 border-b border-border-subtle">
           <div className="min-w-0 flex items-baseline gap-3 flex-wrap">

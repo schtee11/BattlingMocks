@@ -117,7 +117,7 @@ function MoneyInput({ value, onChange, max }) {
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-text-muted text-[14px]">$</span>
-      <input className="field w-28" type="number" inputMode="decimal" step="0.1" min="0" max={max} value={value} onChange={onChange} />
+      <input className="field w-28" type="number" inputMode="decimal" step="0.1" min="0" max={max} value={value ?? ''} onChange={onChange} />
       <span className="text-text-muted text-[14px]">M</span>
     </span>
   );
@@ -160,7 +160,7 @@ function ContractForm({ action, form, set }) {
   return (
     <div className="grid gap-4 sm:grid-cols-3">
       <Field label={action === 'extend' ? 'Years added' : 'Years'}>
-        <select className="field" value={form.years} onChange={set('years')}>
+        <select className="field" value={form.years ?? ''} onChange={set('years')}>
           {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </Field>

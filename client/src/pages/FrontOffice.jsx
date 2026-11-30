@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { api } from '../lib/api.js';
 import { useMyTeam } from '../hooks/useMyTeam.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -25,16 +26,27 @@ export default function FrontOffice() {
   const [order, setOrder] = useState(null);
   const [players, setPlayers] = useState(null);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'cap' ? 'cap' : 'overview';
+  // The offseason is the front office's home; draft capital is a reference
+  // view. (?tab=cap is the offseason's old address.)
+  const tab = params.get('tab') === 'capital' ? 'overview' : 'cap';
+  const location = useLocation();
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
   const { user } = useAuth();
   const capData = cap.team === team ? cap.data : null;
   const off = useOffseason(team, capData, user);
 
+  // Back from the draft room with a signed class.
+  useEffect(() => {
+    const n = location.state?.signedClass;
+    if (!n) return;
+    toast.success(`Draft class signed: ${n} rookie contract${n === 1 ? '' : 's'} added to your cap`, { id: 'signed-class' });
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.state?.signedClass, location.pathname, location.search, navigate]);
+
   usePageMeta({
     title: team ? `${teamName(team)} front office` : 'Front office',
-    description: `Your NFL franchise's ${CURRENT_DRAFT_YEAR} offseason: draft capital, positional needs and the board around every pick.`,
+    description: `Run your NFL franchise's ${CURRENT_DRAFT_YEAR} offseason: re-sign or tag free agents, clear cap space, and draft a class on rookie contracts.`,
   });
 
   useEffect(() => {
@@ -87,9 +99,16 @@ export default function FrontOffice() {
 
   const loading = !order || !players;
   const firsts = picks.filter((p) => p.round === 1);
-  const openDraft = () => navigate('/team-mock', { state: { team } });
+  const draftFor = (save) => (save ? { id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null } : null);
+  // The masthead's draft room link runs for the open offseason if there is
+  // one; the offseason's draft step creates one first.
+  const openDraft = () => navigate('/team-mock', { state: { team, offseason: draftFor(off.active) } });
+  const draftFromOffseason = async () => {
+    const save = await off.ensure();
+    if (save) navigate('/team-mock', { state: { team, offseason: draftFor(save) } });
+  };
 
-  const showTab = (t) => setParams(t === 'cap' ? { tab: 'cap' } : {}, { replace: true });
+  const showTab = (t) => setParams(t === 'cap' ? {} : { tab: 'capital' }, { replace: true });
 
   const draftFigures = loading ? [] : [
     { label: 'Draft picks', value: picks.length },
@@ -106,13 +125,15 @@ export default function FrontOffice() {
         figures={tab === 'cap' ? capFigures(capData, off.loading ? null : off.result) : draftFigures}
       >
         <MastheadTabs tabs={[
+          { label: 'Offseason', active: tab === 'cap', onClick: () => showTab('cap') },
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
-          { label: 'Roster and cap', active: tab === 'cap', onClick: () => showTab('cap') },
           { label: 'Draft room', onClick: openDraft },
         ]} />
       </TeamMasthead>
 
-      {tab === 'cap' ? <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} /> : (
+      {tab === 'cap' ? (
+        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} onDraft={draftFromOffseason} />
+      ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel
           title="Draft capital"

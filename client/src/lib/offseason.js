@@ -21,6 +21,10 @@
 //   year plus the bonus prorated over up to five years.
 // - One franchise tag: a one-year, fully guaranteed deal at the larger of
 //   the position's tag figure and 120% of the player's last cap number.
+// - One draft class: each pick signs a four-year rookie-scale deal
+//   (rookieScale.js).
+
+import { rookieContract } from './rookieScale.js';
 
 export const SALARY_FLOOR = 1_300_000; // lowest base a veteran can be cut to
 export const MAX_PRORATION_YEARS = 5;
@@ -65,6 +69,7 @@ export function initialState(cap) {
     deadItems: [],
     postJune1Used: 0,
     tagUsed: false,
+    drafted: null,
   };
 }
 
@@ -185,6 +190,7 @@ export function applyMove(state, move) {
       if (i < 0) return fail('Player is no longer under contract');
       const p = s.players[i];
       if (p.est) return fail('No yearly breakdown for this contract yet');
+      if (p.rookie) return fail('A rookie contract can’t be extended until after its third season');
       if (p.moves.includes('Extended')) return fail('Already extended this offseason');
       const years = move.years | 0;
       const apy = round(move.apy);
@@ -243,9 +249,32 @@ export function applyMove(state, move) {
       s.tagUsed = true;
       return { state: s, label: `Franchise-tagged ${fa.name} at ${fmt(amount)}`, player: fa };
     }
+    case 'draft': {
+      if (s.drafted) return fail('A draft class is already signed in this offseason');
+      const picks = Array.isArray(move.picks) ? move.picks : [];
+      if (!picks.length) return fail('No picks in this draft class');
+      let firstYear = 0;
+      for (const pk of picks) {
+        const c = rookieContract(pk.pick, pk.round, season, s.capLimit);
+        firstYear += c.cap[season].cap;
+        s.players.push({
+          id: `draft-${pk.pick}`, name: pk.name, pos: pk.pos, rookie: true, pick: pk.pick, round: pk.round,
+          est: false, signed: season, years: c.years, apy: c.apy, value: c.total, gtd: c.gtd,
+          lastYear: season + c.years - 1, cap: c.cap, moves: [`Drafted, pick ${pk.pick}`],
+        });
+      }
+      s.drafted = { count: picks.length, firstYear };
+      return { state: s, label: `Signed a ${picks.length}-player draft class, ${fmt(firstYear)} in ${season} cap numbers` };
+    }
     default:
       return fail('Unknown move');
   }
+}
+
+// The draft move for a set of picks before any player is chosen, so the
+// offseason can show what the class will cost.
+export function placeholderDraft(picks) {
+  return { type: 'draft', picks: picks.map((p) => ({ pick: p.pick_number, round: p.round, name: `Pick ${p.pick_number}`, pos: '' })) };
 }
 
 // Replays a move log. Each ledger entry carries the change in this season's
@@ -279,7 +308,7 @@ function describe(move, state) {
   const k = String(move.player);
   const p = state.players.find((x) => playerKey(x) === k) || state.pending.find((x) => playerKey(x) === k);
   const who = p?.name || 'a player';
-  return { release: `Release ${who}`, restructure: `Restructure ${who}`, extend: `Extend ${who}`, resign: `Re-sign ${who}`, tag: `Tag ${who}` }[move.type] || 'Move';
+  return { release: `Release ${who}`, restructure: `Restructure ${who}`, extend: `Extend ${who}`, resign: `Re-sign ${who}`, tag: `Tag ${who}`, draft: 'Sign the draft class' }[move.type] || 'Move';
 }
 
 function fmt(v) {

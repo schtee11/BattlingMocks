@@ -21,6 +21,16 @@ const move = z.discriminatedUnion('type', [
   z.object({ type: z.literal('extend'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money, convert: z.boolean().optional() }),
   z.object({ type: z.literal('resign'), player: key, years: z.number().int().min(1).max(6), apy: money, bonus: money }),
   z.object({ type: z.literal('tag'), player: key }),
+  z.object({
+    type: z.literal('draft'),
+    picks: z.array(z.object({
+      pick: z.number().int().min(1).max(300),
+      round: z.number().int().min(1).max(7),
+      name: z.string().trim().min(1).max(80),
+      pos: z.string().max(8),
+      prospect: key.optional(),
+    })).min(1).max(40),
+  }),
 ]).and(z.object({ at: z.string().max(40).optional() }).passthrough());
 
 const team = z.string().regex(/^[A-Z]{2,3}$/);

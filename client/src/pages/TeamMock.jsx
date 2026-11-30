@@ -20,6 +20,7 @@ import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { TradeModal } from '../components/TradeModal.jsx';
 import { TradeOffersPanel } from '../components/TradeOffersPanel.jsx';
 import { ConfirmModal } from '../components/ui/ConfirmModal.jsx';
+import { OffseasonDraftCard } from '../components/OffseasonDraftCard.jsx';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import {
   buildFutureOwnership,
@@ -1099,6 +1100,7 @@ function ResultsView({
   onChangeTeam,
   onDone,
   isGuest,
+  offseason = null,
 }) {
   const [title, setTitle] = useState(
     `${team} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -1188,6 +1190,10 @@ function ResultsView({
             </p>
           </div>
         </div>
+
+        {offseason && (
+          <OffseasonDraftCard team={team} offseason={offseason} myPicks={myPicksOnly} byId={byId} />
+        )}
 
         {/* ── Save / Share card ── */}
         {isGuest ? (
@@ -1541,7 +1547,7 @@ const PHASE_DONE = 'done';
 const SPEED_STEPS = [2500, 1500, 800, 400, 150, 0];
 const SPEED_LABELS = ['Slowest', 'Slower', 'Slow', 'Normal', 'Fast', 'Instant'];
 
-function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
+function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offseason = null }) {
   const { user } = useAuth();
   const nav = useNavigate();
 
@@ -2403,7 +2409,9 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
         >
           <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={team} size={compact ? 'sm' : 'md'} /></span>
           <div className="flex-1 min-w-0">
-            <div className="text-[13px] font-semibold font-semi opacity-85">Drafting for</div>
+            <div className="text-[13px] font-semibold font-semi opacity-85">
+              Drafting for{offseason ? ` ${offseason.name}: your picks sign rookie contracts on its cap` : ''}
+            </div>
             <div className="flex items-center gap-2 flex-wrap mt-0.5">
               <span className={`font-cond font-extrabold uppercase leading-none ${compact ? 'text-[20px]' : 'text-[28px]'} shrink-0`}>
                 {TEAMS[team]?.name || team}
@@ -2667,6 +2675,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam }) {
         onChangeTeam={onChangeTeam}
         onDone={onSaved}
         isGuest={!user}
+        offseason={offseason}
       />
       {/* Generous bottom padding so Chrome keeps the scroll container tall
           even during re-renders when data URLs load and content height
@@ -3569,15 +3578,19 @@ export default function TeamMock() {
   // so the user lands back on the mocks list / team picker.
   // Arriving from the Front Office / home ("Open the draft room") with a
   // franchise in hand: go straight to that team's draft.
+  // From an offseason, the draft signs its class into that save.
+  const [offseason, setOffseason] = useState(() => location.state?.offseason || null);
   useEffect(() => {
     if (location.state?.team) {
       setActiveMock(null);
       setTeam(location.state.team);
+      setOffseason(location.state.offseason || null);
     }
-  }, [location.state?.team]);
+  }, [location.state?.team, location.state?.offseason]);
 
   useEffect(() => {
     if (location.state?.reset) {
+      setOffseason(null);
       setTeam(null);
       setActiveMock(null);
       setShowPickerExplicit(false);
@@ -3616,7 +3629,8 @@ export default function TeamMock() {
           players={players}
           draftOrder={draftOrder}
           onSaved={handleSaved}
-          onChangeTeam={() => { setTeam(null); setShowPickerExplicit(true); }}
+          onChangeTeam={() => { setOffseason(null); setTeam(null); setShowPickerExplicit(true); }}
+          offseason={offseason?.team === team ? offseason : null}
         />
       </div>
     );

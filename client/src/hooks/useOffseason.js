@@ -105,10 +105,21 @@ export function useOffseason(team, cap, user) {
       setMoves([]);
       writeActive(team, save.id);
       setStatus('saved');
+      return save;
     } catch (e) {
       setError(e.message || 'Couldn’t create the offseason');
+      return null;
     }
   }, [flush, team, saves, signedIn]);
+
+  // The open save, created first if there isn't one. Pending writes are
+  // flushed so another page reading the save sees every move.
+  const ensure = useCallback(async () => {
+    await flush();
+    const cur = saves?.find((s) => s.id === activeId);
+    if (cur) return cur;
+    return newSave(`${teamName(team)} offseason`);
+  }, [flush, saves, activeId, newSave, team]);
 
   const rename = useCallback(async (name) => {
     if (activeId == null || !name.trim()) return;
@@ -149,6 +160,6 @@ export function useOffseason(team, cap, user) {
     status,
     error,
     signedIn,
-    addMove, undo, removeMove, reset, open, newSave, rename, remove,
+    addMove, undo, removeMove, reset, open, newSave, rename, remove, ensure,
   };
 }

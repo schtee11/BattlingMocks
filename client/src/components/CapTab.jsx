@@ -6,7 +6,8 @@ import { Skeleton } from './ui/Skeleton.jsx';
 import { ConfirmModal } from './ui/ConfirmModal.jsx';
 import { MoveDialog } from './MoveDialog.jsx';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
-import { playerKey } from '../lib/offseason.js';
+import { placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
+import { teamName } from '../lib/teams.js';
 
 // Masthead figures for the cap view, after the save's moves.
 export function capFigures(cap, result) {
@@ -30,7 +31,7 @@ const COLUMNS = [
   { key: 'through', label: 'Signed through', num: true, hide: 'hidden sm:table-cell' },
 ];
 
-export function CapTab({ cap, error, off }) {
+export function CapTab({ cap, error, off, picks = null, onDraft }) {
   const [sort, setSort] = useState({ key: 'cap', dir: 'desc' });
   const [target, setTarget] = useState(null);
   const [showAllFA, setShowAllFA] = useState(false);
@@ -41,6 +42,12 @@ export function CapTab({ cap, error, off }) {
   const season = cap?.season;
   const rows = useMemo(() => (state ? sortContracts(state.players, season, sort.key, sort.dir) : []), [state, season, sort]);
   const spend = useMemo(() => (state ? spendByPosition(state.players, season) : []), [state, season]);
+  // What the team's picks will cost once signed, before the draft is run.
+  const classCost = useMemo(() => {
+    if (!state || state.drafted || !picks?.length) return null;
+    const p = previewMove(state, placeholderDraft(picks.filter((x) => x.round >= 1 && x.round <= 7)));
+    return p.error ? null : { delta: p.delta, after: p.after.capSpace, count: picks.length };
+  }, [state, picks]);
 
   if (error) {
     return (
@@ -70,9 +77,16 @@ export function CapTab({ cap, error, off }) {
 
   return (
     <>
-      <OffseasonBar off={off} />
+      {off.active || off.moves.length ? (
+        <>
+          <OffseasonBar off={off} />
+          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} />
+        </>
+      ) : (
+        <StartOffseason off={off} season={season} state={state} totals={totals} classCost={classCost} />
+      )}
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
-        <Panel title={`${season} contracts`} meta={`${totals.underContract} players, ${sort.key === 'cap' && sort.dir === 'desc' ? 'largest cap number first' : 'sorted'}`}>
+        <Panel id="contracts" title={`${season} contracts`} meta={`${totals.underContract} players, ${sort.key === 'cap' && sort.dir === 'desc' ? 'largest cap number first' : 'sorted'}`}>
           <div className="overflow-x-auto">
             <table className="data-table">
               <thead>
@@ -142,6 +156,12 @@ export function CapTab({ cap, error, off }) {
                     {totals.capSpace < 0 ? `${money(-totals.capSpace)} over` : money(totals.capSpace)}
                   </td>
                 </tr>
+                {classCost && (
+                  <>
+                    <tr><td className="text-text-secondary">Signing your {classCost.count} draft picks, estimated</td><td className="num text-text-secondary">{money(classCost.delta, { sign: true })}</td></tr>
+                    <tr><td className="text-text-secondary">Cap space after the draft</td><td className={`num ${classCost.after < 0 ? 'text-bad' : 'text-text-secondary'}`}>{classCost.after < 0 ? `${money(-classCost.after)} over` : money(classCost.after)}</td></tr>
+                  </>
+                )}
                 {next.map((y) => (
                   <tr key={y}><td className="text-text-secondary">Already committed for {y}</td><td className="num text-text-secondary">{money(totals.future[y])}</td></tr>
                 ))}
@@ -150,7 +170,7 @@ export function CapTab({ cap, error, off }) {
             {cap.cap_note && <p className="px-4 py-3 text-[13px] text-text-muted border-t border-border-subtle">{cap.cap_note}</p>}
           </Panel>
 
-          <Panel title="Pending free agents" meta={`Contracts ending after the ${season - 1} season`}>
+          <Panel id="free-agents" title="Pending free agents" meta={`Contracts ending after the ${season - 1} season`}>
             {state.pending.length === 0 ? (
               <p className="p-4 text-[14px] text-text-muted">No pending free agents left.</p>
             ) : (
@@ -198,6 +218,120 @@ export function CapTab({ cap, error, off }) {
       </div>
       <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} />
     </>
+  );
+}
+
+const STEP_TEXT = {
+  fa: 'Re-sign or tag the players you want back. Anyone left unsigned goes to free agency.',
+  cap: 'Release, restructure or extend contracts to make room.',
+  draft: 'Run all seven rounds in the draft room, trades included. Your picks sign rookie-scale contracts on this cap.',
+};
+const spaceText = (v) => (v < 0 ? `${money(-v)} over the cap` : `${money(v)} in cap space`);
+
+// Before any offseason exists: what it is, and one button to begin.
+function StartOffseason({ off, season, state, totals, classCost }) {
+  const [busy, setBusy] = useState(false);
+  const start = async () => { setBusy(true); await off.ensure(); setBusy(false); };
+  const steps = [
+    ['Your free agents', `${state.pending.length} contracts just ended. ${STEP_TEXT.fa}`],
+    ['Cap space', `You start with ${spaceText(totals.capSpace)}${classCost ? `, about ${money(classCost.after)} once your draft class signs` : ''}. ${STEP_TEXT.cap}`],
+    ['The draft', STEP_TEXT.draft],
+  ];
+  return (
+    <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6">
+      <section className="bg-panel border border-border-subtle rounded-lg p-5 sm:p-6" aria-labelledby="start-h">
+        <div className="flex flex-col lg:flex-row lg:items-end gap-5 justify-between">
+          <div className="min-w-0">
+            <h2 id="start-h" className="font-cond font-extrabold text-[30px] sm:text-[38px] leading-[0.95] text-balance">
+              Run the {teamName(state.team)} {season} offseason
+            </h2>
+            <p className="text-[15px] text-text-secondary mt-2 max-w-[68ch]">
+              Three steps, in the order a front office works them. Every move updates the cap as you make it, saves as you go and can be undone.
+            </p>
+          </div>
+          <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
+            <Button size="lg" onClick={start} disabled={busy}>Start the offseason</Button>
+            <span className="text-[12px] text-text-muted">{off.signedIn ? 'Saves to your account' : 'Saves on this device. Sign in to keep it across devices.'}</span>
+          </div>
+        </div>
+        <ol className="mt-6 grid gap-4 md:grid-cols-3">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="flex gap-3 border-t border-border-subtle pt-3">
+              <span className="figure text-[30px] leading-none text-accent w-6 shrink-0">{i + 1}</span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-[15px] text-text-primary">{t}</span>
+                <span className="block text-[14px] text-text-secondary mt-0.5">{d}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+// The offseason's three steps, with where each one stands.
+function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft }) {
+  const [busy, setBusy] = useState(false);
+  const done = (off.result?.ledger || []).filter((l) => !l.error).map((l) => l.move.type);
+  const kept = done.filter((t) => t === 'resign' || t === 'tag').length;
+  const capMoves = done.filter((t) => t === 'release' || t === 'restructure' || t === 'extend').length;
+  const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const draft = async () => { setBusy(true); try { await onDraft?.(); } finally { setBusy(false); } };
+
+  const steps = [
+    {
+      title: 'Your free agents',
+      status: kept ? `${kept} brought back, ${state.pending.length} still unsigned` : `${state.pending.length} pending free agents`,
+      body: STEP_TEXT.fa,
+      done: kept > 0,
+      action: <Button size="sm" variant="secondary" onClick={() => go('free-agents')}>Review free agents</Button>,
+    },
+    {
+      title: 'Cap space',
+      status: `${spaceText(totals.capSpace)}${capMoves ? `, ${capMoves} contract move${capMoves === 1 ? '' : 's'}` : ''}`,
+      body: classCost ? `Your draft class will take about ${money(-classCost.delta)} of it. ${STEP_TEXT.cap}` : STEP_TEXT.cap,
+      done: capMoves > 0,
+      action: <Button size="sm" variant="secondary" onClick={() => go('contracts')}>Review contracts</Button>,
+    },
+    {
+      title: 'The draft',
+      status: state.drafted
+        ? `${state.drafted.count} rookies signed, ${money(state.drafted.firstYear)} in ${season} cap numbers`
+        : picks ? `${picks.length} pick${picks.length === 1 ? '' : 's'} to make` : 'Your picks',
+      body: state.drafted ? 'Run the draft again to replace this class.' : STEP_TEXT.draft,
+      done: !!state.drafted,
+      action: (
+        <Button size="sm" variant={state.drafted ? 'secondary' : 'primary'} onClick={draft} disabled={busy}>
+          {state.drafted ? 'Redraft' : 'Go to the draft room'}
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
+      <ol className="grid gap-3 md:grid-cols-3" aria-label="Offseason steps">
+        {steps.map((s, i) => (
+          <li key={s.title} className="bg-panel border border-border-subtle rounded-lg p-4 flex flex-col gap-2 min-w-0">
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`w-7 h-7 rounded-full grid place-items-center text-[14px] font-bold shrink-0 ${s.done ? 'bg-good text-bg-deep' : 'border border-border-focus text-text-primary'}`}
+                aria-hidden="true"
+              >
+                {s.done ? <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.5 L6 10.5 L11 4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg> : i + 1}
+              </span>
+              <h3 className="text-[16px] font-bold font-semi text-text-primary">
+                <span className="sr-only">Step {i + 1}{s.done ? ', started' : ''}: </span>{s.title}
+              </h3>
+            </div>
+            <p className="text-[14px] font-semibold text-text-primary tabular">{s.status}</p>
+            <p className="text-[13px] text-text-secondary flex-1">{s.body}</p>
+            <div>{s.action}</div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -270,7 +404,7 @@ function MovesPanel({ off, season }) {
     <Panel title="Moves" meta={ledger.length ? `${money(net, { sign: true })} of ${season} cap space` : null}>
       {ledger.length === 0 ? (
         <p className="p-4 text-[14px] text-text-muted max-w-[52ch]">
-          No moves yet. Open Moves on any contract to release, restructure or extend it, or Re-sign on a pending free agent.
+          No moves yet. Use Re-sign on a pending free agent, or Moves on any contract to release, restructure or extend it.
         </p>
       ) : (
         <ol className="divide-y divide-[color:var(--border-subtle)]">

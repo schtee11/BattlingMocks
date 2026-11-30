@@ -40,6 +40,19 @@ export async function deleteSave(id, signedIn) {
   return null;
 }
 
+// Signs a draft class into a save, replacing any class signed before (a
+// redraft replaces the old one). Returns the updated save.
+export async function signDraftClass(team, id, draftMove, signedIn) {
+  const list = await listSaves(team, signedIn);
+  const save = list.find((s) => String(s.id) === String(id));
+  if (!save) throw new Error('That offseason no longer exists');
+  const moves = (save.moves || []).filter((m) => m.type !== 'draft');
+  moves.push({ ...draftMove, at: new Date().toISOString() });
+  const out = await updateSave(save.id, { moves }, signedIn);
+  writeActive(team, save.id);
+  return out;
+}
+
 export function readActive(team) {
   try { return localStorage.getItem(ACTIVE_KEY(team)); } catch { return null; }
 }

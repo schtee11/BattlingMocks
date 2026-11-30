@@ -50,8 +50,8 @@ export default function Home() {
               Run an NFL front office.
             </h1>
             <p className="text-[17px] text-text-secondary mt-4 max-w-[60ch] leading-relaxed">
-              Pick a franchise and take it through the {DRAFT_YEAR} offseason: its draft capital, its needs, and a
-              seven-round draft room with trades against CPU teams that draft for their own needs.
+              Pick a franchise and take it through the {DRAFT_YEAR} offseason: re-sign or tag your free agents, clear
+              cap space with real contracts, then run a seven-round draft whose class signs onto your cap.
             </p>
           </div>
           <div className="shrink-0 flex items-end gap-4 lg:text-right lg:flex-row-reverse">
@@ -74,14 +74,14 @@ export default function Home() {
               <div className="font-cond font-extrabold uppercase text-[26px] leading-none">{teamName(team)}</div>
             </div>
             <div className="flex gap-2">
-              <Button size="lg" onClick={() => navigate("/office")}>Open the front office</Button>
+              <Button size="lg" onClick={() => navigate("/office")}>Run the {DRAFT_YEAR} offseason</Button>
               <button
                 type="button"
                 onClick={() => navigate("/team-mock", { state: { team } })}
                 className="h-10 px-4 rounded-md text-[15px] font-semibold font-semi border hover:bg-white/10"
                 style={{ borderColor: "color-mix(in srgb, var(--team-ink) 45%, transparent)" }}
               >
-                Draft room
+                Just the draft
               </button>
             </div>
           </div>
