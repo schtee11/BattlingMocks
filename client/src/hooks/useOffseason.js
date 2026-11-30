@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { replay } from '../lib/offseason.js';
+import { brokenBy, replay } from '../lib/offseason.js';
 import { createSave, deleteSave, listSaves, readActive, updateSave, writeActive } from '../lib/offseasonSaves.js';
 import { teamName } from '../lib/teams.js';
 
@@ -153,6 +153,7 @@ export function useOffseason(team, cap, user) {
   }, [activeId, saves, signedIn, team]);
 
   const result = useMemo(() => (cap ? replay(cap, moves) : null), [cap, moves]);
+  const wouldBreak = useCallback((i) => (cap ? brokenBy(cap, moves, i) : []), [cap, moves]);
   const active = saves?.find((s) => s.id === activeId) || null;
 
   return {
@@ -164,6 +165,6 @@ export function useOffseason(team, cap, user) {
     status,
     error,
     signedIn,
-    addMove, addMoves, undo, removeMove, reset, open, newSave, rename, remove, ensure,
+    addMove, addMoves, undo, removeMove, wouldBreak, reset, open, newSave, rename, remove, ensure,
   };
 }

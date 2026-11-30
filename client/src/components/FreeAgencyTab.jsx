@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Panel } from './ui/Card.jsx';
 import { Button } from './ui/Button.jsx';
+import { UndoButton } from './UndoButton.jsx';
+import { FundPanel } from './FundPanel.jsx';
+import { useFirmness } from '../hooks/useFirmness.js';
 import { Modal } from './ui/Modal.jsx';
 import { PositionBadge } from './ui/Badge.jsx';
 import { Skeleton } from './ui/Skeleton.jsx';
@@ -30,7 +33,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
   const [pool, setPool] = useState(null);
   const [poolError, setPoolError] = useState(null);
   const [target, setTarget] = useState(null);
-  const [firm, setFirm] = useState({}); // lowballs each player has turned down this visit
+  const [firm, lowball] = useFirmness(seed);
   const [pos, setPos] = useState('NEEDS');
   const [q, setQ] = useState('');
   const [affordable, setAffordable] = useState(false);
@@ -41,15 +44,17 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
     api.getFreeAgents().then((r) => live && setPool(r)).catch((e) => live && setPoolError(e.message || 'didn’t load'));
     return () => { live = false; };
   }, []);
-  useEffect(() => { setFirm({}); }, [seed]);
 
   const entries = useMemo(() => (pool && season ? buildMarket(pool.players, { season, team, seed }) : []), [pool, season, team, seed]);
   const mine = useMemo(() => new Set((state?.players || []).map(playerKey)), [state]);
   const positions = useMemo(() => ['NEEDS', 'ALL', ...new Set(entries.map((e) => capPos(e.p.pos)))], [entries]);
   const needs = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
   const topNeeds = useMemo(() => new Set(needs.slice(0, 3).map((n) => n.pos)), [needs]);
+  const starters = useMemo(() => new Set(needs.flatMap((n) => n.starters)), [needs]);
   const space = totals?.capSpace ?? 0;
-  const signedHere = useMemo(() => (off?.result?.ledger || []).filter((l) => !l.error && l.move.type === 'sign'), [off?.result]);
+  // Signings in the log, including any an earlier change made unaffordable
+  // (shown struck through with the reason rather than vanishing).
+  const signedHere = useMemo(() => (off?.result?.ledger || []).filter((l) => l.move.type === 'sign'), [off?.result]);
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
@@ -87,7 +92,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
             </div>
             <div>
               <div className="text-[12px] text-text-muted">Signed</div>
-              <div className="figure text-[26px]">{signedHere.length}</div>
+              <div className="figure text-[26px]">{signedHere.filter((l) => !l.error).length}</div>
             </div>
           </div>
         </section>
@@ -157,14 +162,15 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
             ) : (
               <ul className="divide-y divide-[color:var(--border-subtle)]">
                 {signedHere.map((l) => (
-                  <li key={playerKey(l.move.player)} className="flex items-center gap-2 px-4 py-2 min-h-[48px]">
+                  <li key={playerKey(l.move.player)} className="flex flex-wrap items-center gap-2 px-4 py-2 min-h-[48px]">
                     <PositionBadge position={capPos(l.move.player.pos)} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[14px] font-semibold truncate">{l.move.player.name}</span>
+                      <span className={`block text-[14px] font-semibold truncate ${l.error ? 'line-through text-text-muted' : ''}`}>{l.move.player.name}</span>
                       <span className="block text-[12px] text-text-muted tabular">{l.move.years} yr, {money(l.move.apy)} a year</span>
+                      {l.error && <span className="block text-[12px] text-bad">{l.error}; not signed</span>}
                     </span>
-                    <span className="tabular text-[13px] font-semibold text-bad">{money(l.delta, { sign: true })}</span>
-                    <Button size="xs" variant="ghost" onClick={() => off.removeMove(off.result.ledger.indexOf(l))} aria-label={`Undo signing ${l.move.player.name}`}>Undo</Button>
+                    {!l.error && <span className="tabular text-[13px] font-semibold text-bad">{money(l.delta, { sign: true })}</span>}
+                    <UndoButton off={off} index={off.result.ledger.indexOf(l)} label={`signing ${l.move.player.name}`} />
                   </li>
                 ))}
               </ul>
@@ -194,8 +200,9 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
 
       <OfferDialog e={target} state={state} firmness={target ? firm[target.key] || 0 : 0}
         onClose={() => setTarget(null)}
-        onLowball={() => setFirm((f) => ({ ...f, [target.key]: (f[target.key] || 0) + 1 }))}
-        onSign={(o) => sign(target, o)} />
+        onLowball={() => lowball(target.key)}
+        onSign={(o) => sign(target, o)} starters={starters}
+        onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }} />
     </>
   );
 }
@@ -214,7 +221,7 @@ function Meter({ value }) {
   );
 }
 
-function OfferDialog({ e, state, firmness, onClose, onLowball, onSign }) {
+function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters, onFund }) {
   const presets = useMemo(() => (e ? offerPresets(e) : []), [e]);
   const [terms, setTerms] = useState(null);
   const [reply, setReply] = useState(null);
@@ -281,6 +288,7 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign }) {
             {pv.error ? <span className="text-bad">{pv.error}</span> : <>Cap space after: <b className={pv.after.capSpace < 0 ? 'text-bad' : 'text-text-primary'}>{spaceText(pv.after.capSpace)}</b> ({money(pv.delta, { sign: true })})</>}
           </span>
         </div>
+        {pv.error && <FundPanel state={state} move={signMove(e, terms)} starters={starters} onFund={onFund} />}
         {reply && (
           <div className={`rounded-md border p-3 text-[14px] ${reply.kind === 'counter' ? 'border-accent bg-accent/10' : 'border-[color:var(--error-text)] bg-bad/10'}`} role="status">
             {reply.kind === 'counter' ? (

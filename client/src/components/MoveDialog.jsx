@@ -7,6 +7,7 @@ import { POST_JUNE1_LIMIT, playerKey, releaseImpact, restructureRoom, tagCost, t
 import { maxYears, playerAge } from '../lib/contractOffers.js';
 import { capTimeline, dealLedger, negotiationEntry, scenarios, situations } from '../lib/contractDesk.js';
 import { askOf, interest, interestLabel, negotiate } from '../lib/freeAgency.js';
+import { FundPanel } from './FundPanel.jsx';
 
 // The contract desk: one place for every move on a player.
 //
@@ -51,7 +52,7 @@ function moveFrom(sc, t, key) {
   }
 }
 
-export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved', firmness = {}, onLowball, starters }) {
+export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved', firmness = {}, onLowball, starters, onFund }) {
   const p = target?.player;
   const pending = target?.kind === 'fa';
   const season = state?.season;
@@ -148,6 +149,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
               {firm > 0 && <span className="text-[12px] text-bad">He&apos;s turned down {firm} lowball{firm === 1 ? '' : 's'} and is firmer now.</span>}
             </div>
           )}
+          {timeline?.error && onFund && <FundPanel state={state} move={move} starters={starters} onFund={onFund} />}
           {reply && <Reply reply={reply} onAccept={acceptCounter} onEdit={() => {
             const o = reply.offer;
             const share = o.years > 1 ? o.bonus / (o.apy * o.years) : 0;

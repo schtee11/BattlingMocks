@@ -491,6 +491,18 @@ export function replay(cap, moves = []) {
   return { state, ledger, totals: capTotals(state) };
 }
 
+// Later moves that work now but would be skipped if move `i` were removed
+// (say, the signing a restructure paid for). [{ label, error }]
+export function brokenBy(cap, moves, i) {
+  const before = replay(cap, moves).ledger;
+  const after = replay(cap, moves.filter((_, k) => k !== i)).ledger;
+  const out = [];
+  for (let k = i + 1; k < before.length; k++) {
+    if (!before[k].error && after[k - 1].error) out.push({ label: before[k].label, error: after[k - 1].error });
+  }
+  return out;
+}
+
 // Before/after for a candidate move, for the dialog preview.
 export function previewMove(state, move) {
   const before = capTotals(state);

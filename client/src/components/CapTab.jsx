@@ -6,6 +6,8 @@ import { Skeleton } from './ui/Skeleton.jsx';
 import { ConfirmModal } from './ui/ConfirmModal.jsx';
 import { MoveDialog } from './MoveDialog.jsx';
 import { TradeDialog } from './TradeDialog.jsx';
+import { UndoButton } from './UndoButton.jsx';
+import { useFirmness } from '../hooks/useFirmness.js';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
 import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
@@ -41,7 +43,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   const [target, setTarget] = useState(null);
   const [showAllFA, setShowAllFA] = useState(false);
   const [trading, setTrading] = useState(false);
-  const [firmness, setFirmness] = useState({}); // lowballs each player turned down this visit
+  const [firmness, lowball] = useFirmness(String(off.active?.id ?? 'unsaved'));
   const closeDialog = useCallback(() => setTarget(null), []);
 
   const state = off?.result?.state;
@@ -243,7 +245,8 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
         </div>
       </div>
       <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} starters={starters}
-        seed={String(off.active?.id ?? 'unsaved')} firmness={firmness} onLowball={(k) => setFirmness((f) => ({ ...f, [k]: (f[k] || 0) + 1 }))} />
+        onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }}
+        seed={String(off.active?.id ?? 'unsaved')} firmness={firmness} onLowball={lowball} />
       <TradeDialog open={trading} onClose={() => setTrading(false)} state={state} order={order} ourPicks={orderPicks || []} seed={String(off.active?.id ?? 'unsaved')}
         onTrade={(m) => { off.addMove(m); setTrading(false); toast.success(`Trade accepted by the ${teamName(m.partner)}`); }} />
     </>
@@ -570,7 +573,7 @@ function MovesPanel({ off, season }) {
       ) : (
         <ol className="divide-y divide-[color:var(--border-subtle)]">
           {ledger.map((l, i) => (
-            <li key={`${i}-${l.move.at || ''}`} className="flex items-center gap-3 px-4 py-2 min-h-[44px]">
+            <li key={`${i}-${l.move.at || ''}`} className="flex flex-wrap items-center gap-3 px-4 py-2 min-h-[44px]">
               <span className="figure text-[16px] w-5 text-text-muted">{i + 1}</span>
               <span className="flex-1 min-w-0">
                 <span className={`block text-[14px] ${l.error ? 'text-text-muted line-through' : 'text-text-primary'}`}>{l.label}</span>
@@ -581,7 +584,7 @@ function MovesPanel({ off, season }) {
                   {money(l.delta, { sign: true })}
                 </span>
               )}
-              <Button size="xs" variant="ghost" onClick={() => off.removeMove(i)} aria-label={`Undo: ${l.label}`}>Undo</Button>
+              <UndoButton off={off} index={i} label={l.label} />
             </li>
           ))}
         </ol>
