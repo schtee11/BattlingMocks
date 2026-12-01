@@ -201,20 +201,21 @@ export function invalidateContracts() { cache = { season: null, data: null, at: 
 
 export async function loadContracts(season = CURRENT_DRAFT_YEAR) {
   if (cache.season === season && cache.data && Date.now() - cache.at < 10 * 60_000) return cache.data;
-  let data = null;
+  // The newer of the latest refresh snapshot and the committed file.
+  let snap = null;
+  let file = null;
   try {
     const { rows } = await pool.query(
       'SELECT data FROM contract_snapshots WHERE season = $1 ORDER BY fetched_at DESC LIMIT 1',
       [season]
     );
-    if (rows[0]) data = rows[0].data;
+    if (rows[0]) snap = rows[0].data;
   } catch (e) {
     if (e.code !== '42P01') console.warn('[contracts] snapshot read failed:', e.message);
   }
-  if (!data) {
-    try { data = JSON.parse(readFileSync(contractsPath(season), 'utf8')); }
-    catch { data = null; }
-  }
+  try { file = JSON.parse(readFileSync(contractsPath(season), 'utf8')); } catch { file = null; }
+  const at = (d) => (d?.fetched_at ? Date.parse(d.fetched_at) : 0);
+  const data = at(snap) >= at(file) ? snap || file : file;
   cache = { season, data, at: Date.now() };
   return data;
 }

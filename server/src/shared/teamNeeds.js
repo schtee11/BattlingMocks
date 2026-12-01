@@ -40,7 +40,7 @@ const LEAGUE_KEY = { EDGE: 'ED', DT: 'IDL' };
 const lk = (g) => LEAGUE_KEY[g] || g;
 const NAMES = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'tackle', IOL: 'interior lineman', EDGE: 'edge rusher', DT: 'interior D-lineman', LB: 'linebacker', CB: 'corner', S: 'safety' };
 // What a performance grade measures, per position.
-const PERF_WHAT = { QB: 'EPA and snaps', RB: 'yards, EPA and snaps', WR: 'receiving EPA and snaps', TE: 'receiving EPA and snaps', EDGE: 'pressures, sacks and snaps', DT: 'pressures, sacks, run stops and snaps', LB: 'tackles, impact plays and snaps', CB: 'coverage, plays on the ball and snaps', S: 'coverage, plays on the ball, tackles and snaps' };
+const PERF_WHAT = { QB: 'EPA per play and snaps', RB: 'yards, EPA and snaps', WR: 'receiving EPA and snaps', TE: 'receiving EPA and snaps', EDGE: 'pressures, sacks and snaps', DT: 'pressures, sacks, run stops and snaps', LB: 'tackles, impact plays and snaps', CB: 'coverage, plays on the ball and snaps', S: 'coverage, plays on the ball, tackles and snaps' };
 // What to call each starting spot in a reason ("a typical No. 2 tackle").
 const SLOT_NAME = { 1: ['starter'], 2: ['No. 1 starter', 'No. 2 starter'], 3: ['No. 1 starter', 'No. 2 starter', 'No. 3 starter'] };
 const PLURAL = { QB: 'QBs', RB: 'RBs', WR: 'WRs', TE: 'TEs', OT: 'tackles', IOL: 'interior linemen', EDGE: 'edge rushers', DT: 'interior D-linemen', LB: 'linebackers', CB: 'corners', S: 'safeties' };

@@ -25,6 +25,7 @@ export const valuationsPath = (season) => join(DATA_DIR, `valuations-${season}.j
 
 export const METHOD_VERSION = 1;
 const LOOKBACK = 4; // league years of comparable deals
+const PREV_MAX_AGE = Number(process.env.PREV_MAX_AGE ?? 4);
 const K = 10; // comparables per valuation
 const SHOWN = 5; // comparables kept for display
 
@@ -66,6 +67,7 @@ export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
     }
   }
   const STAT_COLS = ['player_id', 'position', 'games', 'passing_epa', 'rushing_epa', 'receiving_epa', 'rushing_yards', 'receiving_yards', 'target_share',
+    'attempts', 'sacks_suffered', 'carries', 'passing_cpoe',
     'def_tackles_solo', 'def_tackle_assists', 'def_tackles_for_loss', 'def_sacks', 'def_qb_hits', 'def_interceptions', 'def_pass_defended'];
   const stats = {};
   for (let y = first; y <= season - 1; y++) {
@@ -84,6 +86,20 @@ export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
 // Offensive linemen and specialists have no box-score production; for them
 // the model leans on role, pay and draft slot.
 const SKILL_EPA = Number(process.env.SKILL_EPA ?? 1);
+// QBs: how efficiently they play, not how much (snap share covers that).
+// EPA per play (dropbacks and runs), pulled toward zero for small samples
+// (QB_SHRINK plays of league-average play added), plus completion % over
+// expected when QB_PROD is 'cpoe'.
+const QB_PROD = process.env.QB_PROD ?? 'eff';
+const QB_SHRINK = Number(process.env.QB_SHRINK ?? 150);
+function qbEfficiency(s) {
+  const plays = (s.attempts || 0) + (s.sacks_suffered || 0) + (s.carries || 0);
+  const epa = (s.passing_epa || 0) + (s.rushing_epa || 0);
+  const eff = epa / (plays + QB_SHRINK);
+  if (QB_PROD !== 'cpoe') return eff;
+  const w = plays / (plays + QB_SHRINK);
+  return eff + 0.01 * (Number(s.passing_cpoe) || 0) * w;
+}
 const PROD = {
   QB: (s) => (s.passing_epa || 0) + (s.rushing_epa || 0),
   // Skill players: EPA (what their plays added to the chance of scoring)
@@ -115,7 +131,7 @@ export function productionIndex(inputs, meta, groupByGsis) {
       const g = groupByGsis.get(s.player_id) || groupOf(s.position);
       if (!g || !PROD[g]) continue;
       const a = advKey.get(`${pfrByGsis.get(s.player_id)}|${y}`);
-      const v = PROD[g](s, a) / games;
+      const v = g === 'QB' && QB_PROD !== 'total' ? qbEfficiency(s) : PROD[g](s, a) / games;
       if (!byGroup.has(g)) byGroup.set(g, []);
       byGroup.get(g).push({ id: s.player_id, v });
     }
@@ -197,10 +213,14 @@ function wmedian(items) { // [{ v, w }]
 // How far apart two players are, for the same position. Each term is in
 // units of a "meaningful difference"; production counts where it exists.
 export const WEIGHTS = { age: 2.5, role: 0.2, prod: 0.15, prev: 0.35, draft: 1.2, missPrev: 1 };
+// QBs: previous pay says less (one outlier contract shouldn't make a
+// declining QB a comparable for the league's best) and play says more.
+const QB_W = { prev: Number(process.env.QB_PREVW ?? 0.35), prod: Number(process.env.QB_PRODW ?? 0.15) };
 export function distance(a, b, W = WEIGHTS) {
+  const qb = a.group === 'QB';
   let d = Math.abs(a.age - b.age) / W.age + Math.abs(a.role - b.role) / W.role;
-  if (a.prod != null && b.prod != null) d += Math.abs(a.prod - b.prod) / W.prod;
-  if (a.prev != null && b.prev != null) d += Math.abs(Math.log(a.prev / b.prev)) / W.prev;
+  if (a.prod != null && b.prod != null) d += Math.abs(a.prod - b.prod) / (qb ? QB_W.prod : W.prod);
+  if (a.prev != null && b.prev != null) d += Math.abs(Math.log(a.prev / b.prev)) / (qb ? QB_W.prev : W.prev);
   else if ((a.prev != null) !== (b.prev != null)) d += W.missPrev;
   if (W.draft) d += Math.abs(a.draft - b.draft) / W.draft;
   return d;
@@ -228,7 +248,9 @@ export function indexContracts(rows, inputs) {
   const prevPct = (c, Y) => {
     const list = dealsOf.get(String(c.otc_id ?? c.player)) || [];
     let best = null;
-    for (const d of list) if ((d.year_signed ?? 0) < Y && !isRookieDeal(d) && d.apy_cap_pct > 0) best = d;
+    // Only a deal signed in the last PREV_MAX_AGE years says what the market
+    // thinks of him now; an old one (a long deal signed at his peak) doesn't.
+    for (const d of list) if ((d.year_signed ?? 0) < Y && (d.year_signed ?? 0) >= Y - PREV_MAX_AGE && !isRookieDeal(d) && d.apy_cap_pct > 0) best = d;
     return best ? best.apy_cap_pct : null;
   };
   return { person, prevPct };
@@ -266,7 +288,10 @@ export function comparablePool(rows, idx, ctx, { from, to }) {
 
 // Values one player from the pool. subject: { group, age, role, prev }
 export function valueAgainst(subject, poolRows, W = WEIGHTS, k = K) {
-  const cands = poolRows.filter((c) => c.group === subject.group && c.key !== subject.key);
+  // QBs: starters price off starters' deals, backups off backups'.
+  const qbSide = (r) => (r >= QB_STARTER ? 1 : 0);
+  const cands = poolRows.filter((c) => c.group === subject.group && c.key !== subject.key
+    && !(QB_SPLIT && subject.group === 'QB' && qbSide(c.role) !== qbSide(subject.role)));
   if (cands.length < k) return null;
   const near = [];
   const seen = new Set();
@@ -298,6 +323,8 @@ export function valueAgainst(subject, poolRows, W = WEIGHTS, k = K) {
 // (a regression pulls stars toward the average), so each valuation uses
 // comparables when they point to a starter-level deal and the model below.
 const MIN_PCT = 0.01;
+const QB_SPLIT = process.env.QB_SPLIT !== '0';
+const QB_STARTER = Number(process.env.QB_STARTER ?? 0.5);
 const SWITCH = 0.035;
 const DEPTH_ROLE = 0.3; // under this share of snaps, a backup
 const feat = (t) => {
@@ -584,16 +611,20 @@ export function invalidateValuations() { cache = { season: null, data: null, at:
 
 export async function loadValuations(season = CURRENT_DRAFT_YEAR) {
   if (cache.season === season && cache.data && Date.now() - cache.at < 10 * 60_000) return cache.data;
-  let data = null;
+  // The newer of the latest refresh snapshot and the committed file, so a
+  // deploy with a rebuilt file isn't hidden by an older snapshot (and a
+  // fresh weekly refresh isn't hidden by an older file).
+  let snap = null;
+  let file = null;
   try {
     const { rows } = await pool.query('SELECT data FROM valuation_snapshots WHERE season = $1 ORDER BY built_at DESC LIMIT 1', [season]);
-    if (rows[0]) data = rows[0].data;
+    if (rows[0]) snap = rows[0].data;
   } catch (e) {
     if (e.code !== '42P01') console.warn('[valuations] snapshot read failed:', e.message);
   }
-  if (!data) {
-    try { data = JSON.parse(readFileSync(valuationsPath(season), 'utf8')); } catch { data = null; }
-  }
+  try { file = JSON.parse(readFileSync(valuationsPath(season), 'utf8')); } catch { file = null; }
+  const at = (d) => (d?.built_at ? Date.parse(d.built_at) : 0);
+  const data = at(snap) >= at(file) ? snap || file : file;
   cache = { season, data, at: Date.now() };
   return data;
 }

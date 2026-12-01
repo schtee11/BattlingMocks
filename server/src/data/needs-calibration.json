@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-01T20:23:29.370Z",
+  "built_at": "2026-12-01T21:14:47.559Z",
   "method": "Starting spots and position weights fit to where teams invested (picks in rounds 1-2, outside signings at 3%+ of the cap)",
   "trained_on": [
     2021,
@@ -16,12 +16,12 @@
     "OT": 2,
     "IOL": 3,
     "ED": 3,
-    "IDL": 2,
+    "IDL": 3,
     "LB": 2,
     "CB": 3,
-    "S": 2
+    "S": 3
   },
-  "counts_name": "snaps",
+  "counts_name": "rotation",
   "balance": 1,
   "weight": {
     "QB": 1,
@@ -29,7 +29,7 @@
     "WR": 1.5,
     "TE": 0.7,
     "OT": 1,
-    "IOL": 0.85,
+    "IOL": 1.15,
     "ED": 1.5,
     "IDL": 1.5,
     "LB": 0.7,
@@ -38,40 +38,40 @@
   },
   "vacancy_weight": 1,
   "train": {
-    "top3": 0.34009360374414976,
-    "top5": 0.5023400936037441,
+    "top3": 0.34477379095163807,
+    "top5": 0.514820592823713,
     "n": 641,
-    "drift": 0.19859613079952065,
-    "score": 0.22262071787442628,
+    "drift": 0.2076214656962978,
+    "score": 0.2221757261913777,
     "calls": {
-      "OT": 45,
-      "RB": 19,
-      "TE": 44,
-      "IOL": 47,
-      "EDGE": 66,
-      "DT": 43,
-      "LB": 26,
-      "S": 37,
-      "WR": 61,
-      "CB": 48,
-      "QB": 41
+      "OT": 42,
+      "RB": 17,
+      "TE": 40,
+      "IOL": 55,
+      "EDGE": 58,
+      "DT": 56,
+      "S": 47,
+      "LB": 21,
+      "WR": 59,
+      "CB": 44,
+      "QB": 38
     }
   },
   "holdout": {
     "holdout": 2026,
     "events": 126,
     "previous_model": {
-      "top3": 0.3412698412698413,
-      "top5": 0.5396825396825397,
-      "luck_top3": 0.2510822510822511
+      "top3": 0.3492063492063492,
+      "top5": 0.5555555555555556,
+      "luck_top3": 0.2546897546897547
     },
     "calibrated": {
-      "top3": 0.40476190476190477,
+      "top3": 0.42063492063492064,
       "top5": 0.6031746031746031,
-      "luck_top3": 0.29220779220779214
+      "luck_top3": 0.28787878787878785
     },
     "calibrated_without_vacated_snaps": {
-      "top3": 0.35714285714285715,
+      "top3": 0.373015873015873,
       "top5": 0.5714285714285714
     },
     "espn_list": {
