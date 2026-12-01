@@ -357,8 +357,18 @@ function applyRaw(state, move) {
           lastYear: season + c.years - 1, cap: c.cap, moves: [`Drafted, pick ${pk.pick}`],
         });
       }
-      s.drafted = { count: picks.length, firstYear };
-      return { state: s, label: `Signed a ${picks.length}-player draft class, ${fmt(firstYear)} in ${season} cap numbers` };
+      // Future-year picks traded in the draft room ride along with the class.
+      const future = {
+        got: (move.future?.got || []).map(({ year, round, from }) => ({ year, round, from })),
+        gave: (move.future?.gave || []).map(({ year, round, to }) => ({ year, round, to })),
+      };
+      s.drafted = { count: picks.length, firstYear, future };
+      const fp = (p) => `'${String(p.year).slice(2)} R${p.round}`;
+      const extra = [
+        future.got.length ? `got ${future.got.map(fp).join(', ')}` : '',
+        future.gave.length ? `sent ${future.gave.map(fp).join(', ')}` : '',
+      ].filter(Boolean).join('; ');
+      return { state: s, label: `Signed a ${picks.length}-player draft class, ${fmt(firstYear)} in ${season} cap numbers${extra ? ` (future picks: ${extra})` : ''}` };
     }
     // Left from the day-by-day market; old saves may still contain these.
     case 'fa_day': {

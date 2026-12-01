@@ -309,6 +309,15 @@ function StartOffseason({ off, season, state, totals, classCost }) {
 }
 
 // The offseason's three steps, with where each one stands.
+// Future-year picks traded in the draft room, e.g. "Got '28 R1 from DEN. Sent '28 R3 to CHI. "
+function futureText(f) {
+  if (!f || (!f.got?.length && !f.gave?.length)) return '';
+  const yr = (p) => `'${String(p.year).slice(2)} R${p.round}`;
+  const got = f.got?.length ? `Got ${f.got.map((p) => `${yr(p)} from ${p.from}`).join(', ')}. ` : '';
+  const gave = f.gave?.length ? `Sent ${f.gave.map((p) => `${yr(p)} to ${p.to}`).join(', ')}. ` : '';
+  return got + gave;
+}
+
 function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft, onTrade, canTrade, onFreeAgency }) {
   const [busy, setBusy] = useState(false);
   const done = (off.result?.ledger || []).filter((l) => !l.error).map((l) => l.move.type);
@@ -353,7 +362,7 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
       status: state.drafted
         ? `${state.drafted.count} rookies signed, ${money(state.drafted.firstYear)} in ${season} cap numbers`
         : picks ? `${picks.length} pick${picks.length === 1 ? '' : 's'} to make` : 'Your picks',
-      body: state.drafted ? 'Run the draft again to replace this class.' : STEP_TEXT.draft,
+      body: state.drafted ? `${futureText(state.drafted.future)}Run the draft again to replace this class.` : STEP_TEXT.draft,
       done: !!state.drafted,
       action: (
         <Button size="sm" variant={state.drafted ? 'secondary' : 'primary'} onClick={draft} disabled={busy}>

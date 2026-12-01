@@ -63,6 +63,15 @@ describe('trade move', () => {
     expect(after.ledger[1].error).toMatch(/draft class is signed/);
   });
 
+  it('keeps future picks traded in the draft room with the signed class', () => {
+    const r = replay(mine, [{ type: 'draft', picks: [{ pick: 8, round: 1, name: 'X', pos: 'WR' }],
+      future: { got: [{ year: 2028, round: 1, from: 'DEN' }], gave: [{ year: 2028, round: 3, to: 'CHI' }] } }]);
+    expect(r.state.drafted.future).toEqual({ got: [{ year: 2028, round: 1, from: 'DEN' }], gave: [{ year: 2028, round: 3, to: 'CHI' }] });
+    expect(r.ledger[0].label).toMatch(/future picks: got '28 R1; sent '28 R3/);
+    // Old saves without it still replay.
+    expect(replay(mine, [{ type: 'draft', picks: [{ pick: 8, round: 1, name: 'X', pos: 'WR' }] }]).state.drafted.future).toEqual({ got: [], gave: [] });
+  });
+
   it('moves traded picks to their new teams in the draft order', () => {
     const order = [
       { pick_number: 25, team: 'BUF', team_name: 'Buffalo Bills', team_needs: ['CB'] },

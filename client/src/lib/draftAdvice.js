@@ -71,6 +71,62 @@ export function slotCost(slot, season, capLimit) {
   return { years: c.years, apy: c.apy, firstYear: c.cap[season].cap };
 }
 
+// The class told pick by pick, in draft order: how each pick read when it
+// was made (needs drop as they're filled, as in the room), who he joins at
+// the position, and in an offseason what he costs and the room left after.
+// picks: [{ pick_number, round, player }]
+export function classStory({ picks, needs = [], roster = null, season = null, capLimit, capSpace = null }) {
+  const ordered = [...(picks || [])].filter((p) => p.player).sort((a, b) => a.pick_number - b.pick_number);
+  const taken = new Set();
+  let spent = 0;
+  const rows = ordered.map((p) => {
+    const open = needs.filter((n) => !taken.has(normalizePos(n)));
+    const reaction = pickReaction(p.player, p.pick_number, open);
+    const room = roomAt(p.player.position, roster, season);
+    taken.add(normalizePos(p.player.position));
+    const cost = season ? slotCost(p, season, capLimit) : null;
+    if (cost) spent += cost.firstYear;
+    return {
+      pick: p.pick_number, round: p.round || 1, player: p.player, reaction, room, cost,
+      capAfter: capSpace != null && cost ? capSpace - spent : null,
+    };
+  });
+  const ranked = rows.filter((r) => Number.isFinite(r.reaction?.delta) && Number.isFinite(r.player.rank));
+  const best = ranked.reduce((a, r) => (!a || r.reaction.delta > a.reaction.delta ? r : a), null);
+  const reach = ranked.reduce((a, r) => (!a || r.reaction.delta < a.reaction.delta ? r : a), null);
+  const top3 = needs.slice(0, 3);
+  return {
+    rows,
+    best: best && best.reaction.delta >= 3 ? best : null,
+    reach: reach && reach.reaction.delta <= -6 ? reach : null,
+    filled: top3.filter((n) => taken.has(normalizePos(n))).map((n) => String(n).toUpperCase()),
+    open: top3.filter((n) => !taken.has(normalizePos(n))).map((n) => String(n).toUpperCase()),
+    firstYear: season ? spent : null,
+    capLeft: capSpace != null && season ? capSpace - spent : null,
+  };
+}
+
+// Future-year picks that changed hands with the user in the draft room:
+// what's theirs now that wasn't, and what of theirs went elsewhere.
+// start/end: Maps id → { id, team (owner) } before and after the draft;
+// ids read "{year}-{original team}-R{round}". Picks the team already held
+// before the draft (real-world trades) don't count.
+export function futurePickMoves(start, end, team) {
+  const got = [];
+  const gave = [];
+  for (const p of end?.values?.() || []) {
+    const was = start?.get?.(p.id)?.team;
+    if (!was || was === p.team) continue;
+    const [year, orig, r] = String(p.id).split('-');
+    const pick = { year: Number(year), round: Number(String(r).slice(1)), orig };
+    if (!pick.year || !pick.round) continue;
+    if (p.team === team) got.push({ ...pick, from: was });
+    else if (was === team) gave.push({ ...pick, to: p.team });
+  }
+  const order = (a, b) => a.year - b.year || a.round - b.round;
+  return { got: got.sort(order), gave: gave.sort(order) };
+}
+
 // How a pick reads once made: board value against the slot, and need.
 export function pickReaction(player, pick, needs = [], rank = player?.rank) {
   if (!player) return null;

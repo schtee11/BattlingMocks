@@ -9,7 +9,7 @@ import { Button } from './ui/Button.jsx';
 
 // Shown when a draft finishes that was started from an offseason: signs the
 // class into that save and goes back to the front office.
-export function OffseasonDraftCard({ team, offseason, myPicks, byId }) {
+export function OffseasonDraftCard({ team, offseason, myPicks, byId, futureMoves = null }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [status, setStatus] = useState('idle'); // idle | saving | error
@@ -29,7 +29,10 @@ export function OffseasonDraftCard({ team, offseason, myPicks, byId }) {
     setStatus('saving');
     setError(null);
     try {
-      await signDraftClass(team, offseason.id, { type: 'draft', picks }, !!user);
+      const future = futureMoves && (futureMoves.got.length || futureMoves.gave.length)
+        ? { got: futureMoves.got.map(({ year, round, from }) => ({ year, round, from })), gave: futureMoves.gave.map(({ year, round, to }) => ({ year, round, to })) }
+        : undefined;
+      await signDraftClass(team, offseason.id, { type: 'draft', picks, ...(future ? { future } : {}) }, !!user);
       navigate('/office?tab=offseason', { state: { signedClass: picks.length } });
     } catch (e) {
       setStatus('error');
@@ -42,7 +45,7 @@ export function OffseasonDraftCard({ team, offseason, myPicks, byId }) {
     <section className="mt-4 p-4 rounded-lg border border-accent/50 bg-accent/[0.06]" aria-labelledby="sign-class-h">
       <h3 id="sign-class-h" className="text-[16px] font-bold font-semi text-text-primary">Sign this class to {offseason.name}</h3>
       <p className="text-[14px] text-text-secondary mt-1 max-w-[62ch]">
-        Each of your {picks.length} picks signs a four-year rookie-scale contract. Together they add about {money(firstYear)} in {CURRENT_DRAFT_YEAR} cap numbers.{offseason.capSpace != null && <> That leaves about <b className={offseason.capSpace - firstYear < 0 ? 'text-bad' : 'text-text-primary'}>{offseason.capSpace - firstYear < 0 ? `${money(firstYear - offseason.capSpace)} over the cap` : `${money(offseason.capSpace - firstYear)} of cap space`}</b>.</>} Signing again after a redraft replaces this class.
+        Each of your {picks.length} picks signs a four-year rookie-scale contract. Together they add about {money(firstYear)} in {CURRENT_DRAFT_YEAR} cap numbers.{offseason.capSpace != null && <> That leaves about <b className={offseason.capSpace - firstYear < 0 ? 'text-bad' : 'text-text-primary'}>{offseason.capSpace - firstYear < 0 ? `${money(firstYear - offseason.capSpace)} over the cap` : `${money(offseason.capSpace - firstYear)} of cap space`}</b>.</>}{futureMoves && (futureMoves.got.length + futureMoves.gave.length) > 0 && ' The future picks you traded are saved with it.'} Signing again after a redraft replaces this class.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button onClick={sign} disabled={status === 'saving'}>{status === 'saving' ? 'Signing' : 'Sign the class and return to the offseason'}</Button>

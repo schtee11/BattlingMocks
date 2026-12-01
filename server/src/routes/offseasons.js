@@ -40,6 +40,10 @@ const move = z.discriminatedUnion('type', [
       pos: z.string().max(8),
       prospect: key.optional(),
     })).min(1).max(40),
+    future: z.object({
+      got: z.array(z.object({ year: z.number().int().min(2000).max(2100), round: z.number().int().min(1).max(7), from: z.string().max(4) })).max(30),
+      gave: z.array(z.object({ year: z.number().int().min(2000).max(2100), round: z.number().int().min(1).max(7), to: z.string().max(4) })).max(30),
+    }).optional(),
   }),
   z.object({
     type: z.literal('sign'),

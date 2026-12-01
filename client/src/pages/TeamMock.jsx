@@ -23,7 +23,8 @@ import { TradeOffersPanel } from '../components/TradeOffersPanel.jsx';
 import { ConfirmModal } from '../components/ui/ConfirmModal.jsx';
 import { OffseasonDraftCard } from '../components/OffseasonDraftCard.jsx';
 import { OnTheClock } from '../components/OnTheClock.jsx';
-import { pickAdvice, pickReaction, slotCost } from '../lib/draftAdvice.js';
+import { classStory, futurePickMoves, pickAdvice, pickReaction, slotCost } from '../lib/draftAdvice.js';
+import { ClassStory } from '../components/ClassStory.jsx';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import {
   buildFutureOwnership,
@@ -1104,6 +1105,7 @@ function ResultsView({
   onDone,
   isGuest,
   offseason = null,
+  futureMoves = null,
 }) {
   const [title, setTitle] = useState(
     `${team} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -1124,15 +1126,15 @@ function ResultsView({
     [myPicksOnly, byId, teamNeeds, picks, team]
   );
 
-  const myPicksByRound = useMemo(() => {
-    const map = {};
-    for (const p of myPicksOnly) {
-      if (!map[p.round]) map[p.round] = [];
-      map[p.round].push(p);
-    }
-    return map;
-  }, [myPicksOnly]);
-  const rounds = Object.keys(myPicksByRound).map(Number).sort((a, b) => a - b);
+  // The class pick by pick, with the same reads the room gave live.
+  const story = useMemo(() => classStory({
+    picks: myPicksOnly.map((p) => ({ pick_number: p.pick_number, round: p.round, player: byId.get(p.player_id) })),
+    needs: offseason?.needs?.length ? offseason.needs : teamNeeds,
+    roster: offseason?.roster || null,
+    season: offseason?.season || null,
+    capLimit: offseason?.capLimit,
+    capSpace: offseason?.capSpace ?? null,
+  }), [myPicksOnly, byId, teamNeeds, offseason]);
 
   // ── Share export ──
   const mockForExport = useMemo(() => ({
@@ -1195,7 +1197,7 @@ function ResultsView({
         </div>
 
         {offseason && (
-          <OffseasonDraftCard team={team} offseason={offseason} myPicks={myPicksOnly} byId={byId} />
+          <OffseasonDraftCard team={team} offseason={offseason} myPicks={myPicksOnly} byId={byId} futureMoves={futureMoves} />
         )}
 
         {/* ── Save / Share card ── */}
@@ -1381,55 +1383,7 @@ function ResultsView({
               {userPicksMade} / {userSlotCount}
             </span>
           </div>
-          {rounds.map((r) => (
-            <div key={r}>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="font-display text-xs font-semibold text-text-muted">
-                  {ROUND_LABELS[r] || `Round ${r}`} Round
-                </div>
-                <div className="flex-1 h-px bg-border-subtle" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {myPicksByRound[r].map((pick) => {
-                  const player = byId.get(pick.player_id);
-                  if (!player) return null;
-                  const color = posHex(player.position);
-                  const pb = draftGrade.pickBreakdown?.find((b) => b.pick_number === pick.pick_number);
-                  const pickLetterColor = pb ? gradeColor(pb.pick_grade) : '#94a3b8';
-                  return (
-                    <div
-                      key={pick.pick_number}
-                      className="flex items-center gap-2.5 p-2.5 rounded-lg border border-accent/30 bg-accent/[0.06]"
-                      style={{ borderLeft: `3px solid ${color}` }}
-                    >
-                      <div className="shrink-0 w-12 text-right">
-                        <div className="font-mono text-xs font-semibold text-text-muted">R{pick.round}</div>
-                        <div className="font-mono text-[12px] font-bold text-text-primary">#{pick.pick_number}</div>
-                      </div>
-                      <PlayerHeadshot url={player.headshot_url} name={player.name} position={player.position} size="sm" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-[13px] font-semibold truncate text-text-primary">
-                          {player.name}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <PositionBadge position={player.position} />
-                          <span className="text-xs text-text-muted truncate">{player.school}</span>
-                          {pb && (
-                            <span
-                              className="text-xs font-bold px-1.5 py-0.5 rounded shrink-0"
-                              style={{ background: `${pickLetterColor}22`, color: pickLetterColor }}
-                            >
-                              {pb.value_tag}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+          <ClassStory story={story} season={offseason?.season || null} futureMoves={futureMoves} roundLabels={ROUND_LABELS} />
         </div>
 
         {/* ── Trades made during the mock ── Only user trades appear
@@ -1571,12 +1525,17 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
   // request resolves means future-pick UI is simply absent — never breaks
   // the trade flow.
   const [futureOwnership, setFutureOwnership] = useState(() => new Map());
+  // Ownership before any draft-room trades: restart goes back to it, and
+  // the offseason save records what changed hands against it.
+  const [futureStart, setFutureStart] = useState(() => new Map());
   useEffect(() => {
     let cancelled = false;
     api.getFuturePicks(NEXT_DRAFT_YEAR)
       .then((rows) => {
         if (!cancelled && Array.isArray(rows)) {
-          setFutureOwnership(buildFutureOwnership(rows));
+          const m = buildFutureOwnership(rows);
+          setFutureStart(m);
+          setFutureOwnership(m);
         }
       })
       .catch(() => {
@@ -2205,6 +2164,8 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
 
     setPicks([]);
     setTrades([]);
+    // Future picks traded in the last run go back to their owners.
+    setFutureOwnership(futureStart);
     setSaved(false);
     setActivePlayers(null);
     setSelectedBoardId('');
@@ -2706,6 +2667,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
         onDone={onSaved}
         isGuest={!user}
         offseason={offseason}
+        futureMoves={futurePickMoves(futureStart, futureOwnership, team)}
       />
       {/* Generous bottom padding so Chrome keeps the scroll container tall
           even during re-renders when data URLs load and content height
