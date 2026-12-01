@@ -91,9 +91,14 @@ const PROD = {
   ED: (s, a) => (a ? (a.prss || 0) + (a.sk || 0) : (s.def_qb_hits || 0) + 2 * (s.def_sacks || 0)),
   IDL: (s, a) => (a ? (a.prss || 0) + (a.sk || 0) : (s.def_qb_hits || 0) + 2 * (s.def_sacks || 0)) + 0.5 * (s.def_tackles_for_loss || 0),
   LB: (s) => (s.def_tackles_solo || 0) + 0.5 * (s.def_tackle_assists || 0) + 2 * (s.def_tackles_for_loss || 0) + 3 * (s.def_sacks || 0) + 2 * (s.def_pass_defended || 0),
-  CB: (s) => 2 * (s.def_pass_defended || 0) + 4 * (s.def_interceptions || 0) + 0.3 * (s.def_tackles_solo || 0),
-  S: (s) => 2 * (s.def_pass_defended || 0) + 4 * (s.def_interceptions || 0) + 0.5 * (s.def_tackles_solo || 0),
+  CB: (s, a) => 2 * (s.def_pass_defended || 0) + 4 * (s.def_interceptions || 0) + 0.3 * (s.def_tackles_solo || 0) + coverage(a, 4),
+  S: (s, a) => 2 * (s.def_pass_defended || 0) + 4 * (s.def_interceptions || 0) + 0.5 * (s.def_tackles_solo || 0) + coverage(a, 6),
 };
+// Coverage (PFR): yards allowed against what a league-average defender
+// allows on the same targets (about 7.5 a target), so fewer yards on more
+// targets counts for more. Divided down to sit alongside playmaking.
+const LEAGUE_YPT = 7.5;
+const coverage = (a, div) => (a && a.tgt > 0 ? (LEAGUE_YPT * a.tgt - (a.yds || 0)) / div : 0);
 export function productionIndex(inputs, meta, groupByGsis) {
   const pfrByGsis = new Map(inputs.players.filter((p) => p.gsis_id && p.pfr_id).map((p) => [p.gsis_id, p.pfr_id]));
   const advKey = new Map((inputs.adv || []).map((a) => [`${a.pfr_id}|${a.season}`, a]));
@@ -411,6 +416,7 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
       comps: v.comps,
     };
   }
+  gradePlayers(out, [...contractsFile.players, ...contractsFile.pending_free_agents]);
   const lastSeason = season - 1;
   return {
     league: leagueBenchmarks(out, contractsFile, season, loadCalibration()),
@@ -482,7 +488,7 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
     if (!N[g] || !v || !p.cap?.[season]) continue;
     const k = `${p.team}|${g}`;
     if (!byTeam.has(k)) byTeam.set(k, []);
-    byTeam.get(k).push({ role: v.role, grade: gradeOf(g, worthOf(v)), pct: v.pct });
+    byTeam.get(k).push({ role: v.role, grade: v.grade ?? gradeOf(g, worthOf(v)), pct: v.pct });
   }
   const starterGrades = {};
   const starterPcts = {};
@@ -518,10 +524,46 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
     if (!N[g] || y !== season - 1 || !pick) continue;
     const v = vals[p.id];
     const b = ROOKIE_BUCKETS.findIndex((m) => pick <= m);
-    if (b >= 0) rookieBy[b].push(v ? gradeOf(g, v.pct) : 0);
+    if (b >= 0) rookieBy[b].push(v ? (v.grade ?? gradeOf(g, v.pct)) : 0);
   }
   const rookies = ROOKIE_BUCKETS.map((maxPick, i) => ({ maxPick, grade: q(rookieBy[i], 0.5), n: rookieBy[i].length }));
   return { starters_per_team: N, quantiles, starters, weight, pay_weight: payWeight, rookies, starter_pay: medPay, calibrated: !!(counts || weights), ...(vacancy != null ? { vacancy_weight: vacancy } : {}) };
+}
+
+// Performance grades (0..1) for team needs: a player's percentile at his
+// position on how he has played. Where there are stats (every position but
+// the offensive line and specialists): production at his position (EPA,
+// yards, pressures and sacks, tackles, coverage), mostly, plus his share of
+// snaps. Offensive linemen have no public per-player stats, so they're
+// graded on snaps and worth (comparables and their own recent contract).
+// Last season counts twice as much as the one before, as everywhere.
+const PERF_GROUPS = new Set(['QB', 'RB', 'WR', 'TE', 'ED', 'IDL', 'LB', 'CB', 'S']);
+const PERF_BLEND = Number(process.env.PERF_BLEND ?? 0.85);
+export function gradePlayers(vals, players) {
+  const groupOfId = new Map(players.map((p) => [String(p.id), groupOf(p.pos)]));
+  const byGroup = {};
+  for (const [id, v] of Object.entries(vals)) {
+    const g = groupOfId.get(String(id));
+    if (!g || !STARTERS[g]) continue;
+    (byGroup[g] ||= []).push({ id, v });
+  }
+  for (const [g, list] of Object.entries(byGroup)) {
+    // Worth percentile, for the offensive line.
+    const worthRank = new Map([...list].sort((a, b) => worthOf(a.v) - worthOf(b.v)).map((x, i, arr) => [x.id, arr.length > 1 ? i / (arr.length - 1) : 0.5]));
+    // Performance, blended with worth (PERF_BLEND = performance's share).
+    const score = (x) => {
+      if (PERF_GROUPS.has(g)) {
+        const perf = x.v.prod != null ? 0.75 * x.v.prod + 0.25 * x.v.role : 0.25 * x.v.role;
+        return PERF_BLEND * perf + (1 - PERF_BLEND) * worthRank.get(x.id);
+      }
+      return 0.5 * x.v.role + 0.5 * worthRank.get(x.id);
+    };
+    const ranked = [...list].sort((a, b) => score(a) - score(b));
+    ranked.forEach((x, i) => {
+      x.v.grade = Math.round((ranked.length > 1 ? i / (ranked.length - 1) : 0.5) * 1000) / 1000;
+      x.v.grade_basis = PERF_GROUPS.has(g) ? (x.v.prod != null ? 'performance' : 'snaps') : 'snaps-worth';
+    });
+  }
 }
 
 // Position group per player from his latest contract.

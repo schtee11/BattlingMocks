@@ -23,6 +23,8 @@ export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OT: 2, IOL: 3, EDGE: 2, DT
 const LEAGUE_KEY = { EDGE: 'ED', DT: 'IDL' };
 const lk = (g) => LEAGUE_KEY[g] || g;
 const NAMES = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'tackle', IOL: 'interior lineman', EDGE: 'edge rusher', DT: 'interior D-lineman', LB: 'linebacker', CB: 'corner', S: 'safety' };
+// What a performance grade measures, per position.
+const PERF_WHAT = { QB: 'EPA and snaps', RB: 'scrimmage yards and snaps', WR: 'receiving yards and snaps', TE: 'receiving yards and snaps', EDGE: 'pressures, sacks and snaps', DT: 'pressures, sacks, run stops and snaps', LB: 'tackles, impact plays and snaps', CB: 'coverage, plays on the ball and snaps', S: 'coverage, plays on the ball, tackles and snaps' };
 // What to call each starting spot in a reason ("a typical No. 2 tackle").
 const SLOT_NAME = { 1: ['starter'], 2: ['No. 1 starter', 'No. 2 starter'], 3: ['No. 1 starter', 'No. 2 starter', 'No. 3 starter'] };
 const PLURAL = { QB: 'QBs', RB: 'RBs', WR: 'WRs', TE: 'TEs', OT: 'tackles', IOL: 'interior linemen', EDGE: 'edge rushers', DT: 'interior D-linemen', LB: 'linebackers', CB: 'corners', S: 'safeties' };
@@ -49,17 +51,18 @@ const rookieGrade = (league, pick) => {
 // the better of their market grade (one partial season) and their draft slot.
 export function playerGrade(p, g, league, season) {
   if (p.rookie && p.pick) return { grade: rookieGrade(league, p.pick), basis: 'rookie' };
-  // Worth: market value from comparables, averaged with his own recent
-  // veteran contract when he has one (server/src/services/valuation.js worthOf).
+  // Performance grade from the server (production and snaps; the offensive
+  // line on snaps and worth). Older data without one: market worth.
   const v = p.valuation;
   const pct = v?.pct != null ? (v.contract_pct != null ? (v.pct + v.contract_pct) / 2 : v.pct) : null;
-  const market = pct != null ? gradeFromPct(league, g, pct) : null;
+  const market = v?.grade != null ? v.grade : pct != null ? gradeFromPct(league, g, pct) : null;
+  const marketBasis = v?.grade != null ? (v.grade_basis || 'performance') : 'market';
   const lastClass = p.draft?.year === season - 1 && p.draft?.pick;
   if (lastClass) {
     const slot = rookieGrade(league, p.draft.pick);
     if (market == null || slot > market) return { grade: slot, basis: 'second-year', pick: p.draft.pick };
   }
-  if (market != null) return { grade: market, basis: 'market' };
+  if (market != null) return { grade: market, basis: marketBasis };
   // Under contract with no recent snaps on record.
   return { grade: 0.05, basis: 'none' };
 }
@@ -89,7 +92,7 @@ export function rosterNeeds(state, scouting = []) {
     const g = capPos(fa.pos);
     const share = fa.valuation?.last_share;
     if (!byGroup.has(g) || !share) continue;
-    const grade = fa.valuation?.pct != null ? gradeFromPct(league, g, fa.valuation.pct) ?? 0 : 0;
+    const grade = fa.valuation?.grade ?? (fa.valuation?.pct != null ? gradeFromPct(league, g, fa.valuation.pct) ?? 0 : 0);
     vacated.set(g, [...(vacated.get(g) || []), { name: fa.name, share, grade }]);
   }
   const vacWeight = league.vacancy_weight ?? 0;
@@ -139,7 +142,11 @@ export function rosterNeeds(state, scouting = []) {
           ? `${weakest.p.name} is in year two (pick ${weakest.p.draft.pick}); graded on his draft slot, ${pctile(weakest.grade)}`
         : weakest.basis === 'none'
           ? `${weakest.p.name} has no recent snaps on record`
-          : `${weakest.p.name} grades ${pctile(weakest.grade)} at ${NAMES[g]}; a typical ${SLOT_NAME[n]?.[wi] || 'starter'} is ${ordinal(Math.round(weakBench * 100))}`;
+          : weakest.basis === 'performance'
+            ? `${weakest.p.name}'s play ranks ${pctile(weakest.grade)} among ${PLURAL[g]} (${PERF_WHAT[g]}); a typical ${SLOT_NAME[n]?.[wi] || 'starter'} is ${ordinal(Math.round(weakBench * 100))}`
+            : weakest.basis === 'snaps-worth'
+              ? `${weakest.p.name} ranks ${pctile(weakest.grade)} among ${PLURAL[g]} on snaps and contract (no public line stats); a typical ${SLOT_NAME[n]?.[wi] || 'starter'} is ${ordinal(Math.round(weakBench * 100))}`
+              : `${weakest.p.name} grades ${pctile(weakest.grade)} at ${NAMES[g]}; a typical ${SLOT_NAME[n]?.[wi] || 'starter'} is ${ordinal(Math.round(weakBench * 100))}`;
     } else if (expiring.length) note = `Set; ${expiring.map((x) => x.p.name).join(' and ')} ${expiring.length > 1 ? 'are' : 'is'} signed through ${season}, an extension to plan`;
     else if (thin) note = 'Starters are set; no capable backup';
     else note = 'Starters at or above the league’s median starter';

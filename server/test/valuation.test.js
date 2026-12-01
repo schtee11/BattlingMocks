@@ -68,3 +68,19 @@ test('league benchmarks: starters by snaps, weights by what teams pay', async ()
   assert.ok(L.starters.QB.median > 0.5);
   assert.ok(L.weight.QB > L.weight.RB);
 });
+
+test('performance grades follow production; linemen use snaps and worth', async () => {
+  const { gradePlayers } = await import('../src/services/valuation.js');
+  const vals = {
+    1: { pct: 0.01, prod: 0.95, role: 0.9 }, // cheap, productive
+    2: { pct: 0.12, prod: 0.30, role: 0.9 }, // expensive, unproductive
+    3: { pct: 0.05, prod: 0.60, role: 0.5 },
+    4: { pct: 0.08, prod: null, role: 0.95 }, // tackle: no stats
+    5: { pct: 0.02, prod: null, role: 0.30 },
+  };
+  gradePlayers(vals, [{ id: 1, pos: 'WR' }, { id: 2, pos: 'WR' }, { id: 3, pos: 'WR' }, { id: 4, pos: 'LT' }, { id: 5, pos: 'RT' }]);
+  assert.ok(vals[1].grade > vals[2].grade, 'production outranks pay');
+  assert.equal(vals[1].grade_basis, 'performance');
+  assert.equal(vals[4].grade_basis, 'snaps-worth');
+  assert.ok(vals[4].grade > vals[5].grade);
+});

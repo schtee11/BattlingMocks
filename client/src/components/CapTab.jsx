@@ -673,12 +673,14 @@ function NeedsPanel({ needs, custom = false, onOrder }) {
         </p>
       ) : league && (
         <p className="px-4 py-2.5 text-[12px] text-text-muted border-t border-border-subtle">
-          Grades are each player&apos;s market value (comparable contracts, snaps and production) as a percentile at his position. A need is how far his starters fall below the league&apos;s median starter, plus starters leaving in free agency, weighted by where teams have actually invested at each position over the last five offseasons. Disagree? Edit the order.
+          Grades are how each player has played, as a percentile at his position: production (EPA, yards, pressures and sacks, tackles, coverage) and snaps over the last two seasons. Offensive linemen, with no public per-player stats, are graded on snaps and contract. A need is how far his starters fall below the league&apos;s median starter, plus starters leaving in free agency, weighted by where teams have actually invested at each position over the last five offseasons. Disagree? Edit the order.
         </p>
       )}
     </Panel>
   );
 }
+
+const ordinalPct = (x) => { const v = Math.round(x * 100); return `${v}${v % 100 >= 11 && v % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][v % 10] || 'th'}`; };
 
 function NeedSlots({ n }) {
   const bench = n.bench;
@@ -691,12 +693,13 @@ function NeedSlots({ n }) {
             <span className={`block truncate ${s ? 'text-text-primary' : 'text-bad'}`}>{s ? s.name : 'No one under contract'}</span>
             {s && (
               <span className="block text-[11.5px] text-text-muted truncate">
-                {s.basis === 'rookie' ? `Rookie, pick ${s.pick}` : s.basis === 'second-year' ? `Year two, graded on his draft slot` : s.basis === 'none' ? 'No recent snaps' : `${Math.round(s.grade * 100)}th percentile`}
+                {s.basis === 'rookie' ? `Rookie, pick ${s.pick}` : s.basis === 'second-year' ? `Year two, graded on his draft slot` : s.basis === 'none' ? 'No recent snaps'
+                  : s.basis === 'performance' ? `Play: ${ordinalPct(s.grade)} percentile` : s.basis === 'snaps-worth' ? `${ordinalPct(s.grade)} percentile (snaps and contract)` : `${ordinalPct(s.grade)} percentile`}
                 {s.lastYear != null && s.basis !== 'rookie' ? ` · signed through ${s.lastYear}` : ''}
               </span>
             )}
           </span>
-          <span className="relative h-2 rounded-full bg-bg-elevated" title={`Typical player in this spot: ${Math.round((s?.bench ?? bench) * 100)}th percentile`}>
+          <span className="relative h-2 rounded-full bg-bg-elevated" title={`Typical player in this spot: ${ordinalPct(s?.bench ?? bench)} percentile`}>
             {s && <span className={`absolute inset-y-0 left-0 rounded-full ${s.grade >= (s.bench ?? bench) - 0.05 ? 'bg-good' : s.grade >= (s.bench ?? bench) * 0.6 ? 'bg-accent' : 'bg-bad'}`} style={{ width: `${Math.round(s.grade * 100)}%` }} />}
             <span className="absolute -top-1 -bottom-1 w-px bg-text-primary/70" style={{ left: `${Math.round((s?.bench ?? bench) * 100)}%` }} aria-hidden="true" />
           </span>
@@ -704,7 +707,7 @@ function NeedSlots({ n }) {
       ))}
       <span className="text-[11.5px] text-text-muted">
         Line: the league&apos;s typical player in that spot (best vs. best, second vs. second).{' '}
-        {n.backup ? `Next up: ${n.backup.name} (${Math.round(n.backup.grade * 100)}th).` : 'No backup under contract.'}
+        {n.backup ? `Next up: ${n.backup.name} (${ordinalPct(n.backup.grade)}).` : 'No backup under contract.'}
         {n.leaving?.length ? ` Unsigned starter${n.leaving.length > 1 ? 's' : ''} leaving in free agency: ${n.leaving.join(', ')}.` : ''}
       </span>
     </div>

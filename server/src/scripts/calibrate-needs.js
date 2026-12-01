@@ -77,9 +77,9 @@ function snapshot(S) {
     team: t, season: S, tagEstimates: {},
     players: players.filter((p) => p.team === t).map((p) => {
       const v = vals.players[p.id];
-      return { ...p, valuation: v ? { pct: v.pct, contract_pct: v.contract_pct, last_share: v.last_share } : undefined };
+      return { ...p, valuation: v ? { pct: v.pct, contract_pct: v.contract_pct, last_share: v.last_share, grade: v.grade, grade_basis: v.grade_basis } : undefined };
     }),
-    pending: pending.filter((p) => p.team === t).map((p) => ({ ...p, valuation: vals.players[p.id] ? { last_share: vals.players[p.id].last_share, pct: vals.players[p.id].pct } : undefined })),
+    pending: pending.filter((p) => p.team === t).map((p) => ({ ...p, valuation: vals.players[p.id] ? { last_share: vals.players[p.id].last_share, pct: vals.players[p.id].pct, grade: vals.players[p.id].grade } : undefined })),
   }));
   // Where teams invested that offseason.
   const picks = rows.filter((r) => r.draft_year === S && r.year_signed === S && r.draft_overall && r.draft_overall <= 64)
@@ -115,7 +115,7 @@ function hits(needsBy, events, k) {
 // Penalty strength for a position's share of top-3 calls drifting from its
 // share of what teams actually acquired (keeps any one position from being
 // named for most teams just because it's acquired often).
-const BALANCE = Number(process.env.BALANCE ?? 0.5);
+const BALANCE = Number(process.env.BALANCE ?? 1);
 function evaluate(years, counts, weights, vacancy = 0) {
   let h3 = 0, h5 = 0, n = 0;
   const calls = {}; const acq = {}; let nc = 0; let na = 0;
