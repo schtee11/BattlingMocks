@@ -22,6 +22,7 @@ const Guide = lazy(() => import('./pages/Guide.jsx'));
 const About = lazy(() => import('./pages/About.jsx'));
 const FrontOffice = lazy(() => import('./pages/FrontOffice.jsx'));
 const League = lazy(() => import('./pages/League.jsx'));
+const SharedOffseason = lazy(() => import('./pages/SharedOffseason.jsx'));
 
 function RouteLoader() {
   return (
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/office" element={<FrontOffice />} />
               <Route path="/league" element={<League />} />
+              <Route path="/o/:slug" element={<SharedOffseason />} />
               <Route path="/join" element={<Join />} />
               <Route path="/draft" element={<Draft />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />

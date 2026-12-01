@@ -18,6 +18,7 @@ import { PositionBadge } from '../components/ui/Badge.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { CapTab, capFigures } from '../components/CapTab.jsx';
 import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
+import { SummaryTab } from '../components/SummaryTab.jsx';
 import { needNames, rosterNeeds } from '../lib/teamNeeds.js';
 import { capTotals, replay } from '../lib/offseason.js';
 
@@ -32,7 +33,7 @@ export default function FrontOffice() {
   // The offseason is the front office's home; draft capital is a reference
   // view. (?tab=cap is the offseason's old address.)
   const tabParam = params.get('tab');
-  const tab = tabParam === 'capital' ? 'overview' : tabParam === 'fa' ? 'fa' : 'cap';
+  const tab = tabParam === 'capital' ? 'overview' : tabParam === 'fa' ? 'fa' : tabParam === 'summary' ? 'summary' : 'cap';
   const location = useLocation();
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
@@ -130,7 +131,7 @@ export default function FrontOffice() {
   };
 
   const showTab = (t) => {
-    setParams(t === 'cap' ? {} : { tab: t === 'fa' ? 'fa' : 'capital' }, { replace: true });
+    setParams(t === 'cap' ? {} : { tab: t === 'fa' || t === 'summary' ? t : 'capital' }, { replace: true });
     window.scrollTo({ top: 0 });
   };
 
@@ -151,12 +152,15 @@ export default function FrontOffice() {
         <MastheadTabs tabs={[
           { label: 'Offseason', active: tab === 'cap', onClick: () => showTab('cap') },
           { label: 'Free agency', active: tab === 'fa', onClick: () => showTab('fa') },
+          { label: 'Summary', active: tab === 'summary', onClick: () => showTab('summary') },
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
           { label: 'Draft room', onClick: openDraft },
         ]} />
       </TeamMasthead>
 
-      {tab === 'fa' ? (
+      {tab === 'summary' ? (
+        <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
+      ) : tab === 'fa' ? (
         <FreeAgencyTab cap={capData} off={off} scoutNeeds={needs} onBack={() => showTab('cap')} />
       ) : tab === 'cap' ? (
         <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={needs} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} />

@@ -451,6 +451,19 @@ CREATE TABLE IF NOT EXISTS offseason_saves (
 CREATE INDEX IF NOT EXISTS idx_offseason_saves_user ON offseason_saves(user_id, season, updated_at DESC);
 -- What the save looked like when last written, for "what changed since you saved".
 ALTER TABLE offseason_saves ADD COLUMN IF NOT EXISTS snapshot JSONB;
+-- Shared offseason summaries: one public link per save, holding a fixed
+-- summary (computed in the client) so it reads the same after data updates.
+-- Deleting the save takes the link down with it.
+CREATE TABLE IF NOT EXISTS offseason_shares (
+  slug VARCHAR(16) PRIMARY KEY,
+  save_id INTEGER NOT NULL UNIQUE REFERENCES offseason_saves(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  team VARCHAR(5) NOT NULL,
+  season INTEGER NOT NULL,
+  summary JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 `.replaceAll('__YEAR__', String(CURRENT_DRAFT_YEAR));
 
 // Split the migration SQL into individual statements and run them one at a

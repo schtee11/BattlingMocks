@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { CURRENT_DRAFT_YEAR } from '../config.js';
@@ -132,6 +134,113 @@ router.put('/:id', requireAuth, idParam, validate({ body: z.object({ name: name.
     res.json(rows[0]);
   } catch (e) {
     console.error('[offseasons:update]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// ── Shared summaries ────────────────────────────────────────────────────
+// The client computes the summary (the cap engine runs there); the server
+// bounds it and serves it read-only. One link per save: sharing again
+// refreshes the summary behind the same link.
+const str = (n) => z.string().max(n);
+const finite = z.number().finite();
+const summary = z.object({
+  v: z.literal(1),
+  team,
+  season: z.number().int().min(2000).max(2100),
+  name: str(80),
+  at: str(40),
+  capLimit: finite.nullable(),
+  before: z.object({ space: finite.nullable(), roster: z.number().int().min(0).max(200) }),
+  after: z.object({ space: finite.nullable(), roster: z.number().int().min(0).max(200), dead: finite, nextYear: z.number().int(), nextCommitted: finite }),
+  items: z.array(z.object({
+    type: z.enum(['resign', 'tag', 'sign', 'release', 'restructure', 'extend', 'trade']),
+    text: str(300),
+    delta: finite,
+  })).max(MAX_MOVES),
+  draft: z.object({
+    count: z.number().int().min(0).max(40),
+    firstYear: finite,
+    picks: z.array(z.object({ pick: z.number().int().min(1).max(300), round: z.number().int().min(1).max(7), name: str(80), pos: str(8) })).max(40),
+    future: z.object({
+      got: z.array(z.object({ year: z.number().int(), round: z.number().int().min(1).max(7), from: str(4) })).max(30),
+      gave: z.array(z.object({ year: z.number().int(), round: z.number().int().min(1).max(7), to: str(4) })).max(30),
+    }),
+  }).nullable(),
+  top: z.array(z.object({ name: str(80), pos: str(8), cap: finite })).max(8),
+});
+
+const shareLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too many requests, please wait a minute' },
+});
+const slugParam = validate({ params: z.object({ slug: z.string().regex(/^[A-Za-z0-9_-]{6,16}$/) }) });
+const newSlug = () => randomBytes(6).toString('base64url');
+
+// GET /api/offseasons/shared/:slug — public, read-only.
+router.get('/shared/:slug', slugParam, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      'SELECT slug, team, season, summary, created_at, updated_at FROM offseason_shares WHERE slug = $1',
+      [req.params.slug]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'not found' });
+    res.json(rows[0]);
+  } catch (e) {
+    console.error('[offseasons:shared]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// GET /api/offseasons/:id/share — the save's link, if it has one.
+router.get('/:id/share', requireAuth, idParam, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT slug, updated_at FROM offseason_shares WHERE save_id = $1 AND user_id = $2', [req.params.id, req.userId]);
+    res.json(rows[0] || null);
+  } catch (e) {
+    console.error('[offseasons:share-get]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// POST /api/offseasons/:id/share — create the link, or refresh its summary.
+router.post('/:id/share', shareLimit, requireAuth, idParam, validate({ body: z.object({ summary }) }), async (req, res) => {
+  try {
+    const { rows: [save] } = await pool.query('SELECT id, team, season FROM offseason_saves WHERE id = $1 AND user_id = $2', [req.params.id, req.userId]);
+    if (!save) return res.status(404).json({ error: 'not found' });
+    if (req.body.summary.team !== save.team) return res.status(400).json({ error: 'summary is for a different team' });
+    const body = JSON.stringify(req.body.summary);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO offseason_shares (slug, save_id, user_id, team, season, summary) VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+           ON CONFLICT (save_id) DO UPDATE SET summary = EXCLUDED.summary, updated_at = NOW()
+           RETURNING slug, updated_at`,
+          [newSlug(), save.id, req.userId, save.team, save.season, body]
+        );
+        return res.json(rows[0]);
+      } catch (e) {
+        if (e.code === '23505' && /pkey/.test(e.constraint || '')) continue; // slug collision: try another
+        throw e;
+      }
+    }
+    res.status(500).json({ error: 'could not create a link' });
+  } catch (e) {
+    console.error('[offseasons:share]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// DELETE /api/offseasons/:id/share — take the link down.
+router.delete('/:id/share', requireAuth, idParam, async (req, res) => {
+  try {
+    await pool.query('DELETE FROM offseason_shares WHERE save_id = $1 AND user_id = $2', [req.params.id, req.userId]);
+    res.status(204).end();
+  } catch (e) {
+    console.error('[offseasons:share-delete]', e);
     res.status(500).json({ error: 'server error' });
   }
 });

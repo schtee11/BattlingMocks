@@ -267,6 +267,10 @@ export const api = {
   createOffseason: (body) => request('/api/offseasons', { method: 'POST', body }),
   updateOffseason: (id, body) => request(`/api/offseasons/${id}`, { method: 'PUT', body }),
   deleteOffseason: (id) => request(`/api/offseasons/${id}`, { method: 'DELETE' }),
+  getOffseasonShare: (id) => request(`/api/offseasons/${id}/share`),
+  shareOffseason: (id, summary) => request(`/api/offseasons/${id}/share`, { method: 'POST', body: { summary } }),
+  unshareOffseason: (id) => request(`/api/offseasons/${id}/share`, { method: 'DELETE' }),
+  getSharedOffseason: (slug) => request(`/api/offseasons/shared/${encodeURIComponent(slug)}`),
   listPredictionMocks: () => request('/api/prediction-mocks'),
   savePredictionMock: (name, picks, draftOrder) =>
     request('/api/prediction-mocks', {
