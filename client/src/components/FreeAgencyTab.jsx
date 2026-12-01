@@ -253,7 +253,7 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters,
         Asking {money(ask.apy)} a year for {ask.years} year{ask.years === 1 ? '' : 's'}.
         {firmness > 0 && <span className="text-bad"> He&apos;s turned down {firmness} lowball{firmness === 1 ? '' : 's'} and is firmer now.</span>}
       </p>
-      <div className="mt-3"><MarketBasis player={e.p} meta={meta} /></div>
+      <div className="mt-3"><MarketBasis player={e.p} meta={meta} ask={ask.apy} /></div>
       <div className="mt-4 grid gap-2 sm:grid-cols-3" role="group" aria-label="Choose an offer">
         {presets.map((p) => {
           const d = previewMove(state, signMove(e, p));

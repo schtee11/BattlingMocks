@@ -63,6 +63,13 @@ describe('trade move', () => {
     expect(after.ledger[1].error).toMatch(/draft class is signed/);
   });
 
+  it('values a player by his market worth when known, not his salary', () => {
+    const cheap = { id: 9, name: 'Breakout WR', pos: 'WR', apy: 1.5 * M, signed: 2024, lastYear: 2028, cap: {} };
+    const plain = playerValue(cheap, 2027, TAGS);
+    const worth = playerValue({ ...cheap, valuation: { apy: 25 * M, age: 25 } }, 2027, TAGS);
+    expect(worth).toBeGreaterThan(plain * 5);
+  });
+
   it('keeps future picks traded in the draft room with the signed class', () => {
     const r = replay(mine, [{ type: 'draft', picks: [{ pick: 8, round: 1, name: 'X', pos: 'WR' }],
       future: { got: [{ year: 2028, round: 1, from: 'DEN' }], gave: [{ year: 2028, round: 3, to: 'CHI' }] } }]);

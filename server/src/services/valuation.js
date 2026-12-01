@@ -156,7 +156,7 @@ function roleBefore(pfr, Y, shares, specialist) {
   const s1 = shares.get(`${pfr}|${Y - 1}`);
   const s2 = shares.get(`${pfr}|${Y - 2}`);
   if (!s1 && !s2) return null; // no snaps in either season: no basis
-  return { role: (2 * pick(Y - 1) + pick(Y - 2)) / 3, last: s1 ? (specialist ? s1.st : s1.share) : 0, games: s1?.games || 0 };
+  return { role: (2 * pick(Y - 1) + pick(Y - 2)) / 3, last: s1 ? (specialist ? s1.st : s1.share) : 0, games: s1?.games || 0, prior: s2 ? (specialist ? s2.st : s2.share) : 0, priorGames: s2?.games || 0 };
 }
 
 const ageIn = (birth, Y) => {
@@ -282,6 +282,7 @@ export function valueAgainst(subject, poolRows, W = WEIGHTS, k = K) {
 // comparables when they point to a starter-level deal and the model below.
 const MIN_PCT = 0.01;
 const SWITCH = 0.035;
+const DEPTH_ROLE = 0.3; // under this share of snaps, a backup
 const feat = (t) => {
   const hp = t.prev != null ? 1 : 0;
   const pr = t.prod ?? 0.5;
@@ -313,13 +314,22 @@ export function fitModels(pool) {
 const predict = (coef, t) => (coef ? Math.exp(feat(t).reduce((a, v, i) => a + v * coef[i], 0)) : null);
 
 // The valuation: comparables (shown either way) and the number to use.
+// First against every deal, minimum contracts included: if his closest
+// comparables signed near the minimum, so does he (depth players, most
+// kickers). Otherwise against real deals: comparables for starter-level
+// prices, the regression for role players.
 export function valuate(subject, pool, models) {
+  const all = valueAgainst(subject, pool);
+  const specialist = SPECIALIST.has(subject.group);
+  if (all?.pct != null && (specialist || (all.pct < 0.008 && subject.role < DEPTH_ROLE))) return { ...all, basis: specialist ? 'comparables' : 'depth' };
   const real = pool.filter((p) => p.pct >= MIN_PCT);
   const v = valueAgainst(subject, real);
   if (!v?.pct) return null;
   const model = predict(models[subject.group], subject);
   const useComps = v.pct >= SWITCH || model == null;
-  return { ...v, pct: useComps ? v.pct : model, basis: useComps ? 'comparables' : 'model' };
+  // The model's number stays inside the middle of the deals shown with it.
+  const inRange = model == null ? null : Math.min(v.spread[1], Math.max(v.spread[0], model));
+  return { ...v, pct: useComps ? v.pct : inRange, basis: useComps ? 'comparables' : 'model' };
 }
 
 // Back-test: value the deals signed in `year` using only earlier deals, and
@@ -330,18 +340,21 @@ export function backtest(rows, idx, ctx, year) {
   const tests = comparablePool(rows, idx, ctx, { from: year, to: year });
   const models = fitModels(pool);
   const errs = [];
+  const allErrs = [];
   const byGroup = {};
   for (const t of tests) {
-    if (t.pct < MIN_PCT) continue; // near-minimum deals: not what users price
     const v = valuate(t, pool, models);
     if (!v?.pct) continue;
     const e = Math.abs(v.pct - t.pct) / t.pct;
+    allErrs.push(e);
+    if (t.pct < MIN_PCT) continue; // headline: real deals (≥1% of the cap)
     errs.push(e);
     (byGroup[t.group] ||= []).push(e);
   }
   const med = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[s.length >> 1] * 1000) / 1000 : null; };
   return {
     year, tested: errs.length, median_error: med(errs),
+    all_deals: { tested: allErrs.length, median_error: med(allErrs), within_25pct: allErrs.length ? Math.round((allErrs.filter((e) => e <= 0.25).length / allErrs.length) * 1000) / 1000 : null },
     within_25pct: errs.length ? Math.round((errs.filter((e) => e <= 0.25).length / errs.length) * 1000) / 1000 : null,
     by_group: Object.fromEntries(Object.entries(byGroup).map(([g, xs]) => [g, { n: xs.length, median_error: med(xs) }])),
   };
@@ -374,6 +387,7 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
     out[p.id] = {
       pct: Math.round(v.pct * 10000) / 10000, basis: v.basis, years: v.years, gtd_share: v.gtdShare, spread: v.spread,
       age, role: Math.round(r.role * 100) / 100, prod: pr != null ? Math.round(pr * 100) / 100 : null, last_share: Math.round(r.last * 100) / 100, last_games: r.games,
+      prior_share: Math.round(r.prior * 100) / 100, prior_games: r.priorGames,
       prev_pct: prev != null ? Math.round(prev * 10000) / 10000 : null,
       comps: v.comps,
     };
@@ -435,5 +449,6 @@ export function withValuations(list, vals, capLimit) {
 // What the valuations rest on, for the UI's "how this is calculated".
 export const valuationMeta = (vals) => (vals ? {
   built_at: vals.built_at, window: vals.window, sources: vals.sources, version: vals.version,
-  backtest: (vals.backtest || []).map(({ year, tested, median_error, within_25pct }) => ({ year, tested, median_error, within_25pct })),
+  snap_seasons: vals.snap_seasons || null,
+  backtest: (vals.backtest || []).map(({ year, tested, median_error, within_25pct, all_deals }) => ({ year, tested, median_error, within_25pct, all_deals: all_deals || null })),
 } : null);

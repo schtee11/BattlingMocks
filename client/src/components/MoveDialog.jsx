@@ -147,7 +147,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
                 How he feels about this offer · he&apos;s asking about {money(askOf(entry).apy)} a year for {askOf(entry).years} year{askOf(entry).years === 1 ? '' : 's'}
               </span>
               <Meter value={warm} />
-              <div className="mt-1"><MarketBasis player={p} meta={state.valuationMeta} /></div>
+              <div className="mt-1"><MarketBasis player={p} meta={state.valuationMeta} ask={askOf(entry).apy} /></div>
               {firm > 0 && <span className="text-[12px] text-bad">He&apos;s turned down {firm} lowball{firm === 1 ? '' : 's'} and is firmer now.</span>}
             </div>
           )}

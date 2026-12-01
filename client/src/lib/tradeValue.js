@@ -15,7 +15,8 @@ import { hash01 } from './freeAgency.js';
 const ELITE = { QB: 1000, DE: 650, WR: 550, CB: 480, OL: 450, DT: 450, TE: 300, LB: 250, S: 250, RB: 220, KP: 30 };
 const HARD_UNDERPAY = -0.25;
 
-const ageOf = (p, season) => (p?.draft?.year ? 22 + (season - p.draft.year) : null);
+// Real age when the valuation has his birth date, else from the draft year.
+const ageOf = (p, season) => (p?.valuation?.age ?? (p?.draft?.year ? 22 + (season - p.draft.year) : null));
 
 function ageFactor(age, group) {
   if (age == null) return 0.8;
@@ -34,7 +35,11 @@ export function playerValue(p, season, tags = {}) {
   const g = tagGroup(p.pos);
   const elite = ELITE[g] ?? 200;
   const top = g ? tags[g] : null;
-  const r = top ? Math.min(1.3, (p.apy || 0) / top) : 0.3;
+  // What he's worth on the market (comparable contracts, snaps, production)
+  // when known, else what he's paid: a breakout player on a cheap deal is
+  // valued as the player he is, not his salary.
+  const worth = p.valuation?.apy ?? p.apy ?? 0;
+  const r = top ? Math.min(1.3, worth / top) : 0.3;
   let v = elite * r ** 1.5;
   const age = ageOf(p, season);
   if (p.draft?.year && p.signed === p.draft.year && p.draft.pick) {

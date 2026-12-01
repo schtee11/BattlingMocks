@@ -37,3 +37,16 @@ test('valuations are priced at the cap limit', () => {
   assert.equal(p.valuation.comps[0].now, 27e6);
   assert.equal(groupOf('LT'), 'OT');
 });
+
+test('backups price off minimum deals; starters off real deals', () => {
+  const mins = Array.from({ length: 12 }, (_, i) => deal(i, { key: `m${i}`, role: 0.1, prod: 0.2, pct: 0.005 }));
+  const starters = Array.from({ length: 12 }, (_, i) => deal(i + 20, { key: `s${i}`, role: 0.85, prod: 0.85, pct: 0.06 }));
+  const pool = [...mins, ...starters];
+  const models = fitModels(pool);
+  const backup = valuate({ key: 'b', group: 'WR', age: 27, role: 0.08, prev: null, prod: 0.2, draft: Math.log(200) }, pool, models);
+  assert.equal(backup.basis, 'depth');
+  assert.ok(backup.pct < 0.01);
+  const starter = valuate({ key: 's', group: 'WR', age: 27, role: 0.85, prev: null, prod: 0.85, draft: Math.log(40) }, pool, models);
+  assert.notEqual(starter.basis, 'depth');
+  assert.ok(starter.pct >= 0.04);
+});
