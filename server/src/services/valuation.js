@@ -65,7 +65,7 @@ export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
       if (y < season - 1) throw e; // the season in progress may not be published yet
     }
   }
-  const STAT_COLS = ['player_id', 'position', 'games', 'passing_epa', 'rushing_epa', 'rushing_yards', 'receiving_yards', 'target_share',
+  const STAT_COLS = ['player_id', 'position', 'games', 'passing_epa', 'rushing_epa', 'receiving_epa', 'rushing_yards', 'receiving_yards', 'target_share',
     'def_tackles_solo', 'def_tackle_assists', 'def_tackles_for_loss', 'def_sacks', 'def_qb_hits', 'def_interceptions', 'def_pass_defended'];
   const stats = {};
   for (let y = first; y <= season - 1; y++) {
@@ -83,11 +83,16 @@ export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
 // position (0 = least, 1 = most). Per team game, so missed games count.
 // Offensive linemen and specialists have no box-score production; for them
 // the model leans on role, pay and draft slot.
+const SKILL_EPA = Number(process.env.SKILL_EPA ?? 1);
 const PROD = {
   QB: (s) => (s.passing_epa || 0) + (s.rushing_epa || 0),
-  RB: (s) => (s.rushing_yards || 0) + (s.receiving_yards || 0),
-  WR: (s) => s.receiving_yards || 0,
-  TE: (s) => s.receiving_yards || 0,
+  // Skill players: EPA (what their plays added to the chance of scoring)
+  // blended with yards (SKILL_EPA = EPA's share; 10 yards ≈ 1 point).
+  // Backs: half EPA, half yards. Rushing EPA runs negative even for great
+  // backs and mostly reflects the line and play calling.
+  RB: (s) => 0.5 * 10 * ((s.rushing_epa || 0) + (s.receiving_epa || 0)) + 0.5 * ((s.rushing_yards || 0) + (s.receiving_yards || 0)),
+  WR: (s) => SKILL_EPA * 10 * (s.receiving_epa || 0) + (1 - SKILL_EPA) * (s.receiving_yards || 0),
+  TE: (s) => SKILL_EPA * 10 * (s.receiving_epa || 0) + (1 - SKILL_EPA) * (s.receiving_yards || 0),
   ED: (s, a) => (a ? (a.prss || 0) + (a.sk || 0) : (s.def_qb_hits || 0) + 2 * (s.def_sacks || 0)),
   IDL: (s, a) => (a ? (a.prss || 0) + (a.sk || 0) : (s.def_qb_hits || 0) + 2 * (s.def_sacks || 0)) + 0.5 * (s.def_tackles_for_loss || 0),
   LB: (s) => (s.def_tackles_solo || 0) + 0.5 * (s.def_tackle_assists || 0) + 2 * (s.def_tackles_for_loss || 0) + 3 * (s.def_sacks || 0) + 2 * (s.def_pass_defended || 0),

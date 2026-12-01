@@ -7,7 +7,7 @@ import { api } from '../lib/api.js';
 // contracts, PFR snap counts, player stats); see server/src/services/valuation.js.
 
 const PROD_LABEL = {
-  QB: 'EPA', RB: 'scrimmage yards', WR: 'receiving yards', TE: 'receiving yards',
+  QB: 'EPA', RB: 'yards and EPA', WR: 'receiving EPA', TE: 'receiving EPA',
   ED: 'pass rush (pressures and sacks)', IDL: 'pass rush and run stops', LB: 'tackles and impact plays',
   CB: 'passes defended and interceptions', S: 'passes defended, interceptions and tackles',
 };

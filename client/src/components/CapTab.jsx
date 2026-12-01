@@ -673,7 +673,7 @@ function NeedsPanel({ needs, custom = false, onOrder }) {
         </p>
       ) : league && (
         <p className="px-4 py-2.5 text-[12px] text-text-muted border-t border-border-subtle">
-          Grades are how each player has played, as a percentile at his position: production (EPA, yards, pressures and sacks, tackles, coverage) and snaps over the last two seasons. Offensive linemen, with no public per-player stats, are graded on snaps and contract. A need is how far his starters fall below the league&apos;s median starter, plus starters leaving in free agency, weighted by where teams have actually invested at each position over the last five offseasons. Disagree? Edit the order.
+          Grades are how each player has played, as a percentile at his position: production (EPA for quarterbacks, backs and receivers; pressures and sacks; tackles; coverage) and snaps over the last two seasons. Offensive linemen, with no public per-player stats, are graded on snaps and contract. A need is how far his starters fall below the league&apos;s median starter, plus starters leaving in free agency, weighted by where teams have actually invested at each position over the last five offseasons. Disagree? Edit the order.
         </p>
       )}
     </Panel>
