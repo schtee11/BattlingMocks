@@ -124,7 +124,24 @@ export function rosterNeeds(state, scouting = []) {
   return out.sort((a, b) => b.score - a.score);
 }
 
-export const needNames = (needs, n = 5) => needs.slice(0, n).map((x) => x.pos);
+// Never list a position the GM marked "not a need".
+export const needNames = (needs, n = 5) => needs.filter((x) => !x.dismissed).slice(0, n).map((x) => x.pos);
+
+// The GM's order over the data's: positions he ranked come first, in his
+// order; the rest follow in the data's order; positions he marked "not a
+// need" go last, flagged. Each keeps its data (score, note, slots).
+export function applyNeedsOrder(needs, order) {
+  if (!order?.top?.length && !order?.off?.length) return needs;
+  const by = new Map(needs.map((n) => [n.pos, n]));
+  const off = new Set(order.off || []);
+  const top = (order.top || []).filter((p) => by.has(p) && !off.has(p));
+  const seen = new Set(top);
+  return [
+    ...top.map((p) => ({ ...by.get(p), custom: true })),
+    ...needs.filter((n) => !seen.has(n.pos) && !off.has(n.pos)),
+    ...needs.filter((n) => off.has(n.pos)).map((n) => ({ ...n, dismissed: true, custom: true })),
+  ];
+}
 
 // ---------------------------------------------------------------------------
 // Fallback without league data: pay against a solid starter's pay (about 45%

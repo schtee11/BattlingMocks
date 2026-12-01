@@ -20,7 +20,8 @@ import { CapTab, capFigures } from '../components/CapTab.jsx';
 import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
 import { SummaryTab } from '../components/SummaryTab.jsx';
 import { OfficeDraft } from './TeamMock.jsx';
-import { needNames, rosterNeeds } from '../lib/teamNeeds.js';
+import { applyNeedsOrder, needNames, rosterNeeds } from '../lib/teamNeeds.js';
+import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
 import { capTotals, replay } from '../lib/offseason.js';
 
 const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
@@ -90,7 +91,9 @@ export default function FrontOffice() {
   const scoutNeeds = useMemo(() => teamNeeds(order, team), [order, team]);
   // One list of needs everywhere: from the live roster against the league
   // (lib/teamNeeds.js) once contracts load; the order's list until then.
-  const liveNeeds = useMemo(() => (off.result?.state ? rosterNeeds(off.result.state, scoutNeeds) : null), [off.result, scoutNeeds]);
+  // The GM's own order, when he has set one, over the data's.
+  const [needsOrder] = useNeedsOrder(String(off.active?.id ?? 'unsaved'));
+  const liveNeeds = useMemo(() => (off.result?.state ? applyNeedsOrder(rosterNeeds(off.result.state, scoutNeeds), needsOrder) : null), [off.result, scoutNeeds, needsOrder]);
   const needs = useMemo(() => (liveNeeds ? needNames(liveNeeds, 6) : scoutNeeds), [liveNeeds, scoutNeeds]);
   const capital = useMemo(() => capitalTable(order), [order]);
   const myCapital = capital.find((c) => c.team === team);
@@ -132,7 +135,7 @@ export default function FrontOffice() {
       id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
       picksIn: st?.picksIn || [], picksOut: st?.picksOut || [], pickOwner: st?.pickOwner || {},
       // Needs from the roster as it stands after the offseason's moves.
-      needs: st ? needNames(rosterNeeds(st, scoutNeeds)) : null,
+      needs: st ? needNames(applyNeedsOrder(rosterNeeds(st, scoutNeeds), needsOrder)) : null,
       season: pre?.season ?? null,
       capSpace: pre ? capTotals(pre).capSpace : null,
       roster: pre ? pre.players.map((p) => ({ name: p.name, pos: p.pos, cap: p.cap[pre.season]?.cap || 0, lastYear: p.lastYear ?? null })) : null,

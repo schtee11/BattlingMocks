@@ -13,7 +13,8 @@ import { playerKey, previewMove } from '../lib/offseason.js';
 import { MarketBasis } from './MarketBasis.jsx';
 import { askOf, buildMarket, interest, interestLabel, negotiate, offerPresets } from '../lib/freeAgency.js';
 import { teamName } from '../lib/teams.js';
-import { rosterNeeds } from '../lib/teamNeeds.js';
+import { applyNeedsOrder, rosterNeeds } from '../lib/teamNeeds.js';
+import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
 import toast from 'react-hot-toast';
 
 // Free agency: every free agent in the league, available until you sign
@@ -49,8 +50,9 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
   const entries = useMemo(() => (pool && season ? buildMarket(pool.players, { season, team, seed }) : []), [pool, season, team, seed]);
   const mine = useMemo(() => new Set((state?.players || []).map(playerKey)), [state]);
   const positions = useMemo(() => ['NEEDS', 'ALL', ...new Set(entries.map((e) => capPos(e.p.pos)))], [entries]);
-  const needs = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
-  const topNeeds = useMemo(() => new Set(needs.slice(0, 3).map((n) => n.pos)), [needs]);
+  const [needsOrder] = useNeedsOrder(seed);
+  const needs = useMemo(() => applyNeedsOrder(rosterNeeds(state, scoutNeeds), needsOrder), [state, scoutNeeds, needsOrder]);
+  const topNeeds = useMemo(() => new Set(needs.filter((n) => !n.dismissed).slice(0, 3).map((n) => n.pos)), [needs]);
   const starters = useMemo(() => new Set(needs.flatMap((n) => n.starters)), [needs]);
   const space = totals?.capSpace ?? 0;
   // Signings in the log, including any an earlier change made unaffordable
@@ -179,7 +181,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
           </Panel>
           <Panel title="Team needs" meta="Updates as you sign">
             <ol className="divide-y divide-[color:var(--border-subtle)]">
-              {needs.slice(0, 5).map((n) => (
+              {needs.filter((n) => !n.dismissed).slice(0, 5).map((n) => (
                 <li key={n.pos}>
                   <button type="button" onClick={() => { setPos(n.pos); setLimit(PAGE); }} className="w-full flex items-center gap-3 px-4 py-2 min-h-[44px] text-left hover:bg-bg-elevated">
                     <PositionBadge position={n.pos} />

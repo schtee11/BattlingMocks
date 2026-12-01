@@ -53,3 +53,19 @@ describe('team needs against the league', () => {
     expect(qb.slots[0]).toMatchObject({ name: 'Top QB', basis: 'rookie', grade: 0.8 });
   });
 });
+
+describe('the GM’s own order', async () => {
+  const { applyNeedsOrder, needNames } = await import('../teamNeeds.js');
+  const data = ['QB', 'RB', 'CB', 'S', 'WR'].map((pos, i) => ({ pos, score: 1 - i / 10, note: `${pos} note` }));
+  it('puts his positions first, keeps the data for the rest, and drops "not a need"', () => {
+    const out = applyNeedsOrder(data, { top: ['CB', 'S'], off: ['RB'] });
+    expect(out.map((n) => n.pos)).toEqual(['CB', 'S', 'QB', 'WR', 'RB']);
+    expect(out[0]).toMatchObject({ custom: true, note: 'CB note' });
+    expect(out[4]).toMatchObject({ dismissed: true });
+    expect(needNames(out, 5)).toEqual(['CB', 'S', 'QB', 'WR']);
+  });
+  it('follows the data with no order, and ignores unknown positions', () => {
+    expect(applyNeedsOrder(data, null)).toBe(data);
+    expect(applyNeedsOrder(data, { top: ['K', 'WR'], off: [] }).map((n) => n.pos)[0]).toBe('WR');
+  });
+});

@@ -12,7 +12,8 @@ import { useFirmness } from '../hooks/useFirmness.js';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
 import { effectivePicks, placeholderDraft, playerKey, previewMove, replay } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
-import { rosterNeeds } from '../lib/teamNeeds.js';
+import { applyNeedsOrder, rosterNeeds } from '../lib/teamNeeds.js';
+import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
 import { capIdeas } from '../lib/capIdeas.js';
 import { situations } from '../lib/contractDesk.js';
 import toast from 'react-hot-toast';
@@ -53,7 +54,9 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   // The team's picks after any trades.
   const picks = useMemo(() => (orderPicks && state ? effectivePicks(orderPicks, state) : orderPicks), [orderPicks, state]);
   const rows = useMemo(() => (state ? sortContracts(state.players, season, sort.key, sort.dir) : []), [state, season, sort]);
-  const needs = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
+  const [needsOrder, setNeedsOrder] = useNeedsOrder(String(off.active?.id ?? 'unsaved'));
+  const dataNeeds = useMemo(() => rosterNeeds(state, scoutNeeds), [state, scoutNeeds]);
+  const needs = useMemo(() => applyNeedsOrder(dataNeeds, needsOrder), [dataNeeds, needsOrder]);
   const spend = useMemo(() => (state ? spendByPosition(state.players, season) : []), [state, season]);
   const starters = useMemo(() => new Set(needs.flatMap((n) => n.starters)), [needs]);
   const ideas = useMemo(() => capIdeas(state, { starters }), [state, starters]);
@@ -192,7 +195,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
         <div className="grid gap-5 content-start min-w-0">
           <IdeasPanel ideas={ideas} space={totals.capSpace} onOpen={(p) => setTarget({ kind: 'player', player: p })}
             onDo={(i) => { off.addMove(i.move); toast.success(`${i.kind === 'release' ? 'Released' : 'Restructured'} ${i.player.name}: ${money(i.gain, { sign: true })} cap space`); }} />
-          <NeedsPanel needs={needs} />
+          <NeedsPanel needs={needs} custom={!!needsOrder} onOrder={setNeedsOrder} />
           <MovesPanel off={off} season={season} />
 
           <Panel title="Cap outlook" meta={cap.cap_limit_source === 'admin' ? 'Projection' : 'OverTheCap projection'}>
@@ -580,11 +583,70 @@ function IdeasPanel({ ideas, space, onDo, onOpen }) {
 // Where the roster is thin, recomputed after every move. Each need opens
 // to its starting spots: each starter's grade against the league's median
 // starter at the position, and why.
-function NeedsPanel({ needs }) {
-  const top = needs.slice(0, 6);
+function NeedsPanel({ needs, custom = false, onOrder }) {
+  const [editing, setEditing] = useState(false);
+  const top = needs.filter((n) => !n.dismissed).slice(0, 6);
   const league = needs[0]?.basis === 'league';
+  const active = needs.filter((n) => !n.dismissed).map((n) => n.pos);
+  const off = needs.filter((n) => n.dismissed).map((n) => n.pos);
+  // Editing pins the whole order, so it holds as the roster changes.
+  const move = (pos, d) => {
+    const i = active.indexOf(pos);
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= active.length) return;
+    const next = [...active];
+    [next[i], next[j]] = [next[j], next[i]];
+    onOrder({ top: next, off });
+  };
+  const dismiss = (pos) => onOrder({ top: active.filter((p) => p !== pos), off: [...off, pos] });
+  const restore = (pos) => onOrder({ top: [...active, pos], off: off.filter((p) => p !== pos) });
+  const meta = custom ? 'Your order' : league ? 'Against the league’s starters · updates with every move' : 'Updates with every move';
+  const actions = (
+    <span className="flex items-center gap-2">
+      {custom && <Button size="xs" variant="ghost" onClick={() => { onOrder(null); setEditing(false); }}>Use the data’s order</Button>}
+      <Button size="xs" variant={editing ? 'primary' : 'outline'} onClick={() => setEditing((v) => !v)} aria-pressed={editing}>{editing ? 'Done' : 'Edit'}</Button>
+    </span>
+  );
+
+  if (editing) {
+    return (
+      <Panel title="Team needs" meta="Set your own order" actions={actions}>
+        <p className="px-4 pt-3 text-[12.5px] text-text-secondary">
+          Your order is used for the draft room&apos;s suggestions, free agency and draft capital. It holds as the roster changes; each position still shows what the data says.
+        </p>
+        <ol className="divide-y divide-[color:var(--border-subtle)] mt-2" aria-label="Your needs, in order">
+          {needs.filter((n) => !n.dismissed).map((n, i, list) => (
+            <li key={n.pos} className="flex items-center gap-2.5 px-4 py-2 min-h-[48px]">
+              <span className="figure text-[16px] w-5 text-text-muted">{i + 1}</span>
+              <PositionBadge position={n.pos} />
+              <span className="flex-1 min-w-0 text-[12px] text-text-muted truncate">{n.note}</span>
+              <span className="flex items-center gap-1 shrink-0">
+                <Button size="xs" variant="outline" onClick={() => move(n.pos, -1)} disabled={i === 0} aria-label={`Move ${n.pos} up`}>↑</Button>
+                <Button size="xs" variant="outline" onClick={() => move(n.pos, 1)} disabled={i === list.length - 1} aria-label={`Move ${n.pos} down`}>↓</Button>
+                <Button size="xs" variant="ghost" onClick={() => dismiss(n.pos)} aria-label={`${n.pos} is not a need`}>Not a need</Button>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {off.length > 0 && (
+          <div className="px-4 py-3 border-t border-border-subtle">
+            <span className="text-[12px] text-text-muted">Not a need:</span>
+            <span className="inline-flex flex-wrap gap-1.5 ml-2 align-middle">
+              {needs.filter((n) => n.dismissed).map((n) => (
+                <button key={n.pos} type="button" onClick={() => restore(n.pos)} aria-label={`Add ${n.pos} back`}
+                  className="inline-flex items-center gap-1 rounded border border-border-subtle hover:border-border-focus px-1.5 h-7 text-[12px]">
+                  <PositionBadge position={n.pos} /> <span className="text-text-muted">Add back</span>
+                </button>
+              ))}
+            </span>
+          </div>
+        )}
+      </Panel>
+    );
+  }
+
   return (
-    <Panel title="Team needs" meta={league ? 'Against the league’s starters · updates with every move' : 'Updates with every move'}>
+    <Panel title="Team needs" meta={meta} actions={actions}>
       <ol className="divide-y divide-[color:var(--border-subtle)]">
         {top.map((n, i) => (
           <li key={n.pos}>
@@ -605,9 +667,13 @@ function NeedsPanel({ needs }) {
           </li>
         ))}
       </ol>
-      {league && (
+      {custom ? (
         <p className="px-4 py-2.5 text-[12px] text-text-muted border-t border-border-subtle">
-          Grades are each player&apos;s market value (comparable contracts, snaps and production) as a percentile at his position. Needs weigh how far starters fall below the league&apos;s median starter by what teams pay at the position.
+          In your order. The bars and notes still show what the data says about each position.{off.length ? ` Not a need: ${off.join(', ')}.` : ''}
+        </p>
+      ) : league && (
+        <p className="px-4 py-2.5 text-[12px] text-text-muted border-t border-border-subtle">
+          Grades are each player&apos;s market value (comparable contracts, snaps and production) as a percentile at his position. Needs weigh how far starters fall below the league&apos;s median starter by what teams pay at the position. Disagree? Edit the order.
         </p>
       )}
     </Panel>
