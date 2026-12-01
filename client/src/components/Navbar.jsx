@@ -23,6 +23,9 @@ export const NAV = [
 
 // Routes that own the bottom of the screen on phones (their own action bars).
 export const HIDE_TABBAR = ['/team-mock', '/draft'];
+// The draft has its own bottom bar on phones, inside the Front Office too.
+export const hidesTabbar = (location) =>
+  HIDE_TABBAR.includes(location.pathname) || (location.pathname === '/office' && new URLSearchParams(location.search).get('tab') === 'draft');
 
 function Icon({ name, className = 'w-5 h-5' }) {
   const p = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -109,10 +112,17 @@ export default function Navbar() {
       navigate('/team-mock', { state: { reset: Date.now() }, replace: true });
     }
   };
-  const showTabbar = !HIDE_TABBAR.includes(location.pathname);
-  // A draft run from an offseason is part of the Front Office.
-  const officeDraft = location.pathname === '/team-mock' && !!location.state?.offseason;
-  const activeFor = (to, isActive) => (officeDraft ? to === '/office' : isActive);
+  const showTabbar = !hidesTabbar(location);
+  // With a franchise chosen, the draft room is the Front Office's Draft tab;
+  // /team-mock stays as the standalone mock draft for everyone else.
+  const [myTeam] = useMyTeam();
+  const officeTab = location.pathname === '/office' ? new URLSearchParams(location.search).get('tab') : null;
+  const destOf = (item) => (item.to === '/team-mock' && myTeam ? '/office?tab=draft' : item.to);
+  const isOn = (item, routerActive) => {
+    if (item.to === '/team-mock') return location.pathname === '/team-mock' || officeTab === 'draft';
+    if (item.to === '/office') return location.pathname === '/office' && officeTab !== 'draft';
+    return routerActive;
+  };
 
   return (
     <>
@@ -126,18 +136,18 @@ export default function Navbar() {
             {NAV.map((item) => (
               <NavLink
                 key={item.to}
-                to={item.to}
+                to={destOf(item)}
                 onClick={item.to === '/team-mock' ? onDraftRoom : undefined}
                 className={({ isActive }) =>
                   `relative h-full flex items-center px-3.5 text-[14.5px] font-semibold font-semi transition-colors ${
-                    activeFor(item.to, isActive) ? 'text-white' : 'text-white/65 hover:text-white'
+                    isOn(item, isActive) ? 'text-white' : 'text-white/65 hover:text-white'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
                     {item.label}
-                    {activeFor(item.to, isActive) && <span className="absolute left-3.5 right-3.5 bottom-0 h-[3px] bg-brand" aria-hidden="true" />}
+                    {isOn(item, isActive) && <span className="absolute left-3.5 right-3.5 bottom-0 h-[3px] bg-brand" aria-hidden="true" />}
                   </>
                 )}
               </NavLink>
@@ -173,10 +183,10 @@ export default function Navbar() {
           {NAV.map((item) => (
             <NavLink
               key={item.to}
-              to={item.to}
+              to={destOf(item)}
               className={({ isActive }) =>
                 `flex flex-col items-center justify-center gap-0.5 h-[58px] text-[11.5px] font-semibold font-semi ${
-                  isActive ? 'text-brand' : 'text-white/65'
+                  isOn(item, isActive) ? 'text-brand' : 'text-white/65'
                 }`
               }
             >

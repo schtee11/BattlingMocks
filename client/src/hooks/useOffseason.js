@@ -97,6 +97,8 @@ export function useOffseason(team, cap, user) {
   const undo = useCallback(() => moves.length && commit(moves.slice(0, -1)), [moves, commit]);
   const removeMove = useCallback((i) => commit(moves.filter((_, k) => k !== i)), [moves, commit]);
   const reset = useCallback(() => commit([]), [commit]);
+  // Signs a draft class, replacing any signed before (a redraft).
+  const signClass = useCallback((m) => commit([...moves.filter((x) => x.type !== 'draft'), { ...m, at: new Date().toISOString() }]), [moves, commit]);
 
   const open = useCallback(async (id) => {
     await flush();
@@ -192,6 +194,6 @@ export function useOffseason(team, cap, user) {
     error,
     signedIn,
     since, acknowledge,
-    addMove, addMoves, undo, removeMove, wouldBreak, reset, open, newSave, rename, remove, ensure,
+    addMove, addMoves, signClass, undo, removeMove, wouldBreak, reset, open, newSave, rename, remove, ensure,
   };
 }

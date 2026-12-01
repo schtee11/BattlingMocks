@@ -19,6 +19,7 @@ import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { CapTab, capFigures } from '../components/CapTab.jsx';
 import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
 import { SummaryTab } from '../components/SummaryTab.jsx';
+import { OfficeDraft } from './TeamMock.jsx';
 import { needNames, rosterNeeds } from '../lib/teamNeeds.js';
 import { capTotals, replay } from '../lib/offseason.js';
 
@@ -33,13 +34,24 @@ export default function FrontOffice() {
   // The offseason is the front office's home; draft capital is a reference
   // view. (?tab=cap is the offseason's old address.)
   const tabParam = params.get('tab');
-  const tab = tabParam === 'capital' ? 'overview' : tabParam === 'fa' ? 'fa' : tabParam === 'summary' ? 'summary' : 'cap';
+  const tab = tabParam === 'capital' ? 'overview' : ['fa', 'summary', 'draft'].includes(tabParam) ? tabParam : 'cap';
   const location = useLocation();
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
   const { user } = useAuth();
   const capData = cap.team === team ? cap.data : null;
   const off = useOffseason(team, capData, user);
+  // The draft runs inside the Front Office. Once started it stays mounted
+  // (hidden on other tabs), so switching tabs mid-draft keeps the picks.
+  // It drafts against the plan as it stood when the draft began.
+  const [draftRun, setDraftRun] = useState(null);
+  useEffect(() => { setDraftRun(null); }, [team]);
+  // Arriving on ?tab=draft (a reload, a link): start the draft once data is in.
+  const startRef = useRef(null);
+  const capReady = cap.team === team && !!cap.data;
+  useEffect(() => {
+    if (tab === 'draft' && !draftRun && capReady && !off.loading) startRef.current?.();
+  }, [tab, draftRun, capReady, off.loading]);
 
   // Back from the draft room with a signed class.
   useEffect(() => {
@@ -107,11 +119,11 @@ export default function FrontOffice() {
   // Picks traded in the open offseason carry into the draft room.
   const draftFor = (save) => {
     if (!save) return null;
-    const st = save.id === off.active?.id ? off.result?.state : null;
+    const st = capData ? replay(capData, save.moves || []).state : null;
     // The roster and cap space before any class is signed (a redraft
     // replaces the old class), so the draft room can show what each pick
     // costs and who's already at each position.
-    const pre = st && capData ? replay(capData, off.moves.filter((m) => m.type !== 'draft')).state : null;
+    const pre = st && capData ? replay(capData, (save.moves || []).filter((m) => m.type !== 'draft')).state : null;
     return {
       id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
       picksIn: st?.picksIn || [], picksOut: st?.picksOut || [], pickOwner: st?.pickOwner || {},
@@ -124,14 +136,24 @@ export default function FrontOffice() {
   };
   // The masthead's draft room link runs for the open offseason if there is
   // one; the offseason's draft step creates one first.
-  const openDraft = () => navigate('/team-mock', { state: { team, offseason: draftFor(off.active) } });
-  const draftFromOffseason = async () => {
-    const save = await off.ensure();
-    if (save) navigate('/team-mock', { state: { team, offseason: draftFor(save) } });
+  const startDraft = async () => {
+    const save = off.active || await off.ensure();
+    if (!save) return;
+    setDraftRun(draftFor({ ...save, moves: save.id === off.active?.id ? off.moves : save.moves }));
+    showTab('draft');
+  };
+  const openDraft = () => (draftRun ? showTab('draft') : startDraft());
+  const draftFromOffseason = openDraft;
+  startRef.current = startDraft;
+  const signClass = async (move) => {
+    await off.signClass(move);
+    setDraftRun(null);
+    showTab('cap');
+    toast.success(`Draft class signed: ${move.picks.length} rookie contract${move.picks.length === 1 ? '' : 's'} added to your cap`, { id: 'signed-class' });
   };
 
   const showTab = (t) => {
-    setParams(t === 'cap' ? {} : { tab: t === 'fa' || t === 'summary' ? t : 'capital' }, { replace: true });
+    setParams(t === 'cap' ? {} : { tab: ['fa', 'summary', 'draft'].includes(t) ? t : 'capital' }, { replace: true });
     window.scrollTo({ top: 0 });
   };
 
@@ -143,9 +165,10 @@ export default function FrontOffice() {
   ];
 
   return (
-    <div className="pb-10">
+    <div className={tab === 'draft' ? 'h-full flex flex-col' : 'pb-10'}>
       <TeamMasthead
         team={team}
+        compact={tab === 'draft'}
         subtitle={`${TEAMS[team].conf} ${TEAMS[team].div}, ${CURRENT_DRAFT_YEAR} offseason`}
         figures={tab !== 'overview' ? capFigures(capData, off.loading ? null : off.result) : draftFigures}
       >
@@ -154,11 +177,18 @@ export default function FrontOffice() {
           { label: 'Free agency', active: tab === 'fa', onClick: () => showTab('fa') },
           { label: 'Summary', active: tab === 'summary', onClick: () => showTab('summary') },
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
-          { label: 'Draft room', onClick: openDraft },
+          { label: 'Draft', active: tab === 'draft', onClick: openDraft },
         ]} />
       </TeamMasthead>
 
-      {tab === 'summary' ? (
+      {draftRun && (
+        <div className={tab === 'draft' ? 'flex-1 min-h-0' : 'hidden'}>
+          <OfficeDraft team={team} offseason={draftRun} onSignClass={signClass} onExit={() => { setDraftRun(null); showTab('cap'); }} />
+        </div>
+      )}
+      {tab === 'draft' ? (
+        !draftRun && <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
+      ) : tab === 'summary' ? (
         <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
       ) : tab === 'fa' ? (
         <FreeAgencyTab cap={capData} off={off} scoutNeeds={needs} onBack={() => showTab('cap')} />

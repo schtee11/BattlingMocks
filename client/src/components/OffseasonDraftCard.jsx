@@ -9,7 +9,7 @@ import { Button } from './ui/Button.jsx';
 
 // Shown when a draft finishes that was started from an offseason: signs the
 // class into that save and goes back to the front office.
-export function OffseasonDraftCard({ team, offseason, myPicks, byId, futureMoves = null }) {
+export function OffseasonDraftCard({ team, offseason, myPicks, byId, futureMoves = null, onSign = null }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [status, setStatus] = useState('idle'); // idle | saving | error
@@ -32,7 +32,10 @@ export function OffseasonDraftCard({ team, offseason, myPicks, byId, futureMoves
       const future = futureMoves && (futureMoves.got.length || futureMoves.gave.length)
         ? { got: futureMoves.got.map(({ year, round, from }) => ({ year, round, from })), gave: futureMoves.gave.map(({ year, round, to }) => ({ year, round, to })) }
         : undefined;
-      await signDraftClass(team, offseason.id, { type: 'draft', picks, ...(future ? { future } : {}) }, !!user);
+      const move = { type: 'draft', picks, ...(future ? { future } : {}) };
+      // In the Front Office's Draft tab, sign into the open plan in place.
+      if (onSign) { await onSign(move); return; }
+      await signDraftClass(team, offseason.id, move, !!user);
       navigate('/office?tab=offseason', { state: { signedClass: picks.length } });
     } catch (e) {
       setStatus('error');
@@ -48,7 +51,7 @@ export function OffseasonDraftCard({ team, offseason, myPicks, byId, futureMoves
         Each of your {picks.length} picks signs a four-year rookie-scale contract. Together they add about {money(firstYear)} in {CURRENT_DRAFT_YEAR} cap numbers.{offseason.capSpace != null && <> That leaves about <b className={offseason.capSpace - firstYear < 0 ? 'text-bad' : 'text-text-primary'}>{offseason.capSpace - firstYear < 0 ? `${money(firstYear - offseason.capSpace)} over the cap` : `${money(offseason.capSpace - firstYear)} of cap space`}</b>.</>}{futureMoves && (futureMoves.got.length + futureMoves.gave.length) > 0 && ' The future picks you traded are saved with it.'} Signing again after a redraft replaces this class.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button onClick={sign} disabled={status === 'saving'}>{status === 'saving' ? 'Signing' : 'Sign the class and return to the offseason'}</Button>
+        <Button onClick={sign} disabled={status === 'saving'}>{status === 'saving' ? 'Signing' : onSign ? 'Sign the class' : 'Sign the class and return to the offseason'}</Button>
         {error && <span className="text-[13px] text-bad" role="alert">{error}</span>}
       </div>
     </section>

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import Navbar, { HIDE_TABBAR } from './components/Navbar.jsx';
+import Navbar, { hidesTabbar } from './components/Navbar.jsx';
 import Home from './pages/Home.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { Skeleton } from './components/ui/Skeleton.jsx';
@@ -43,7 +43,7 @@ export default function App() {
   return (
     <div className="h-full flex flex-col text-text-primary">
       <Navbar />
-      <div className={`flex-1 min-h-0 ${HIDE_TABBAR.includes(location.pathname) ? '' : 'max-md:pb-[calc(58px+env(safe-area-inset-bottom,0px))]'}`}>
+      <div className={`flex-1 min-h-0 ${hidesTabbar(location) ? '' : 'max-md:pb-[calc(58px+env(safe-area-inset-bottom,0px))]'}`}>
       <ErrorBoundary key={location.pathname}>
         <div className="route-fade h-full">
           <Suspense fallback={<RouteLoader />}>
@@ -72,9 +72,6 @@ export default function App() {
       </div>
       <Toaster
         position="top-right"
-        // In a draft run from an offseason, keep toasts off the team bar
-        // (its cap figure and "Back to the offseason" sit top right).
-        containerStyle={location.pathname === '/team-mock' && location.state?.offseason ? { top: 'calc(var(--nav-h) + 62px)' } : undefined}
         // Short default so rapid-fire events (e.g. fast drafting) don't leave
         // a tower of banners covering the Draft/Submit buttons.
         toastOptions={{

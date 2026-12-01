@@ -25,7 +25,6 @@ import { OffseasonDraftCard } from '../components/OffseasonDraftCard.jsx';
 import { OnTheClock } from '../components/OnTheClock.jsx';
 import { classStory, futurePickMoves, pickAdvice, pickReaction, slotCost } from '../lib/draftAdvice.js';
 import { ClassStory } from '../components/ClassStory.jsx';
-import { OffseasonDraftBar } from '../components/OffseasonDraftBar.jsx';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import {
   buildFutureOwnership,
@@ -1107,6 +1106,7 @@ function ResultsView({
   isGuest,
   offseason = null,
   futureMoves = null,
+  onSignClass = null,
 }) {
   const [title, setTitle] = useState(
     `${team} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
@@ -1198,7 +1198,7 @@ function ResultsView({
         </div>
 
         {offseason && (
-          <OffseasonDraftCard team={team} offseason={offseason} myPicks={myPicksOnly} byId={byId} futureMoves={futureMoves} />
+          <OffseasonDraftCard team={team} offseason={offseason} myPicks={myPicksOnly} byId={byId} futureMoves={futureMoves} onSign={onSignClass} />
         )}
 
         {/* ── Save / Share card ── */}
@@ -1505,7 +1505,7 @@ const PHASE_DONE = 'done';
 const SPEED_STEPS = [2500, 1500, 800, 400, 150, 0];
 const SPEED_LABELS = ['Slowest', 'Slower', 'Slow', 'Normal', 'Fast', 'Instant'];
 
-function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offseason = null }) {
+function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offseason = null, embedded = false, onSignClass = null }) {
   const { user } = useAuth();
   const nav = useNavigate();
 
@@ -2381,6 +2381,11 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
       (s) => s.team === team && !madeUserPickNumbers.has(s.pick_number)
     );
 
+    // Inside the Front Office the masthead already wears the team's colors,
+    // so the banner sits on the page ground with a team-color edge instead.
+    const bannerStyle = (abbr) => (embedded
+      ? { ...teamTheme(abbr), background: 'transparent', color: 'var(--text-primary)', '--team-ink': 'var(--text-primary)', boxShadow: `inset 4px 0 0 ${TEAMS[abbr]?.primary || 'transparent'}`, borderBottom: '1px solid var(--border-subtle)' }
+      : { ...teamTheme(abbr), background: 'var(--team)', color: 'var(--team-ink)', boxShadow: 'inset 0 -4px 0 var(--team-stripe)' });
     // Pick chips sit on team color, so they take the team's ink.
     const pickPillStyle = {
       backgroundColor: 'color-mix(in srgb, var(--team-ink) 14%, transparent)',
@@ -2391,7 +2396,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
       return (
         <div
           className={`${compact ? 'px-3 py-2.5' : 'px-5 py-4'} flex items-center gap-4 flex-wrap`}
-          style={{ ...teamTheme(team), background: 'var(--team)', color: 'var(--team-ink)', boxShadow: 'inset 0 -4px 0 var(--team-stripe)' }}
+          style={bannerStyle(team)}
         >
           <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={team} size={compact ? 'sm' : 'md'} /></span>
           <div className="flex-1 min-w-0">
@@ -2464,7 +2469,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
     return (
       <div
         className={`${compact ? 'px-3 py-2.5' : 'px-5 py-4'} flex items-center gap-4 transition-colors duration-300`}
-        style={{ ...teamTheme(slot?.team), background: 'var(--team)', color: 'var(--team-ink)', boxShadow: 'inset 0 -4px 0 var(--team-stripe)' }}
+        style={bannerStyle(slot?.team)}
       >
         <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={slot?.team} size={compact ? 'sm' : 'md'} /></span>
         <div className="flex-1 min-w-0">
@@ -2643,7 +2648,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
   if (phase === PHASE_DONE) {
     return (
       <div
-        className="fixed inset-0 top-[var(--nav-h)] z-20 bg-bg-deep overscroll-contain"
+        className={embedded ? 'h-full bg-bg-deep overscroll-contain' : 'fixed inset-0 top-[var(--nav-h)] z-20 bg-bg-deep overscroll-contain'}
         style={{
           // Use scroll (not auto) so Chrome doesn't toggle scrollability on
           // re-renders and snap back to the top. Also force smooth scrolling
@@ -2652,17 +2657,6 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
           WebkitOverflowScrolling: 'touch',
         }}
       >
-      {offseason && (
-        <div className="sticky top-0 z-10">
-          <OffseasonDraftBar
-            team={team}
-            offseason={offseason}
-            picksMade={myPicks.length}
-            signed={myPicks.reduce((a, p) => a + (slotCost(p, draftSeason, offseason.capLimit)?.firstYear || 0), 0)}
-            inProgress
-          />
-        </div>
-      )}
       <ResultsView
         team={team}
         picks={picks}
@@ -2680,6 +2674,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
         isGuest={!user}
         offseason={offseason}
         futureMoves={futurePickMoves(futureStart, futureOwnership, team)}
+        onSignClass={onSignClass}
       />
       {/* Generous bottom padding so Chrome keeps the scroll container tall
           even during re-renders when data URLs load and content height
@@ -2692,15 +2687,6 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
 
   return (
     <div className="flex flex-col h-full">
-      {offseason && (
-        <OffseasonDraftBar
-          team={team}
-          offseason={offseason}
-          picksMade={myPicks.length}
-          signed={myPicks.reduce((a, p) => a + (slotCost(p, draftSeason, offseason.capLimit)?.firstYear || 0), 0)}
-          inProgress={phase !== PHASE_READY}
-        />
-      )}
       {/* ── Desktop ── */}
       <div className="hidden md:flex flex-1 overflow-hidden gap-0">
         {/* Left: My picks + Draft history */}
@@ -3481,6 +3467,35 @@ function SavedMocksList({ mocks, onOpen, onDelete, onNew }) {
 }
 
 // ─── Page Shell ───────────────────────────────────────────────────────────────
+// The draft room inside the Front Office: the offseason's draft, run in
+// place under the team's masthead. Loads its own board and order; signing
+// the class goes through onSignClass instead of leaving the page.
+export function OfficeDraft({ team, offseason, onSignClass, onExit }) {
+  const [players, setPlayers] = useState(null);
+  const [draftOrder, setDraftOrder] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all([api.getPlayers(), api.getDraftOrderAll({ fresh: true }), loadAlgoConfig(), loadTeamRosterScores()])
+      .then(([pl, order]) => { if (live) { setPlayers(pl); setDraftOrder(order); } })
+      .catch((e) => { if (live) { setPlayers([]); setDraftOrder([]); toast.error(`Couldn't load draft data: ${e?.message || 'unknown error'}`); } });
+    return () => { live = false; };
+  }, []);
+  const order = useMemo(() => {
+    if (!draftOrder) return null;
+    const traded = applyPickTrades(draftOrder, team, offseason.picksIn || [], offseason.picksOut || [], offseason.pickOwner || {});
+    const needs = offseason.needs;
+    return needs?.length ? traded.map((r) => (r.team === team ? { ...r, team_needs: needs } : r)) : traded;
+  }, [draftOrder, team, offseason]);
+  if (!players || !order) {
+    return <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 py-6 space-y-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64" /></div>;
+  }
+  return (
+    <div className="h-full flex flex-col" style={{ overflow: 'hidden' }}>
+      <DraftSimulator team={team} players={players} draftOrder={order} onSaved={() => {}} onChangeTeam={onExit} offseason={offseason} embedded onSignClass={onSignClass} />
+    </div>
+  );
+}
+
 export default function TeamMock() {
   usePageMeta({
     title: '7-Round NFL Mock Draft Simulator with Trades — Team Mock',

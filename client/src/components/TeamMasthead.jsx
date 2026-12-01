@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { TEAMS, teamTheme } from '../lib/teams.js';
 import { TeamLogo } from './ui/TeamLogo.jsx';
 
@@ -6,9 +7,31 @@ import { TeamLogo } from './ui/TeamLogo.jsx';
 // the offseason at the right and the team's secondary color as a sleeve
 // stripe along the bottom edge. `figures` re-key on value so a change plays
 // the one authored motion (figure-in).
-export function TeamMasthead({ team, subtitle, figures = [], children }) {
+export function TeamMasthead({ team, subtitle, figures = [], compact = false, children }) {
   const t = TEAMS[team];
   if (!t) return null;
+  // Compact: one slim row (logo, name, the first figures) above the tabs, so
+  // a full-height workspace like the draft room keeps the screen.
+  if (compact) {
+    return (
+      <section className="relative shrink-0" style={{ ...teamTheme(team), background: 'var(--team)', color: 'var(--team-ink)' }}>
+        <div className="max-w-[1680px] mx-auto px-3 sm:px-6 pt-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="logo-plate w-8 h-8 shrink-0"><TeamLogo abbr={team} size="sm" /></span>
+            <h1 className="font-cond font-extrabold uppercase leading-none text-[20px] sm:text-[24px] truncate flex-1 min-w-0">{t.city} {t.name}</h1>
+            {figures.slice(0, 2).map((f, i) => (
+              <div key={f.label} className={`shrink-0 text-right ${i > 0 ? 'hidden sm:block' : ''}`}>
+                <div className="figure text-[18px] sm:text-[20px] leading-none whitespace-nowrap">{f.value}</div>
+                <div className="text-[11px] opacity-85 font-semi mt-0.5 whitespace-nowrap">{f.label}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2">{children}</div>
+        </div>
+        <div aria-hidden="true" className="h-[3px]" style={{ background: 'var(--team-stripe)' }} />
+      </section>
+    );
+  }
   return (
     <section
       className="relative"
@@ -50,8 +73,17 @@ export function TeamMasthead({ team, subtitle, figures = [], children }) {
 // Tabs that sit on the masthead's bottom edge. The active tab takes the page
 // ground so it reads as the open folder.
 export function MastheadTabs({ tabs }) {
+  const ref = useRef(null);
+  const active = tabs.findIndex((t) => t.active);
+  useEffect(() => {
+    const nav = ref.current;
+    const el = nav?.querySelector('[aria-current="page"]');
+    if (!nav || !el) return;
+    const left = el.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + el.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollTo({ left: left - 12 });
+  }, [active]);
   return (
-    <nav className="flex gap-1 -mb-px overflow-x-auto" aria-label="Front office sections">
+    <nav ref={ref} className="flex gap-1 -mb-px overflow-x-auto" aria-label="Front office sections">
       {tabs.map((tab) => (
         <button
           key={tab.label}
