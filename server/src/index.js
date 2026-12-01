@@ -1,4 +1,5 @@
 import express from 'express';
+import { startRefreshSchedule } from './services/refresh.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
@@ -175,6 +176,8 @@ app.use((err, _req, res, _next) => {
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
+  // Weekly contracts + valuations refresh (services/refresh.js).
+  startRefreshSchedule();
   console.log(`[server] ══════════════════════════════════════════`);
   console.log(`[server] listening on :${PORT}`);
   console.log(`[server] started at ${BUILD_STAMP.started_at}`);

@@ -1,4 +1,4 @@
-import { buildValuations, fetchMarketInputs, invalidateValuations, valuationMeta } from '../../services/valuation.js';
+import { lastRefreshes, refreshData } from '../../services/refresh.js';
 import { Router } from 'express';
 import { pool } from '../../db/pool.js';
 import { adminAuth } from '../../middleware/adminAuth.js';
@@ -270,45 +270,17 @@ router.post('/sync/poll-stop', (_req, res) => {
 router.post('/sync/contracts', async (req, res) => {
   const season = parseInt(req.query.year, 10) || CURRENT_DRAFT_YEAR;
   try {
-    const rows = await fetchContractRows();
-    const data = buildContractsFile(rows, { season });
-    const teams = new Set(data.players.map((p) => p.team)).size;
-    const summary = {
-      season,
-      contracts: data.players.length,
-      teams,
-      estimated: data.players.filter((p) => p.est).length,
-      pending_free_agents: data.pending_free_agents.length,
-      otc_cap_projection: data.otc_cap_projection,
-      unmatched_teams: data.unmatched_teams,
-    };
-    if (teams < 32 || data.players.length < 900) {
-      return res.status(422).json({ error: 'contract data looks incomplete; not stored', ...summary });
-    }
-    if (req.query.dry !== '1') {
-      await pool.query('INSERT INTO contract_snapshots (season, data) VALUES ($1, $2)', [season, data]);
-      await pool.query('DELETE FROM contract_snapshots WHERE season = $1 AND id NOT IN (SELECT id FROM contract_snapshots WHERE season = $1 ORDER BY fetched_at DESC LIMIT 3)', [season]);
-      invalidateContracts();
-    }
-    // Rebuild market valuations from the same contracts plus snap counts and
-    // production. A failure here doesn't undo the contracts refresh.
-    try {
-      const vals = buildValuations(rows, await fetchMarketInputs(season), data, { season });
-      summary.valuations = { players: Object.keys(vals.players).length, backtest: valuationMeta(vals).backtest };
-      if (req.query.dry !== '1') {
-        await pool.query('INSERT INTO valuation_snapshots (season, data) VALUES ($1, $2)', [season, vals]);
-        await pool.query('DELETE FROM valuation_snapshots WHERE season = $1 AND id NOT IN (SELECT id FROM valuation_snapshots WHERE season = $1 ORDER BY built_at DESC LIMIT 3)', [season]);
-        invalidateValuations();
-      }
-    } catch (e) {
-      console.error('[sync/contracts] valuations', e);
-      summary.valuations = { error: e.message };
-    }
+    const summary = await refreshData({ season, dry: req.query.dry === '1' });
     res.json({ stored: req.query.dry !== '1', ...summary });
   } catch (e) {
     console.error('[sync/contracts]', e);
-    res.status(500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message, ...(e.summary || {}) });
   }
+});
+
+// GET /api/admin/sync/refreshes — the scheduled data refreshes, newest first.
+router.get('/sync/refreshes', async (_req, res) => {
+  try { res.json(await lastRefreshes(10)); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // GET/PUT /api/admin/cap-settings — the admin's salary cap projection for a

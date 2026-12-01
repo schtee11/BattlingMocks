@@ -459,6 +459,15 @@ CREATE TABLE IF NOT EXISTS valuation_snapshots (
   data JSONB NOT NULL,
   built_at TIMESTAMPTZ DEFAULT NOW()
 );
+-- Scheduled data refreshes (contracts and valuations), one row per run.
+CREATE TABLE IF NOT EXISTS data_refreshes (
+  id SERIAL PRIMARY KEY,
+  season INTEGER NOT NULL,
+  started_at TIMESTAMPTZ DEFAULT NOW(),
+  finished_at TIMESTAMPTZ,
+  ok BOOLEAN,
+  summary JSONB
+);
 -- Shared offseason summaries: one public link per save, holding a fixed
 -- summary (computed in the client) so it reads the same after data updates.
 -- Deleting the save takes the link down with it.

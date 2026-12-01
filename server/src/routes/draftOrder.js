@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { pool } from '../db/pool.js';
 import { CURRENT_DRAFT_YEAR, NEXT_DRAFT_YEAR } from '../config.js';
+import { leagueNeeds } from '../services/leagueNeeds.js';
 
 const router = Router();
 
@@ -56,6 +57,15 @@ router.get('/', async (req, res) => {
     ORDER BY d.pick_number
   `;
   const { rows } = await pool.query(sql, params);
+  // Each team's needs from the live model (performance against the league,
+  // the same one the front office shows); the stored list only if the model
+  // has no data yet.
+  try {
+    const live = await leagueNeeds(CURRENT_DRAFT_YEAR);
+    if (live) for (const r of rows) if (live[r.team]?.length) r.team_needs = live[r.team];
+  } catch (e) {
+    console.warn('[draft-order] live needs unavailable:', e.message);
+  }
 
   if (roundParam === 'all') {
     // Shorter TTL for the full list — admin sync of R2-R7 needs to show up

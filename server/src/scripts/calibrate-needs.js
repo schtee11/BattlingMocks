@@ -3,8 +3,7 @@
 // For each offseason, rebuild every roster as it stood before that offseason
 // (each player's latest deal signed by the year before, with that season on
 // it), value the players with only the data available then, and compute
-// each team's needs (client/src/lib/teamNeeds.js, the same code the app
-// runs). Then compare with where teams invested that offseason: their
+// each team's needs (shared/teamNeeds.js, the same code the app runs). Then compare with where teams invested that offseason: their
 // picks in rounds 1-2 and outside free agents signed at 3%+ of the cap.
 //
 // Fits starting spots per position and position weights on the training
@@ -16,7 +15,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { fetchContractRows, teamIdFromOtc } from '../services/contracts.js';
 import { buildValuations, calibrationPath, fetchMarketInputs, groupOf, leagueBenchmarks, STARTERS } from '../services/valuation.js';
-import { rosterNeeds } from '../../../client/src/lib/teamNeeds.js';
+import { rosterNeeds } from '../shared/teamNeeds.js';
 
 const TRAIN = [2021, 2022, 2023, 2024, 2025];
 const HOLDOUT = 2026;
