@@ -58,6 +58,7 @@ function TeamSwitcher() {
   const location = useLocation();
 
   useEffect(() => { setOpen(false); }, [location.pathname]);
+  const inOffice = location.pathname === '/office' && !!team;
   useEffect(() => {
     if (!open) return;
     const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
@@ -76,11 +77,18 @@ function TeamSwitcher() {
         aria-expanded={open}
         className="flex items-center gap-2 h-9 pl-1.5 pr-2 rounded-md text-white/90 hover:bg-white/10"
       >
-        {team ? <span className="logo-plate w-7 h-7"><TeamLogo abbr={team} size="xs" /></span> : (
-          <span className="w-7 h-7 rounded-full border border-dashed border-white/40" aria-hidden="true" />
+        {inOffice ? (
+          // The Front Office masthead already shows the team: no second logo or name.
+          <span className="text-[14px] font-semibold font-semi pl-1">Change team</span>
+        ) : (
+          <>
+            {team ? <span className="logo-plate w-7 h-7"><TeamLogo abbr={team} size="xs" /></span> : (
+              <span className="w-7 h-7 rounded-full border border-dashed border-white/40" aria-hidden="true" />
+            )}
+            <span className="text-[14px] font-semibold font-semi hidden sm:inline">{team ? TEAMS[team].name : 'Choose team'}</span>
+            <span className="text-[14px] font-semibold font-semi sm:hidden">{team || 'Team'}</span>
+          </>
         )}
-        <span className="text-[14px] font-semibold font-semi hidden sm:inline">{team ? TEAMS[team].name : 'Choose team'}</span>
-        <span className="text-[14px] font-semibold font-semi sm:hidden">{team || 'Team'}</span>
         <Icon name="chevron" className="w-4 h-4 opacity-70" />
       </button>
       {open && (

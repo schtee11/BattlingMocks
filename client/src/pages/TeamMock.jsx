@@ -2407,7 +2407,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
           {!embedded && <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={team} size={compact ? 'sm' : 'md'} /></span>}
           <div className="flex-1 min-w-0">
             <div className="text-[13px] font-semibold font-semi opacity-85">
-              Drafting for{offseason ? ` ${offseason.name}: your picks sign rookie contracts on its cap` : ''}
+              {embedded ? 'Your picks sign rookie contracts on this plan’s cap' : `Drafting for${offseason ? ` ${offseason.name}: your picks sign rookie contracts on its cap` : ''}`}
             </div>
             <div className="flex items-center gap-2 flex-wrap mt-0.5">
               {!embedded && (
@@ -2960,12 +2960,12 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
             <div className="px-3 py-3 space-y-3">
               {/* Team identity row */}
               <div className="flex items-center gap-2.5">
-                <TeamLogo abbr={team} size="sm" />
+                {!embedded && <TeamLogo abbr={team} size="sm" />}
                 <div className="flex-1 min-w-0">
-                  <div className="font-display text-xs font-semibold text-text-muted">Drafting for</div>
+                  <div className="font-display text-xs font-semibold text-text-muted">{embedded ? 'Your picks sign rookie contracts on this plan’s cap' : 'Drafting for'}</div>
                   <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                     <span className="font-display font-bold text-[14px] text-text-primary shrink-0">
-                      {team}, {userSlotCount} picks
+                      {embedded ? `${userSlotCount} picks` : `${team}, ${userSlotCount} picks`}
                     </span>
                     {liveOrder
                       .filter((s) => s.team === team)
