@@ -163,7 +163,7 @@ export default function FrontOffice() {
       ) : tab === 'fa' ? (
         <FreeAgencyTab cap={capData} off={off} scoutNeeds={needs} onBack={() => showTab('cap')} />
       ) : tab === 'cap' ? (
-        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={needs} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} />
+        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={needs} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} onSummary={() => showTab('summary')} />
       ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel

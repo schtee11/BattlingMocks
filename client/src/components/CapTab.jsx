@@ -39,7 +39,7 @@ const COLUMNS = [
   { key: 'through', label: 'Signed through', num: true, hide: 'hidden sm:table-cell' },
 ];
 
-export function CapTab({ cap, error, off, picks: orderPicks = null, order = null, scoutNeeds = [], onDraft, onFreeAgency }) {
+export function CapTab({ cap, error, off, picks: orderPicks = null, order = null, scoutNeeds = [], onDraft, onFreeAgency, onSummary }) {
   const [sort, setSort] = useState({ key: 'cap', dir: 'desc' });
   const [target, setTarget] = useState(null);
   const [showAllFA, setShowAllFA] = useState(false);
@@ -101,7 +101,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
           <OffseasonBar off={off} />
           <SinceBanner since={off.since} onDone={off.acknowledge} />
           <CapPulse off={off} cap={cap} totals={totals} classCost={classCost} />
-          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} />
+          <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} onSummary={onSummary} />
         </>
       ) : (
         <StartOffseason off={off} season={season} state={state} totals={totals} classCost={classCost} />
@@ -318,7 +318,7 @@ function futureText(f) {
   return got + gave;
 }
 
-function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft, onTrade, canTrade, onFreeAgency }) {
+function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft, onTrade, canTrade, onFreeAgency, onSummary }) {
   const [busy, setBusy] = useState(false);
   const done = (off.result?.ledger || []).filter((l) => !l.error).map((l) => l.move.type);
   const kept = done.filter((t) => t === 'resign' || t === 'tag').length;
@@ -394,6 +394,14 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
           </li>
         ))}
       </ol>
+      {onSummary && done.some((t) => t !== 'fa_day') && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border-subtle bg-panel px-4 py-3">
+          <p className="flex-1 min-w-[220px] text-[14px] text-text-secondary">
+            <b className="text-text-primary">Share your offseason.</b> See every move, the class and where the cap ends up on one page, then copy it or share a link.
+          </p>
+          <Button size="sm" variant="secondary" onClick={onSummary}>See the summary</Button>
+        </div>
+      )}
     </div>
   );
 }

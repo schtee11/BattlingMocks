@@ -6,6 +6,7 @@ import { pool } from '../db/pool.js';
 import { CURRENT_DRAFT_YEAR } from '../config.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
+import { renderShareCard } from '../lib/shareCard.js';
 
 // Offseason saves (GM Desk Phase 2). The server stores each save's move log
 // as-is; the cap math runs in the client by replaying the log over the
@@ -191,6 +192,31 @@ router.get('/shared/:slug', slugParam, async (req, res) => {
     res.json(rows[0]);
   } catch (e) {
     console.error('[offseasons:shared]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// GET /api/offseasons/shared/:slug/card.png — the link's preview image.
+// Cached per slug and version; an updated link gets a new image.
+const cards = new Map(); // `${slug}:${updated_at}` → PNG buffer
+const cardLimit = rateLimit({ windowMs: 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'too many requests' } });
+router.get('/shared/:slug/card.png', cardLimit, slugParam, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT summary, updated_at FROM offseason_shares WHERE slug = $1', [req.params.slug]);
+    if (!rows[0]) return res.status(404).json({ error: 'not found' });
+    const k = `${req.params.slug}:${new Date(rows[0].updated_at).getTime()}`;
+    let png = cards.get(k);
+    if (!png) {
+      png = await renderShareCard(rows[0].summary);
+      cards.set(k, png);
+      if (cards.size > 200) cards.delete(cards.keys().next().value);
+    }
+    res.set('Content-Type', 'image/png');
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.send(png);
+  } catch (e) {
+    console.error('[offseasons:card]', e);
     res.status(500).json({ error: 'server error' });
   }
 });

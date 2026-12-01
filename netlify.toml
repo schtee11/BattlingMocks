@@ -2,6 +2,8 @@
   base = "client"
   command = "npm run build"
   publish = "dist"
+  # Relative to base: /o/:slug gets the shared plan's own meta tags.
+  edge_functions = "netlify/edge-functions"
 
 [build.environment]
   NODE_VERSION = "20"
