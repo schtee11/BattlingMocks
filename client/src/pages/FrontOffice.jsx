@@ -175,9 +175,10 @@ export default function FrontOffice() {
         <MastheadTabs tabs={[
           { label: 'Offseason', active: tab === 'cap', onClick: () => showTab('cap') },
           { label: 'Free agency', active: tab === 'fa', onClick: () => showTab('fa') },
-          { label: 'Summary', active: tab === 'summary', onClick: () => showTab('summary') },
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
           { label: 'Draft', active: tab === 'draft', onClick: openDraft },
+          // Last: you summarize once the moves are made.
+          { label: 'Summary', active: tab === 'summary', onClick: () => showTab('summary') },
         ]} />
       </TeamMasthead>
 
