@@ -73,9 +73,9 @@ export default function FrontOffice() {
     return () => { live = false; };
   }, []);
 
-  // Contracts load when the cap tab first opens for this team.
+  // Contracts load for every tab: draft capital reads the same live needs.
   useEffect(() => {
-    if (tab === 'overview' || !team || capRequested.current === team) return;
+    if (!team || capRequested.current === team) return;
     capRequested.current = team;
     api.getTeamCap(team)
       .then((d) => capRequested.current === team && setCap({ team, data: d, error: null }))
@@ -87,7 +87,11 @@ export default function FrontOffice() {
   }, [tab, team]);
 
   const picks = useMemo(() => teamPicks(order, team), [order, team]);
-  const needs = useMemo(() => teamNeeds(order, team), [order, team]);
+  const scoutNeeds = useMemo(() => teamNeeds(order, team), [order, team]);
+  // One list of needs everywhere: from the live roster against the league
+  // (lib/teamNeeds.js) once contracts load; the order's list until then.
+  const liveNeeds = useMemo(() => (off.result?.state ? rosterNeeds(off.result.state, scoutNeeds) : null), [off.result, scoutNeeds]);
+  const needs = useMemo(() => (liveNeeds ? needNames(liveNeeds, 6) : scoutNeeds), [liveNeeds, scoutNeeds]);
   const capital = useMemo(() => capitalTable(order), [order]);
   const myCapital = capital.find((c) => c.team === team);
   const supply = useMemo(() => supplyByPosition(players), [players]);
@@ -128,7 +132,7 @@ export default function FrontOffice() {
       id: save.id, name: save.name, team, capLimit: capData?.cap_limit ?? null,
       picksIn: st?.picksIn || [], picksOut: st?.picksOut || [], pickOwner: st?.pickOwner || {},
       // Needs from the roster as it stands after the offseason's moves.
-      needs: st ? needNames(rosterNeeds(st, needs)) : null,
+      needs: st ? needNames(rosterNeeds(st, scoutNeeds)) : null,
       season: pre?.season ?? null,
       capSpace: pre ? capTotals(pre).capSpace : null,
       roster: pre ? pre.players.map((p) => ({ name: p.name, pos: p.pos, cap: p.cap[pre.season]?.cap || 0, lastYear: p.lastYear ?? null })) : null,
@@ -192,9 +196,9 @@ export default function FrontOffice() {
       ) : tab === 'summary' ? (
         <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
       ) : tab === 'fa' ? (
-        <FreeAgencyTab cap={capData} off={off} scoutNeeds={needs} onBack={() => showTab('cap')} />
+        <FreeAgencyTab cap={capData} off={off} scoutNeeds={scoutNeeds} onBack={() => showTab('cap')} />
       ) : tab === 'cap' ? (
-        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={needs} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} onSummary={() => showTab('summary')} />
+        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={scoutNeeds} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} onSummary={() => showTab('summary')} />
       ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel

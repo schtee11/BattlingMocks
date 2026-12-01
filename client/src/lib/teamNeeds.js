@@ -1,20 +1,137 @@
-// Team needs from the live offseason roster.
+// Team needs from the live offseason roster, measured against the league.
 //
-// Each position has a number of starting spots. The players under contract
-// for the season fill them best first, and each spot is rated 0..1: pay
-// against a solid starter's pay at the position (about 45% of the franchise
-// tag figure), rookie-deal players by where they were drafted, everyone
-// discounted past 30. A position's need is how far its spots fall short,
-// plus a little for starters whose deals end after this season, plus the
-// scouting needs list as a tiebreaker. Because it reads the offseason
-// state, needs move with every signing, release, trade and draft pick.
+// Every player gets a grade (0..1): his market value (from comparable
+// contracts, snaps and production; server/src/services/valuation.js) as a
+// percentile among everyone at his position. Rookies drafted in this
+// offseason are graded by what last year's picks at that range looked like
+// as rookies. Each position's starters are its best-graded players under
+// contract next season, and each is compared with the league's median
+// starter at the position (the grades of every team's snap leaders).
+//
+// A position's need: how far its starters fall short of that median (an
+// empty spot counts as fully short), plus a little for starters whose deals
+// end after next season and for no capable backup, weighted by what teams
+// pay starters at the position. Every need carries its slots and a
+// plain-English reason. Because it reads the offseason state, needs move
+// with every signing, release, trade and draft pick.
+//
+// Without league data (an old cached cap response) it falls back to the
+// earlier pay-and-draft-round estimate, labeled as such.
 import { capPos } from './cap.js';
 
 export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OT: 2, IOL: 3, EDGE: 2, DT: 2, LB: 2, CB: 3, S: 2 };
+const LEAGUE_KEY = { EDGE: 'ED', DT: 'IDL' };
+const lk = (g) => LEAGUE_KEY[g] || g;
+const NAMES = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'tackle', IOL: 'interior lineman', EDGE: 'edge rusher', DT: 'interior D-lineman', LB: 'linebacker', CB: 'corner', S: 'safety' };
+const PLURAL = { QB: 'QBs', RB: 'RBs', WR: 'WRs', TE: 'TEs', OT: 'tackles', IOL: 'interior linemen', EDGE: 'edge rushers', DT: 'interior D-linemen', LB: 'linebackers', CB: 'corners', S: 'safeties' };
+const EXPIRING = 0.15; // an expiring starter, scaled by how far below the median starter he is
+const EXPIRING_GOOD = 0.02; // even a good starter's expiring deal is something to handle
+const THIN = 0.05; // weight for no capable backup
+
+export function gradeFromPct(league, g, pct) {
+  const q = league?.quantiles?.[lk(g)];
+  if (!q || pct == null) return null;
+  let i = 0;
+  while (i < 20 && q[i + 1] <= pct) i++;
+  const lo = q[i]; const hi = q[Math.min(20, i + 1)];
+  const frac = hi > lo ? Math.min(1, Math.max(0, (pct - lo) / (hi - lo))) : 0;
+  return Math.min(1, (i + frac) / 20);
+}
+
+const rookieGrade = (league, pick) => {
+  const r = (league?.rookies || []).find((b) => pick <= b.maxPick);
+  return r?.grade ?? 0.05;
+};
+
+// Grade and its basis, for one player in group g. Last year's rookies get
+// the better of their market grade (one partial season) and their draft slot.
+export function playerGrade(p, g, league, season) {
+  if (p.rookie && p.pick) return { grade: rookieGrade(league, p.pick), basis: 'rookie' };
+  const pct = p.valuation?.pct;
+  const market = pct != null ? gradeFromPct(league, g, pct) : null;
+  const lastClass = p.draft?.year === season - 1 && p.draft?.pick;
+  if (lastClass) {
+    const slot = rookieGrade(league, p.draft.pick);
+    if (market == null || slot > market) return { grade: slot, basis: 'second-year', pick: p.draft.pick };
+  }
+  if (market != null) return { grade: market, basis: 'market' };
+  // Under contract with no recent snaps on record.
+  return { grade: 0.05, basis: 'none' };
+}
+
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+const pctile = (x) => `${ordinal(Math.round(x * 100))} percentile`;
+
+// state: offseason state. scouting: the server's needs list (fallback only).
+export function rosterNeeds(state, scouting = []) {
+  if (!state) return [];
+  const league = state.valuationMeta?.league;
+  if (!league?.quantiles || !league?.starters) return legacyNeeds(state, scouting);
+  const { season } = state;
+  const byGroup = new Map(Object.keys(STARTERS).map((g) => [g, []]));
+  for (const p of state.players) {
+    if (!p.cap?.[season]) continue;
+    const g = capPos(p.pos);
+    if (!byGroup.has(g)) continue;
+    const { grade, basis } = playerGrade(p, g, league, season);
+    byGroup.get(g).push({ p, grade: grade ?? 0.05, basis });
+  }
+  const out = [];
+  for (const [g, list] of byGroup) {
+    const n = STARTERS[g];
+    const bench = league.starters[lk(g)]?.median ?? 0.8;
+    const p25 = league.starters[lk(g)]?.p25 ?? 0.6;
+    const weight = league.weight?.[lk(g)] ?? 1;
+    list.sort((a, b) => b.grade - a.grade);
+    const top = list.slice(0, n);
+    const backup = list[n];
+    const gaps = Array.from({ length: n }, (_, i) => (top[i] ? Math.max(0, bench - top[i].grade) / bench : 1));
+    const gap = gaps.reduce((a, b) => a + b, 0) / n;
+    const expiring = top.filter((x) => x.p.lastYear === season);
+    const thin = !backup || backup.grade < p25 * 0.6;
+    // An expiring deal matters as much as the starter falls short: a good
+    // starter whose deal ends is an extension to sign, not a hole.
+    const expiringGap = expiring.reduce((a, x) => a + EXPIRING_GOOD + EXPIRING * Math.max(0, 1 - x.grade / bench), 0) / n;
+    const raw = gap + expiringGap + (thin ? THIN : 0);
+    const score = Math.min(1, raw * weight);
+    const filled = top.reduce((a, x) => a + Math.min(1, x.grade / bench), 0) / n;
+
+    // The reason: the emptiest or weakest spot first.
+    const missing = n - top.length;
+    const weakest = top.length ? top.reduce((a, x) => (x.grade < a.grade ? x : a), top[0]) : null;
+    let note;
+    if (missing) note = `${missing === n ? 'No' : `${top.length} of ${n}`} ${n > 1 ? PLURAL[g] : NAMES[g]} under contract for ${season}`;
+    else if (weakest && weakest.grade < bench - 0.05) {
+      note = weakest.basis === 'rookie'
+        ? `${weakest.p.name} is a rookie (pick ${weakest.p.pick}); picks there play like a ${pctile(weakest.grade)} ${NAMES[g]} in year one`
+        : weakest.basis === 'second-year'
+          ? `${weakest.p.name} is in year two (pick ${weakest.p.draft.pick}); graded on his draft slot, ${pctile(weakest.grade)}`
+        : weakest.basis === 'none'
+          ? `${weakest.p.name} has no recent snaps on record`
+          : `${weakest.p.name} grades ${pctile(weakest.grade)} at ${NAMES[g]}; the league's median starter is ${ordinal(Math.round(bench * 100))}`;
+    } else if (expiring.length) note = `Set; ${expiring.map((x) => x.p.name).join(' and ')} ${expiring.length > 1 ? 'are' : 'is'} signed through ${season}, an extension to plan`;
+    else if (thin) note = 'Starters are set; no capable backup';
+    else note = 'Starters at or above the league’s median starter';
+
+    out.push({
+      pos: g, score: Math.round(score * 100) / 100, filled, have: top.length, of: n, note,
+      starters: top.map((x) => x.p.name),
+      slots: top.map((x) => ({ name: x.p.name, grade: Math.round(x.grade * 100) / 100, basis: x.basis, lastYear: x.p.lastYear ?? null, role: x.p.valuation?.last_share ?? null, pick: x.p.pick ?? null })),
+      backup: backup ? { name: backup.p.name, grade: Math.round(backup.grade * 100) / 100 } : null,
+      bench, weight, basis: 'league',
+    });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
+export const needNames = (needs, n = 5) => needs.slice(0, n).map((x) => x.pos);
+
+// ---------------------------------------------------------------------------
+// Fallback without league data: pay against a solid starter's pay (about 45%
+// of the franchise tag), rookie deals by round, discounted past 30.
 const TAG_KEY = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'OL', IOL: 'OL', EDGE: 'DE', DT: 'DT', LB: 'LB', CB: 'CB', S: 'S' };
 const ROOKIE_Q = [0, 0.8, 0.6, 0.45, 0.3, 0.2, 0.15, 0.1];
-
-function quality(p, group, season, tags) {
+function legacyQuality(p, group, season, tags) {
   const tag = tags?.[TAG_KEY[group]];
   let q = tag ? Math.min(1, (p.apy || 0) / (0.45 * tag)) ** 0.7 : 0.5;
   const round = p.rookie ? p.round : p.draft?.year && p.signed === p.draft.year ? p.draft.round : null;
@@ -24,16 +141,13 @@ function quality(p, group, season, tags) {
   if (age != null && age > peak) q *= Math.max(0.5, 1 - 0.1 * (age - peak));
   return q;
 }
-
-// state: offseason state. scouting: the server's needs list, best first.
-export function rosterNeeds(state, scouting = []) {
-  if (!state) return [];
+function legacyNeeds(state, scouting) {
   const { season, tagEstimates: tags } = state;
   const byGroup = new Map(Object.keys(STARTERS).map((g) => [g, []]));
   for (const p of state.players) {
     if (!p.cap?.[season]) continue;
     const g = capPos(p.pos);
-    if (byGroup.has(g)) byGroup.get(g).push({ p, q: quality(p, g, season, tags) });
+    if (byGroup.has(g)) byGroup.get(g).push({ p, q: legacyQuality(p, g, season, tags) });
   }
   const scout = scouting.map((n) => capPos(n));
   const out = [];
@@ -44,15 +158,11 @@ export function rosterNeeds(state, scouting = []) {
     const expiring = top.filter((x) => x.p.lastYear === season).length / n;
     const idx = scout.indexOf(g);
     const score = (1 - filled) + 0.1 * expiring + (idx >= 0 && idx < 5 ? 0.12 * (1 - idx / 5) : 0);
-    const weak = top.filter((x) => x.q < 0.45).length + (n - top.length);
-    let note;
-    if (top.length < n) note = `${top.length} of ${n} starting spots filled`;
-    else if (weak) note = n === 1 ? 'Starter is low-cost or aging' : `${weak} of ${n} starters are low-cost or aging`;
-    else if (expiring) note = `Starter${expiring * n > 1 ? 's' : ''} out of contract after ${season}`;
-    else note = 'Set';
-    out.push({ pos: g, score: Math.round(score * 100) / 100, filled, have: top.length, of: n, note, starters: top.map((x) => x.p.name) });
+    const weak = top.filter((x) => x.q < 0.45).length;
+    const note = top.length < n ? `${top.length} of ${n} starting spots filled`
+      : weak ? (n === 1 ? 'Starter is low-cost or aging' : `${weak} of ${n} starters are low-cost or aging`)
+        : expiring ? `Starter${expiring * n > 1 ? 's' : ''} out of contract after ${season}` : 'Set';
+    out.push({ pos: g, score: Math.round(score * 100) / 100, filled, have: top.length, of: n, note, starters: top.map((x) => x.p.name), basis: 'estimate' });
   }
   return out.sort((a, b) => b.score - a.score);
 }
-
-export const needNames = (needs, n = 5) => needs.slice(0, n).map((x) => x.pos);

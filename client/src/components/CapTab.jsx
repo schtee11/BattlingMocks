@@ -577,26 +577,70 @@ function IdeasPanel({ ideas, space, onDo, onOpen }) {
   );
 }
 
-// Where the roster is thin, recomputed after every move.
+// Where the roster is thin, recomputed after every move. Each need opens
+// to its starting spots: each starter's grade against the league's median
+// starter at the position, and why.
 function NeedsPanel({ needs }) {
   const top = needs.slice(0, 6);
+  const league = needs[0]?.basis === 'league';
   return (
-    <Panel title="Team needs" meta="Updates with every move">
+    <Panel title="Team needs" meta={league ? 'Against the league’s starters · updates with every move' : 'Updates with every move'}>
       <ol className="divide-y divide-[color:var(--border-subtle)]">
         {top.map((n, i) => (
-          <li key={n.pos} className="flex items-center gap-3 px-4 py-2 min-h-[44px]">
-            <span className="figure text-[16px] w-5 text-text-muted">{i + 1}</span>
-            <PositionBadge position={n.pos} />
-            <span className="flex-1 min-w-0">
-              <span className="block h-1.5 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
-                <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.min(100, Math.round(n.score * 100))}%` }} />
-              </span>
-              <span className="block text-[12px] text-text-muted mt-1 truncate">{n.note}</span>
-            </span>
+          <li key={n.pos}>
+            <details className="group">
+              <summary className="flex items-center gap-3 px-4 py-2 min-h-[44px] cursor-pointer list-none">
+                <span className="figure text-[16px] w-5 text-text-muted">{i + 1}</span>
+                <PositionBadge position={n.pos} />
+                <span className="flex-1 min-w-0">
+                  <span className="block h-1.5 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
+                    <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.max(3, Math.min(100, Math.round(n.score * 100)))}%` }} />
+                  </span>
+                  <span className="block text-[12px] text-text-muted mt-1 group-open:whitespace-normal truncate">{n.note}</span>
+                </span>
+                {n.slots && <span className="text-[11px] text-accent shrink-0 group-open:hidden">Why</span>}
+              </summary>
+              {n.slots && <NeedSlots n={n} />}
+            </details>
           </li>
         ))}
       </ol>
+      {league && (
+        <p className="px-4 py-2.5 text-[12px] text-text-muted border-t border-border-subtle">
+          Grades are each player&apos;s market value (comparable contracts, snaps and production) as a percentile at his position. Needs weigh how far starters fall below the league&apos;s median starter by what teams pay at the position.
+        </p>
+      )}
     </Panel>
+  );
+}
+
+function NeedSlots({ n }) {
+  const bench = n.bench;
+  const spots = Array.from({ length: n.of }, (_, i) => n.slots[i] || null);
+  return (
+    <div className="px-4 pb-3 pl-12 grid gap-1.5 text-[12.5px]">
+      {spots.map((s, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_88px] items-center gap-3">
+          <span className="min-w-0">
+            <span className={`block truncate ${s ? 'text-text-primary' : 'text-bad'}`}>{s ? s.name : 'No one under contract'}</span>
+            {s && (
+              <span className="block text-[11.5px] text-text-muted truncate">
+                {s.basis === 'rookie' ? `Rookie, pick ${s.pick}` : s.basis === 'second-year' ? `Year two, graded on his draft slot` : s.basis === 'none' ? 'No recent snaps' : `${Math.round(s.grade * 100)}th percentile`}
+                {s.lastYear != null && s.basis !== 'rookie' ? ` · signed through ${s.lastYear}` : ''}
+              </span>
+            )}
+          </span>
+          <span className="relative h-2 rounded-full bg-bg-elevated" title={`League median starter: ${Math.round(bench * 100)}th percentile`}>
+            {s && <span className={`absolute inset-y-0 left-0 rounded-full ${s.grade >= bench - 0.05 ? 'bg-good' : s.grade >= bench * 0.6 ? 'bg-accent' : 'bg-bad'}`} style={{ width: `${Math.round(s.grade * 100)}%` }} />}
+            <span className="absolute -top-1 -bottom-1 w-px bg-text-primary/70" style={{ left: `${Math.round(bench * 100)}%` }} aria-hidden="true" />
+          </span>
+        </div>
+      ))}
+      <span className="text-[11.5px] text-text-muted">
+        Line: the league&apos;s median starter ({Math.round(bench * 100)}th percentile).{' '}
+        {n.backup ? `Next up: ${n.backup.name} (${Math.round(n.backup.grade * 100)}th).` : 'No backup under contract.'}
+      </span>
+    </div>
   );
 }
 

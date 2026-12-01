@@ -50,3 +50,21 @@ test('backups price off minimum deals; starters off real deals', () => {
   assert.notEqual(starter.basis, 'depth');
   assert.ok(starter.pct >= 0.04);
 });
+
+test('league benchmarks: starters by snaps, weights by what teams pay', async () => {
+  const { leagueBenchmarks } = await import('../src/services/valuation.js');
+  const vals = {};
+  const players = [];
+  let id = 1;
+  for (const team of ['AAA', 'BBB']) {
+    for (const [pos, pct, role] of [['QB', 0.15, 0.95], ['QB', 0.01, 0.05], ['RB', 0.02, 0.6], ['RB', 0.005, 0.2]]) {
+      vals[id] = { pct, role };
+      players.push({ id, pos, team, cap: { 2027: { cap: 1 } } });
+      id++;
+    }
+  }
+  const L = leagueBenchmarks(vals, { players, pending_free_agents: [] }, 2027);
+  assert.equal(L.starters.QB.n, 2); // one QB per team: the snap leader
+  assert.ok(L.starters.QB.median > 0.5);
+  assert.ok(L.weight.QB > L.weight.RB);
+});
