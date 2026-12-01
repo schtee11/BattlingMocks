@@ -656,7 +656,7 @@ function NeedsPanel({ needs, custom = false, onOrder }) {
                 <PositionBadge position={n.pos} />
                 <span className="flex-1 min-w-0">
                   <span className="block h-1.5 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
-                    <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.max(3, Math.min(100, Math.round(n.score * 100)))}%` }} />
+                    <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.max(3, Math.min(100, Math.round((n.score / 1.2) * 100)))}%` }} />
                   </span>
                   <span className="block text-[12px] text-text-muted mt-1 group-open:whitespace-normal truncate">{n.note}</span>
                 </span>
@@ -673,7 +673,7 @@ function NeedsPanel({ needs, custom = false, onOrder }) {
         </p>
       ) : league && (
         <p className="px-4 py-2.5 text-[12px] text-text-muted border-t border-border-subtle">
-          Grades are each player&apos;s market value (comparable contracts, snaps and production) as a percentile at his position. Needs weigh how far starters fall below the league&apos;s median starter by what teams pay at the position. Disagree? Edit the order.
+          Grades are each player&apos;s market value (comparable contracts, snaps and production) as a percentile at his position. A need is how far his starters fall below the league&apos;s median starter, plus starters leaving in free agency, weighted by where teams have actually invested at each position over the last five offseasons. Disagree? Edit the order.
         </p>
       )}
     </Panel>
@@ -705,6 +705,7 @@ function NeedSlots({ n }) {
       <span className="text-[11.5px] text-text-muted">
         Line: the league&apos;s median starter ({Math.round(bench * 100)}th percentile).{' '}
         {n.backup ? `Next up: ${n.backup.name} (${Math.round(n.backup.grade * 100)}th).` : 'No backup under contract.'}
+        {n.leaving?.length ? ` Unsigned starter${n.leaving.length > 1 ? 's' : ''} leaving in free agency: ${n.leaving.join(', ')}.` : ''}
       </span>
     </div>
   );

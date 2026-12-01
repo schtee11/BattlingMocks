@@ -76,9 +76,23 @@ export function rosterNeeds(state, scouting = []) {
     const { grade, basis } = playerGrade(p, g, league, season);
     byGroup.get(g).push({ p, grade: grade ?? 0.05, basis });
   }
+  // Snaps walking out the door: last season's snap share of his unsigned
+  // free agents at each position (counted below only for those who would
+  // start on this roster, so a backup who filled in doesn't count).
+  const vacated = new Map();
+  for (const fa of state.pending || []) {
+    const g = capPos(fa.pos);
+    const share = fa.valuation?.last_share;
+    if (!byGroup.has(g) || !share) continue;
+    const grade = fa.valuation?.pct != null ? gradeFromPct(league, g, fa.valuation.pct) ?? 0 : 0;
+    vacated.set(g, [...(vacated.get(g) || []), { name: fa.name, share, grade }]);
+  }
+  const vacWeight = league.vacancy_weight ?? 0;
   const out = [];
   for (const [g, list] of byGroup) {
-    const n = STARTERS[g];
+    // Starting spots per position: calibrated on what teams play, when the
+    // league data carries them.
+    const n = league.starters_per_team?.[lk(g)] ?? STARTERS[g];
     const bench = league.starters[lk(g)]?.median ?? 0.8;
     const p25 = league.starters[lk(g)]?.p25 ?? 0.6;
     const weight = league.weight?.[lk(g)] ?? 1;
@@ -92,8 +106,12 @@ export function rosterNeeds(state, scouting = []) {
     // An expiring deal matters as much as the starter falls short: a good
     // starter whose deal ends is an extension to sign, not a hole.
     const expiringGap = expiring.reduce((a, x) => a + EXPIRING_GOOD + EXPIRING * Math.max(0, 1 - x.grade / bench), 0) / n;
-    const raw = gap + expiringGap + (thin ? THIN : 0);
-    const score = Math.min(1, raw * weight);
+    const nth = top.length >= n ? top[n - 1].grade : 0;
+    const leaving = (vacated.get(g) || []).filter((x) => x.grade > nth);
+    const vac = Math.min(1, leaving.reduce((a, x) => a + x.share, 0) / n);
+    const raw = gap + expiringGap + (thin ? THIN : 0) + vacWeight * vac;
+    // Ranked on the full score; the bar caps at a clear hole.
+    const score = raw * weight;
     const filled = top.reduce((a, x) => a + Math.min(1, x.grade / bench), 0) / n;
 
     // The reason: the emptiest or weakest spot first.
@@ -118,6 +136,7 @@ export function rosterNeeds(state, scouting = []) {
       starters: top.map((x) => x.p.name),
       slots: top.map((x) => ({ name: x.p.name, grade: Math.round(x.grade * 100) / 100, basis: x.basis, lastYear: x.p.lastYear ?? null, role: x.p.valuation?.last_share ?? null, pick: x.p.pick ?? null })),
       backup: backup ? { name: backup.p.name, grade: Math.round(backup.grade * 100) / 100 } : null,
+      leaving: leaving.filter((x) => x.share >= 0.25).map((x) => x.name),
       bench, weight, basis: 'league',
     });
   }

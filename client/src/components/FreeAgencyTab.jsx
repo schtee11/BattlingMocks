@@ -187,7 +187,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
                     <PositionBadge position={n.pos} />
                     <span className="flex-1 min-w-0">
                       <span className="block h-1.5 rounded-full bg-bg-elevated overflow-hidden" aria-hidden="true">
-                        <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.min(100, Math.round(n.score * 100))}%` }} />
+                        <span className={`block h-full transition-all duration-500 ${n.score > 0.6 ? 'bg-bad' : n.score > 0.35 ? 'bg-accent' : 'bg-good'}`} style={{ width: `${Math.max(3, Math.min(100, Math.round((n.score / 1.2) * 100)))}%` }} />
                       </span>
                       <span className="block text-[12px] text-text-muted mt-1 truncate">{n.note}</span>
                     </span>

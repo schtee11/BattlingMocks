@@ -31,7 +31,7 @@ describe('team needs against the league', () => {
     const qb = needs.find((n) => n.pos === 'QB');
     expect(cb.score).toBeLessThan(0.15);
     expect(cb.note).toMatch(/median starter|set/i);
-    expect(qb.score).toBe(1);
+    expect(qb.score).toBeGreaterThan(0.9);
     expect(qb.note).toMatch(/No QB under contract/);
     expect(needs[0].pos).toBe('QB');
   });
@@ -67,5 +67,16 @@ describe('the GM’s own order', async () => {
   it('follows the data with no order, and ignores unknown positions', () => {
     expect(applyNeedsOrder(data, null)).toBe(data);
     expect(applyNeedsOrder(data, { top: ['K', 'WR'], off: [] }).map((n) => n.pos)[0]).toBe('WR');
+  });
+});
+
+describe('snaps walking out the door', () => {
+  const withPending = (pending) => ({ ...cap([player(1, 'Starter QB', 'QB', 0.19)]), pending_free_agents: pending, valuation_meta: { league: { ...league, vacancy_weight: 1 } } });
+  it('counts a departing starter, not a backup who filled in', () => {
+    const backup = rosterNeeds(replay(withPending([{ id: 7, name: 'Fill-in QB', pos: 'QB', valuation: { last_share: 0.6, pct: 0.02 } }]), []).state).find((n) => n.pos === 'QB');
+    const starter = rosterNeeds(replay(withPending([{ id: 8, name: 'Better QB', pos: 'QB', valuation: { last_share: 0.9, pct: 0.2 } }]), []).state).find((n) => n.pos === 'QB');
+    expect(backup.leaving).toEqual([]);
+    expect(starter.leaving).toEqual(['Better QB']);
+    expect(starter.score).toBeGreaterThan(backup.score);
   });
 });

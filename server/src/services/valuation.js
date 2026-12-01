@@ -394,7 +394,7 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
   }
   const lastSeason = season - 1;
   return {
-    league: leagueBenchmarks(out, contractsFile, season),
+    league: leagueBenchmarks(out, contractsFile, season, loadCalibration()),
     season,
     version: METHOD_VERSION,
     built_at: builtAt,
@@ -418,14 +418,24 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
 //   rookies     what last year's draft class looks like in its first season,
 //               by range of picks, as grades
 export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OT: 2, IOL: 3, ED: 2, IDL: 2, LB: 2, CB: 3, S: 2 };
+export const calibrationPath = join(DATA_DIR, 'needs-calibration.json');
+export function loadCalibration() {
+  try {
+    const c = JSON.parse(readFileSync(calibrationPath, 'utf8'));
+    return { counts: c.starters_per_team || null, weights: c.weight || null, vacancy: c.vacancy_weight ?? null };
+  } catch { return {}; }
+}
 const ROOKIE_BUCKETS = [10, 20, 32, 64, 100, 150, 260];
-export function leagueBenchmarks(vals, contractsFile, season) {
+// counts/weights: calibrated values (data/needs-calibration.json, from
+// scripts/calibrate-needs.js) override the defaults when present.
+export function leagueBenchmarks(vals, contractsFile, season, { counts = null, weights = null, vacancy = null } = {}) {
+  const N = counts || STARTERS;
   const all = [...contractsFile.players, ...contractsFile.pending_free_agents];
   const pctsBy = {};
   for (const p of all) {
     const v = vals[p.id];
     const g = groupOf(p.pos);
-    if (!v || !STARTERS[g]) continue;
+    if (!v || !N[g]) continue;
     (pctsBy[g] ||= []).push(v.pct);
   }
   const quantiles = {};
@@ -447,7 +457,7 @@ export function leagueBenchmarks(vals, contractsFile, season) {
   for (const p of contractsFile.players) {
     const g = groupOf(p.pos);
     const v = vals[p.id];
-    if (!STARTERS[g] || !v || !p.cap?.[season]) continue;
+    if (!N[g] || !v || !p.cap?.[season]) continue;
     const k = `${p.team}|${g}`;
     if (!byTeam.has(k)) byTeam.set(k, []);
     byTeam.get(k).push({ role: v.role, grade: gradeOf(g, v.pct), pct: v.pct });
@@ -456,7 +466,7 @@ export function leagueBenchmarks(vals, contractsFile, season) {
   const starterPcts = {};
   for (const [k, list] of byTeam) {
     const g = k.split('|')[1];
-    for (const x of list.sort((a, b) => b.role - a.role).slice(0, STARTERS[g])) {
+    for (const x of list.sort((a, b) => b.role - a.role).slice(0, N[g])) {
       (starterGrades[g] ||= []).push(x.grade);
       (starterPcts[g] ||= []).push(x.pct);
     }
@@ -465,7 +475,8 @@ export function leagueBenchmarks(vals, contractsFile, season) {
   const starters = Object.fromEntries(Object.entries(starterGrades).map(([g, xs]) => [g, { median: q(xs, 0.5), p25: q(xs, 0.25), p75: q(xs, 0.75), n: xs.length }]));
   const medPay = Object.fromEntries(Object.entries(starterPcts).map(([g, xs]) => [g, q(xs, 0.5)]));
   const mean = Object.values(medPay).reduce((a, b) => a + b, 0) / Object.values(medPay).length;
-  const weight = Object.fromEntries(Object.entries(medPay).map(([g, m]) => [g, Math.round(Math.sqrt(m / mean) * 100) / 100]));
+  const payWeight = Object.fromEntries(Object.entries(medPay).map(([g, m]) => [g, Math.round(Math.sqrt(m / mean) * 100) / 100]));
+  const weight = weights || payWeight;
   // Rookie curve: what last year's draft class looks like in its first
   // season, by pick range. Picks who haven't played count as the bottom
   // grade, so the curve isn't only the rookies who made it onto the field.
@@ -473,13 +484,13 @@ export function leagueBenchmarks(vals, contractsFile, season) {
   for (const p of all) {
     const g = groupOf(p.pos);
     const y = p.draft?.year; const pick = p.draft?.pick;
-    if (!STARTERS[g] || y !== season - 1 || !pick) continue;
+    if (!N[g] || y !== season - 1 || !pick) continue;
     const v = vals[p.id];
     const b = ROOKIE_BUCKETS.findIndex((m) => pick <= m);
     if (b >= 0) rookieBy[b].push(v ? gradeOf(g, v.pct) : 0);
   }
   const rookies = ROOKIE_BUCKETS.map((maxPick, i) => ({ maxPick, grade: q(rookieBy[i], 0.5), n: rookieBy[i].length }));
-  return { starters_per_team: STARTERS, quantiles, starters, weight, rookies, starter_pay: medPay };
+  return { starters_per_team: N, quantiles, starters, weight, pay_weight: payWeight, rookies, starter_pay: medPay, calibrated: !!(counts || weights), ...(vacancy != null ? { vacancy_weight: vacancy } : {}) };
 }
 
 // Position group per player from his latest contract.
