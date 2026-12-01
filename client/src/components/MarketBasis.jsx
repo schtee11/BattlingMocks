@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react';
+import { money } from '../lib/cap.js';
+import { api } from '../lib/api.js';
+
+// Why a player asks what he asks: the real contracts his price comes from.
+// Valuations are built on the server from nflverse data (OverTheCap
+// contracts, PFR snap counts, player stats); see server/src/services/valuation.js.
+
+const PROD_LABEL = {
+  QB: 'EPA', RB: 'scrimmage yards', WR: 'receiving yards', TE: 'receiving yards',
+  ED: 'pass rush (pressures and sacks)', IDL: 'pass rush and run stops', LB: 'tackles and impact plays',
+  CB: 'passes defended and interceptions', S: 'passes defended, interceptions and tackles',
+};
+const GROUP = {
+  QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE', LT: 'OT', RT: 'OT', OT: 'OT', T: 'OT', LG: 'IOL', RG: 'IOL', C: 'IOL', G: 'IOL', IOL: 'IOL',
+  IDL: 'IDL', DT: 'IDL', ED: 'ED', EDGE: 'ED', DE: 'ED', LB: 'LB', OLB: 'LB', ILB: 'LB', CB: 'CB', S: 'S', FS: 'S', SS: 'S',
+};
+const PLURAL = { QB: 'QBs', RB: 'RBs', WR: 'WRs', TE: 'TEs', ED: 'edge rushers', IDL: 'interior linemen', LB: 'linebackers', CB: 'corners', S: 'safeties' };
+const pct = (v) => `${Math.round(v * 100)}%`;
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+
+export function MarketBasis({ player, meta: metaIn }) {
+  // The free-agent list carries asks only; the deals load per player.
+  const [full, setFull] = useState(null);
+  const needsFetch = !!player?.valuation && !player.valuation.comps && player.id != null;
+  useEffect(() => {
+    setFull(null);
+    if (!needsFetch) return;
+    let live = true;
+    api.getValuation(player.id).then((r) => live && setFull(r)).catch(() => {});
+    return () => { live = false; };
+  }, [needsFetch, player?.id]);
+  const v = full?.valuation || player?.valuation;
+  const meta = metaIn || full?.meta;
+  if (!v) {
+    return (
+      <p className="text-[12px] text-text-muted">
+        No recent snaps or comparable contracts on record for him, so this ask is a rough estimate from his current pay and age.
+      </p>
+    );
+  }
+  const g = GROUP[String(player.pos || '').toUpperCase()];
+  const [lo, hi] = v.range || [];
+  const wide = lo > 0 && hi / lo > 2.2;
+  const bt = meta?.backtest?.[0];
+  const prodLine = v.prod != null && PROD_LABEL[g]
+    ? `${ordinal(Math.max(1, Math.round(v.prod * 100)))} percentile among ${PLURAL[g] || 'players at his position'} in ${PROD_LABEL[g]}`
+    : null;
+
+  return (
+    <details className="rounded-md border border-border-subtle bg-bg-deep/40 group">
+      <summary className="cursor-pointer list-none px-3 py-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px]">
+        <span className="font-semibold text-text-primary">Why he&apos;s asking {money(v.apy)}</span>
+        <span className="text-text-secondary">
+          {lo != null && hi != null ? `Comparable deals: ${money(lo)}–${money(hi)} a year at today’s cap` : 'From comparable deals'}
+        </span>
+        <span className="ml-auto text-accent text-[12px] group-open:hidden">Show the deals</span>
+        <span className="ml-auto text-accent text-[12px] hidden group-open:inline">Hide</span>
+      </summary>
+      <div className="px-3 pb-3 grid gap-2.5 text-[13px]">
+        <p className="text-text-secondary">
+          <b className="text-text-primary">His profile:</b> age {v.age} next season · played {pct(v.last_share)} of his team&apos;s snaps last season{v.last_games ? ` (${v.last_games} games)` : ''}
+          {prodLine ? ` · ${prodLine}` : ''}
+          {v.prev_pct != null ? ` · last deal paid ${pct(v.prev_pct).replace('%', '')}% of the cap` : ' · coming off his rookie contract'}.
+        </p>
+        {!v.comps && <p className="text-text-muted">Loading the deals…</p>}
+        <div className={v.comps ? 'overflow-x-auto' : 'hidden'}>
+          <table className="data-table text-[13px]">
+            <thead>
+              <tr><th>Comparable deal</th><th className="num">Signed</th><th className="num">Deal</th><th className="num">At today&apos;s cap</th><th className="num hidden sm:table-cell">Age</th><th className="num hidden sm:table-cell">Snaps before</th></tr>
+            </thead>
+            <tbody>
+              {(v.comps || []).map((c) => (
+                <tr key={`${c.name}-${c.year}`}>
+                  <td className="whitespace-nowrap">{c.name}</td>
+                  <td className="num">{c.year}</td>
+                  <td className="num whitespace-nowrap">{c.years} yr, {money(c.apy)}</td>
+                  <td className="num">{money(c.now)}</td>
+                  <td className="num hidden sm:table-cell">{c.age}</td>
+                  <td className="num hidden sm:table-cell">{pct(c.role)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {wide && <p className="text-text-secondary"><b className="text-text-primary">Wide market.</b> Deals for players like him range a lot, so treat his ask as a midpoint.</p>}
+        <p className="text-[12px] text-text-muted">
+          {v.basis === 'model'
+            ? 'For role players the ask comes from a model fit on every veteran deal since ' + (meta?.window?.from ?? 'recent years') + ' (age, snaps, production, previous pay, draft slot); these are his closest comparables.'
+            : `His ask is the middle of what his closest comparables signed for, as a share of the cap, priced at next season’s cap.`}
+          {' '}Older deals are scaled to today&apos;s cap.
+          {bt?.median_error != null && ` Tested on ${bt.year} signings, the typical miss was ${pct(bt.median_error)} of the real contract.`}
+          {' '}Sources: OverTheCap contracts, Pro Football Reference snap counts and nflverse stats.
+        </p>
+      </div>
+    </details>
+  );
+}

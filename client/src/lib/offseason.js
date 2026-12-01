@@ -77,6 +77,7 @@ export function initialState(cap) {
     season: cap.season,
     capLimit: cap.cap_limit,
     tagEstimates: cap.tag_estimates || {},
+    valuationMeta: cap.valuation_meta || null,
     players: cap.players.map((p) => ({ ...p, moves: [] })),
     pending: [...cap.pending_free_agents],
     dead: {},

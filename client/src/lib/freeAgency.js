@@ -66,7 +66,9 @@ export function buildMarket(pool, { season, team, seed }) {
     // Stars hold out for full price; others may take a little less, and
     // your own players give you a hometown discount.
     const floor = market >= 20_000_000 ? 0.97 + 0.03 * h : own ? 0.88 + 0.08 * h : 0.91 + 0.09 * h;
-    return { p, key, age, market, ideal: idealYears(age), floor, own };
+    // Length: what comparable deals ran, else by age.
+    const ideal = p.valuation?.years ? Math.min(5, Math.max(1, p.valuation.years)) : idealYears(age);
+    return { p, key, age, market, ideal, floor, own };
   });
 }
 

@@ -7,6 +7,7 @@ import { POST_JUNE1_LIMIT, playerKey, releaseImpact, restructureRoom, tagCost, t
 import { maxYears, playerAge } from '../lib/contractOffers.js';
 import { capTimeline, dealLedger, negotiationEntry, scenarios, situations } from '../lib/contractDesk.js';
 import { askOf, interest, interestLabel, negotiate } from '../lib/freeAgency.js';
+import { MarketBasis } from './MarketBasis.jsx';
 import { FundPanel } from './FundPanel.jsx';
 
 // The contract desk: one place for every move on a player.
@@ -146,6 +147,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
                 How he feels about this offer · he&apos;s asking about {money(askOf(entry).apy)} a year for {askOf(entry).years} year{askOf(entry).years === 1 ? '' : 's'}
               </span>
               <Meter value={warm} />
+              <div className="mt-1"><MarketBasis player={p} meta={state.valuationMeta} /></div>
               {firm > 0 && <span className="text-[12px] text-bad">He&apos;s turned down {firm} lowball{firm === 1 ? '' : 's'} and is firmer now.</span>}
             </div>
           )}

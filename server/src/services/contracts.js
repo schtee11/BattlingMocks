@@ -185,7 +185,7 @@ export async function fetchContractRows({ fromFile } = {}) {
     buf = await res.arrayBuffer();
   }
   const columns = ['player', 'position', 'team', 'is_active', 'year_signed', 'years', 'value', 'apy',
-    'guaranteed', 'otc_id', 'gsis_id', 'college', 'draft_year', 'draft_round', 'draft_overall', 'season_history'];
+    'guaranteed', 'apy_cap_pct', 'otc_id', 'gsis_id', 'college', 'draft_year', 'draft_round', 'draft_overall', 'season_history'];
   const rows = await parquetReadObjects({ file: buf, columns });
   // hyparquet returns INT64 as BigInt; nothing here needs that range.
   for (const r of rows) for (const k of Object.keys(r)) if (typeof r[k] === 'bigint') r[k] = Number(r[k]);

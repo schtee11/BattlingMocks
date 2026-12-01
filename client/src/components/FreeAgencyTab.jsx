@@ -10,6 +10,7 @@ import { Skeleton } from './ui/Skeleton.jsx';
 import { api } from '../lib/api.js';
 import { capPos, money } from '../lib/cap.js';
 import { playerKey, previewMove } from '../lib/offseason.js';
+import { MarketBasis } from './MarketBasis.jsx';
 import { askOf, buildMarket, interest, interestLabel, negotiate, offerPresets } from '../lib/freeAgency.js';
 import { teamName } from '../lib/teams.js';
 import { rosterNeeds } from '../lib/teamNeeds.js';
@@ -198,7 +199,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
         </div>
       </div>
 
-      <OfferDialog e={target} state={state} firmness={target ? firm[target.key] || 0 : 0}
+      <OfferDialog e={target} state={state} meta={pool?.valuation_meta} firmness={target ? firm[target.key] || 0 : 0}
         onClose={() => setTarget(null)}
         onLowball={() => lowball(target.key)}
         onSign={(o) => sign(target, o)} starters={starters}
@@ -221,7 +222,7 @@ function Meter({ value }) {
   );
 }
 
-function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters, onFund }) {
+function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters, onFund, meta }) {
   const presets = useMemo(() => (e ? offerPresets(e) : []), [e]);
   const [terms, setTerms] = useState(null);
   const [reply, setReply] = useState(null);
@@ -252,6 +253,7 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters,
         Asking {money(ask.apy)} a year for {ask.years} year{ask.years === 1 ? '' : 's'}.
         {firmness > 0 && <span className="text-bad"> He&apos;s turned down {firmness} lowball{firmness === 1 ? '' : 's'} and is firmer now.</span>}
       </p>
+      <div className="mt-3"><MarketBasis player={e.p} meta={meta} /></div>
       <div className="mt-4 grid gap-2 sm:grid-cols-3" role="group" aria-label="Choose an offer">
         {presets.map((p) => {
           const d = previewMove(state, signMove(e, p));

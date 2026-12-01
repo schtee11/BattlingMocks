@@ -9,15 +9,20 @@ import { SALARY_FLOOR, restructureRoom } from './offseason.js';
 
 const roundTo = (v, step = 100_000) => Math.round(v / step) * step;
 
-// Age in the cap season, from the draft year (players enter at about 22).
+// Age in the cap season: his real age when the valuation has his birth
+// date, else from the draft year (players enter at about 22).
 export function playerAge(p, season) {
+  if (p?.valuation?.age != null) return p.valuation.age;
   const y = p?.draft?.year;
   return y ? 22 + (season - y) : null;
 }
 
 export const onRookieDeal = (p) => !!p?.draft?.year && p.signed === p.draft.year;
 
+// His market price per year. From comparable contracts (server valuation)
+// when he has one; otherwise a rough estimate from his pay and age.
 export function marketApy(p, season) {
+  if (p?.valuation?.apy) return Math.max(SALARY_FLOOR, p.valuation.apy);
   const age = playerAge(p, season);
   const apy = p.apy || 0;
   let factor;

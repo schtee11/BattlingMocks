@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { seasonShares, valueAgainst, valuate, fitModels, withValuations, groupOf } from '../src/services/valuation.js';
+
+const deal = (i, over = {}) => ({ key: `p${i}`, group: 'WR', Y: 2025, age: 26, role: 0.8, prev: null, prod: 0.8, draft: Math.log(40), pct: 0.08, years: 4, gtdShare: 0.5, name: `P${i}`, apy: 22e6, ...over });
+
+test('snap share counts missed games as zero', () => {
+  const games = (n, team = 'NYJ') => Array.from({ length: n }, (_, g) => ({ game_id: `${team}${g}`, game_type: 'REG', team, pfr_player_id: 'X', offense_pct: 1, defense_pct: 0, st_pct: 0 }));
+  const rows = [...games(17, 'NYJ').map((r, i) => ({ ...r, pfr_player_id: i < 8 ? 'Half' : 'Other' })), ...games(17, 'BUF').map((r) => ({ ...r, pfr_player_id: 'Full' }))];
+  const { shares } = seasonShares({ 2025: rows });
+  assert.equal(shares.get('Full|2025').share, 1);
+  assert.ok(Math.abs(shares.get('Half|2025').share - 8 / 17) < 1e-9);
+});
+
+test('comparables exclude the player himself and repeat players', () => {
+  const pool = [deal(0, { key: 'me', pct: 0.5 }), ...Array.from({ length: 12 }, (_, i) => deal(i + 1)), deal(1, { Y: 2024, pct: 0.3 })];
+  const v = valueAgainst({ key: 'me', group: 'WR', age: 26, role: 0.8, prev: null, prod: 0.8, draft: Math.log(40) }, pool);
+  assert.ok(v.comps.every((c) => c.name !== 'P0'));
+  assert.equal(new Set(v.comps.map((c) => c.name)).size, v.comps.length);
+  assert.ok(Math.abs(v.pct - 0.08) < 1e-9);
+});
+
+test('closer players weigh more: a star profile prices off star deals', () => {
+  const stars = Array.from({ length: 10 }, (_, i) => deal(i, { prod: 0.97, pct: 0.13 }));
+  const depth = Array.from({ length: 10 }, (_, i) => deal(i + 10, { prod: 0.3, role: 0.4, pct: 0.015 }));
+  const pool = [...stars, ...depth];
+  const v = valuate({ key: 'x', group: 'WR', age: 26, role: 0.85, prev: null, prod: 0.96, draft: Math.log(40) }, pool, fitModels(pool));
+  assert.equal(v.basis, 'comparables');
+  assert.ok(v.pct > 0.1);
+});
+
+test('valuations are priced at the cap limit', () => {
+  const vals = { players: { 7: { pct: 0.1, spread: [0.08, 0.12], comps: [{ name: 'A', pct: 0.09 }] } } };
+  const [p] = withValuations([{ id: 7, name: 'X' }], vals, 300e6);
+  assert.equal(p.valuation.apy, 30e6);
+  assert.deepEqual(p.valuation.range, [24e6, 36e6]);
+  assert.equal(p.valuation.comps[0].now, 27e6);
+  assert.equal(groupOf('LT'), 'OT');
+});

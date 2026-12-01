@@ -451,6 +451,14 @@ CREATE TABLE IF NOT EXISTS offseason_saves (
 CREATE INDEX IF NOT EXISTS idx_offseason_saves_user ON offseason_saves(user_id, season, updated_at DESC);
 -- What the save looked like when last written, for "what changed since you saved".
 ALTER TABLE offseason_saves ADD COLUMN IF NOT EXISTS snapshot JSONB;
+-- Market valuations (comparable contracts + production), rebuilt with the
+-- contracts sync. The committed valuations-{season}.json is the fallback.
+CREATE TABLE IF NOT EXISTS valuation_snapshots (
+  id SERIAL PRIMARY KEY,
+  season INTEGER NOT NULL,
+  data JSONB NOT NULL,
+  built_at TIMESTAMPTZ DEFAULT NOW()
+);
 -- Shared offseason summaries: one public link per save, holding a fixed
 -- summary (computed in the client) so it reads the same after data updates.
 -- Deleting the save takes the link down with it.

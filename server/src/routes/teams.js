@@ -5,6 +5,7 @@ import { dirname, join } from 'path';
 import { pool } from '../db/pool.js';
 import { CURRENT_DRAFT_YEAR } from '../config.js';
 import { getCapSettings, loadContracts, tagEstimates, teamCapSummary } from '../services/contracts.js';
+import { loadValuations, valuationMeta, withValuations } from '../services/valuation.js';
 
 const router = Router();
 
@@ -77,14 +78,39 @@ router.get('/free-agents', async (req, res) => {
     const season = CURRENT_DRAFT_YEAR;
     const data = await loadContracts(season);
     if (!data) return res.status(503).json({ error: `no contract data for ${season} yet` });
-    const players = data.pending_free_agents.map((p) => ({
+    const admin = await getCapSettings(season);
+    const capLimit = admin?.cap_limit ?? data.otc_cap_projection?.[season] ?? null;
+    const vals = await loadValuations(season);
+    // The list carries each ask; comparables load per player (/valuation/:id).
+    const players = withValuations(data.pending_free_agents.map((p) => ({
       id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast,
       signed: p.signed, years: p.years, draft: p.draft,
-    }));
+    })), vals, capLimit).map((p) => (p.valuation ? { ...p, valuation: { ...p.valuation, comps: undefined, spread: undefined } } : p));
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ season, players });
+    res.json({ season, cap_limit: capLimit, valuation_meta: valuationMeta(vals), players });
   } catch (e) {
     console.error('[teams/free-agents]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// GET /api/teams/valuation/:otcId — one player's valuation with its
+// comparable deals, priced at the cap limit.
+router.get('/valuation/:otcId', async (req, res) => {
+  try {
+    const id = String(req.params.otcId || '');
+    if (!/^\d{1,9}$/.test(id)) return res.status(400).json({ error: 'bad id' });
+    const season = CURRENT_DRAFT_YEAR;
+    const data = await loadContracts(season);
+    const admin = await getCapSettings(season);
+    const capLimit = admin?.cap_limit ?? data?.otc_cap_projection?.[season] ?? null;
+    const vals = await loadValuations(season);
+    const [p] = withValuations([{ id: Number(id) }], vals, capLimit);
+    if (!p?.valuation) return res.status(404).json({ error: 'no valuation' });
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ valuation: p.valuation, meta: valuationMeta(vals) });
+  } catch (e) {
+    console.error('[teams/valuation]', e);
     res.status(500).json({ error: 'server error' });
   }
 });
@@ -105,12 +131,17 @@ router.get('/:id/cap', async (req, res) => {
     const capLimit = admin?.cap_limit ?? otc;
     const capSource = admin ? 'admin' : otc ? 'otc' : null;
     const summary = teamCapSummary(data, team, { season, capLimit, capSource });
+    // Market valuations from comparable contracts (asks, re-signs, extensions).
+    const vals = await loadValuations(season);
+    summary.players = withValuations(summary.players, vals, capLimit);
+    summary.pending_free_agents = withValuations(summary.pending_free_agents, vals, capLimit);
     res.set('Cache-Control', 'public, max-age=300');
     res.json({
       ...summary,
       cap_note: admin?.note || null,
       otc_cap_projection: otc,
       tag_estimates: tagEstimates(data.tag_shares, capLimit),
+      valuation_meta: valuationMeta(vals),
       source: data.source,
       source_url: data.source_url,
       fetched_at: data.fetched_at,

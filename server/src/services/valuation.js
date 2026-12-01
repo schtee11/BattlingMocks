@@ -1,0 +1,439 @@
+// Market valuations from real contracts.
+//
+// A player's market price is what comparable players actually signed for:
+// veteran contracts from the last four league years at his position, where
+// the player was a similar age, had played a similar share of his team's
+// snaps, and (for veterans) had been paid similarly before. His ask is the
+// weighted median of their pay as a share of the cap, times the new cap;
+// the length and guaranteed share come from the same deals. Every valuation
+// carries its comparables, so the UI can show why a player asks what he asks.
+//
+// Sources (all nflverse, all free):
+//   contracts    historical_contracts.parquet (OverTheCap): every contract
+//   snap counts  snap_counts_{season}.parquet (PFR): snaps by game
+//   players      players.parquet: gsis/pfr/otc ids and birth dates
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import { pool } from '../db/pool.js';
+import { CURRENT_DRAFT_YEAR } from '../config.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = join(__dirname, '..', 'data');
+const NFLVERSE = 'https://github.com/nflverse/nflverse-data/releases/download';
+export const valuationsPath = (season) => join(DATA_DIR, `valuations-${season}.json`);
+
+export const METHOD_VERSION = 1;
+const LOOKBACK = 4; // league years of comparable deals
+const K = 10; // comparables per valuation
+const SHOWN = 5; // comparables kept for display
+
+const GROUP = {
+  QB: 'QB', RB: 'RB', FB: 'RB', WR: 'WR', TE: 'TE',
+  LT: 'OT', RT: 'OT', T: 'OT', OT: 'OT', LG: 'IOL', RG: 'IOL', C: 'IOL', G: 'IOL', IOL: 'IOL', OL: 'IOL',
+  IDL: 'IDL', DT: 'IDL', NT: 'IDL', ED: 'ED', EDGE: 'ED', DE: 'ED', OLB: 'LB', LB: 'LB', ILB: 'LB', MLB: 'LB',
+  CB: 'CB', S: 'S', FS: 'S', SS: 'S', SAF: 'S', K: 'K', P: 'P', LS: 'LS',
+};
+export const groupOf = (pos) => GROUP[String(pos || '').toUpperCase()] || null;
+const SPECIALIST = new Set(['K', 'P', 'LS']);
+
+const toNum = (o) => { for (const k of Object.keys(o)) if (typeof o[k] === 'bigint') o[k] = Number(o[k]); return o; };
+
+async function readParquet(url, columns) {
+  const { parquetReadObjects } = await import('hyparquet');
+  const res = await fetch(url, { redirect: 'follow' });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return (await parquetReadObjects({ file: await res.arrayBuffer(), columns })).map(toNum);
+}
+
+// Players crosswalk and snap counts for the seasons the model reads.
+export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
+  const first = season - LOOKBACK - 2; // comparables signed LOOKBACK years back read two prior seasons
+  const players = await readParquet(`${NFLVERSE}/players/players.parquet`, ['gsis_id', 'pfr_id', 'otc_id', 'birth_date', 'display_name']);
+  const snaps = {};
+  for (let y = first; y <= season - 1; y++) {
+    try {
+      snaps[y] = await readParquet(`${NFLVERSE}/snap_counts/snap_counts_${y}.parquet`,
+        ['game_id', 'game_type', 'pfr_player_id', 'team', 'offense_pct', 'defense_pct', 'st_pct']);
+    } catch (e) {
+      if (y < season - 1) throw e; // the season in progress may not be published yet
+    }
+  }
+  const STAT_COLS = ['player_id', 'position', 'games', 'passing_epa', 'rushing_epa', 'rushing_yards', 'receiving_yards', 'target_share',
+    'def_tackles_solo', 'def_tackle_assists', 'def_tackles_for_loss', 'def_sacks', 'def_qb_hits', 'def_interceptions', 'def_pass_defended'];
+  const stats = {};
+  for (let y = first; y <= season - 1; y++) {
+    try { stats[y] = await readParquet(`${NFLVERSE}/stats_player/stats_player_reg_${y}.parquet`, STAT_COLS); }
+    catch (e) { if (y < season - 1) throw e; }
+  }
+  let adv = [];
+  try { adv = await readParquet(`${NFLVERSE}/pfr_advstats/advstats_season_def.parquet`, ['season', 'pfr_id', 'prss', 'sk', 'int', 'tgt', 'yds']); }
+  catch (e) { console.warn('[valuations] PFR advanced defense unavailable:', e.message); }
+  return { players, snaps, stats, adv };
+}
+
+// Production each season, as a percentile among players at the same
+// position (0 = least, 1 = most). Per team game, so missed games count.
+// Offensive linemen and specialists have no box-score production; for them
+// the model leans on role, pay and draft slot.
+const PROD = {
+  QB: (s) => (s.passing_epa || 0) + (s.rushing_epa || 0),
+  RB: (s) => (s.rushing_yards || 0) + (s.receiving_yards || 0),
+  WR: (s) => s.receiving_yards || 0,
+  TE: (s) => s.receiving_yards || 0,
+  ED: (s, a) => (a ? (a.prss || 0) + (a.sk || 0) : (s.def_qb_hits || 0) + 2 * (s.def_sacks || 0)),
+  IDL: (s, a) => (a ? (a.prss || 0) + (a.sk || 0) : (s.def_qb_hits || 0) + 2 * (s.def_sacks || 0)) + 0.5 * (s.def_tackles_for_loss || 0),
+  LB: (s) => (s.def_tackles_solo || 0) + 0.5 * (s.def_tackle_assists || 0) + 2 * (s.def_tackles_for_loss || 0) + 3 * (s.def_sacks || 0) + 2 * (s.def_pass_defended || 0),
+  CB: (s) => 2 * (s.def_pass_defended || 0) + 4 * (s.def_interceptions || 0) + 0.3 * (s.def_tackles_solo || 0),
+  S: (s) => 2 * (s.def_pass_defended || 0) + 4 * (s.def_interceptions || 0) + 0.5 * (s.def_tackles_solo || 0),
+};
+export function productionIndex(inputs, meta, groupByGsis) {
+  const pfrByGsis = new Map(inputs.players.filter((p) => p.gsis_id && p.pfr_id).map((p) => [p.gsis_id, p.pfr_id]));
+  const advKey = new Map((inputs.adv || []).map((a) => [`${a.pfr_id}|${a.season}`, a]));
+  const out = new Map(); // `${gsis}|${y}` → percentile
+  for (const [y, rows] of Object.entries(inputs.stats || {})) {
+    const games = meta[y]?.games || 17;
+    const byGroup = new Map();
+    for (const s of rows) {
+      const g = groupByGsis.get(s.player_id) || groupOf(s.position);
+      if (!g || !PROD[g]) continue;
+      const a = advKey.get(`${pfrByGsis.get(s.player_id)}|${y}`);
+      const v = PROD[g](s, a) / games;
+      if (!byGroup.has(g)) byGroup.set(g, []);
+      byGroup.get(g).push({ id: s.player_id, v });
+    }
+    for (const list of byGroup.values()) {
+      list.sort((a, b) => a.v - b.v);
+      list.forEach((x, i) => out.set(`${x.id}|${y}`, list.length > 1 ? i / (list.length - 1) : 0.5));
+    }
+  }
+  return out;
+}
+const prodBefore = (gsis, Y, prod) => {
+  if (!gsis) return null;
+  const p1 = prod.get(`${gsis}|${Y - 1}`);
+  const p2 = prod.get(`${gsis}|${Y - 2}`);
+  if (p1 == null && p2 == null) return null;
+  return (2 * (p1 ?? 0) + (p2 ?? 0)) / 3;
+};
+
+// Share of his team's regular-season snaps a player played each season:
+// snaps over games, with games he missed counting as zero. Specialists are
+// measured by special-teams snaps.
+export function seasonShares(snaps) {
+  const out = new Map(); // `${pfr}|${season}` → { share, games, st }
+  const meta = {};
+  for (const [y, rows] of Object.entries(snaps)) {
+    const reg = rows.filter((r) => r.game_type === 'REG' && r.pfr_player_id);
+    const teamGames = new Map();
+    for (const r of reg) {
+      if (!teamGames.has(r.team)) teamGames.set(r.team, new Set());
+      teamGames.get(r.team).add(r.game_id);
+    }
+    const games = Math.max(...[...teamGames.values()].map((s) => s.size), 1);
+    meta[y] = { games };
+    const acc = new Map();
+    for (const r of reg) {
+      const a = acc.get(r.pfr_player_id) || { sum: 0, st: 0, g: 0 };
+      a.sum += Math.max(Number(r.offense_pct) || 0, Number(r.defense_pct) || 0);
+      a.st += Number(r.st_pct) || 0;
+      a.g += 1;
+      acc.set(r.pfr_player_id, a);
+    }
+    for (const [id, a] of acc) out.set(`${id}|${y}`, { share: Math.min(1, a.sum / games), st: Math.min(1, a.st / games), games: a.g });
+  }
+  return { shares: out, meta };
+}
+
+// Role going into a signing in league year Y: the last season counts twice
+// as much as the one before.
+function roleBefore(pfr, Y, shares, specialist) {
+  if (!pfr) return null;
+  const pick = (y) => {
+    const s = shares.get(`${pfr}|${y}`);
+    return s ? (specialist ? s.st : s.share) : 0;
+  };
+  const s1 = shares.get(`${pfr}|${Y - 1}`);
+  const s2 = shares.get(`${pfr}|${Y - 2}`);
+  if (!s1 && !s2) return null; // no snaps in either season: no basis
+  return { role: (2 * pick(Y - 1) + pick(Y - 2)) / 3, last: s1 ? (specialist ? s1.st : s1.share) : 0, games: s1?.games || 0 };
+}
+
+const ageIn = (birth, Y) => {
+  if (!birth) return null;
+  const d = new Date(birth);
+  if (Number.isNaN(d.getTime())) return null;
+  // Age on September 1 of the season the deal starts.
+  return Y - d.getUTCFullYear() - (d.getUTCMonth() > 8 ? 1 : 0);
+};
+
+const isRookieDeal = (c) => c.draft_year != null && c.year_signed === c.draft_year;
+
+function wmedian(items) { // [{ v, w }]
+  const s = items.filter((x) => Number.isFinite(x.v)).sort((a, b) => a.v - b.v);
+  const total = s.reduce((a, x) => a + x.w, 0);
+  let run = 0;
+  for (const x of s) { run += x.w; if (run >= total / 2) return x.v; }
+  return null;
+}
+
+// How far apart two players are, for the same position. Each term is in
+// units of a "meaningful difference"; production counts where it exists.
+export const WEIGHTS = { age: 2.5, role: 0.2, prod: 0.15, prev: 0.35, draft: 1.2, missPrev: 1 };
+export function distance(a, b, W = WEIGHTS) {
+  let d = Math.abs(a.age - b.age) / W.age + Math.abs(a.role - b.role) / W.role;
+  if (a.prod != null && b.prod != null) d += Math.abs(a.prod - b.prod) / W.prod;
+  if (a.prev != null && b.prev != null) d += Math.abs(Math.log(a.prev / b.prev)) / W.prev;
+  else if ((a.prev != null) !== (b.prev != null)) d += W.missPrev;
+  if (W.draft) d += Math.abs(a.draft - b.draft) / W.draft;
+  return d;
+}
+const draftScore = (overall) => Math.log(Math.min(Number(overall) || 260, 260));
+
+// The contract history, indexed: players by otc/gsis id, each player's
+// deals by year, and the comparable pool (veteran deals with a known role).
+export function indexContracts(rows, inputs) {
+  const byGsis = new Map();
+  const byOtc = new Map();
+  for (const p of inputs.players) {
+    if (p.gsis_id) byGsis.set(p.gsis_id, p);
+    if (p.otc_id != null) byOtc.set(String(p.otc_id), p);
+  }
+  const person = (c) => (c.gsis_id && byGsis.get(c.gsis_id)) || (c.otc_id != null && byOtc.get(String(c.otc_id))) || null;
+  const dealsOf = new Map(); // otc_id → deals sorted by year
+  for (const c of rows) {
+    const k = String(c.otc_id ?? c.player);
+    if (!dealsOf.has(k)) dealsOf.set(k, []);
+    dealsOf.get(k).push(c);
+  }
+  for (const list of dealsOf.values()) list.sort((a, b) => (a.year_signed ?? 0) - (b.year_signed ?? 0));
+  // What he was paid going into year Y: his latest veteran deal signed before Y.
+  const prevPct = (c, Y) => {
+    const list = dealsOf.get(String(c.otc_id ?? c.player)) || [];
+    let best = null;
+    for (const d of list) if ((d.year_signed ?? 0) < Y && !isRookieDeal(d) && d.apy_cap_pct > 0) best = d;
+    return best ? best.apy_cap_pct : null;
+  };
+  return { person, prevPct };
+}
+
+export function comparablePool(rows, idx, ctx, { from, to }) {
+  const { shares, prod } = ctx;
+  const pool = [];
+  for (const c of rows) {
+    const Y = c.year_signed;
+    if (Y == null || Y < from || Y > to || isRookieDeal(c) || !(c.apy_cap_pct > 0) || !(c.years > 0)) continue;
+    const group = groupOf(c.position);
+    if (!group) continue;
+    const who = idx.person(c);
+    const age = ageIn(who?.birth_date, Y);
+    const r = roleBefore(who?.pfr_id, Y, shares, SPECIALIST.has(group));
+    if (age == null || !r) continue;
+    pool.push({
+      key: String(c.otc_id ?? c.player), group, Y, age, role: r.role, prev: idx.prevPct(c, Y), prod: prod ? prodBefore(who?.gsis_id || c.gsis_id, Y, prod) : null,
+      draft: draftScore(c.draft_overall),
+      pct: c.apy_cap_pct, years: c.years, gtdShare: c.value > 0 ? Math.min(1, (c.guaranteed || 0) / c.value) : 0,
+      name: c.player, apy: Math.round((c.apy || 0) * 1e6), team: c.team || null,
+    });
+  }
+  // A restructure or re-sign can repeat a player's deal in the same year:
+  // keep one deal per player per league year (the larger).
+  const best = new Map();
+  for (const p of pool) {
+    const k = `${p.key}|${p.Y}`;
+    const prev = best.get(k);
+    if (!prev || p.pct > prev.pct) best.set(k, p);
+  }
+  return [...best.values()];
+}
+
+// Values one player from the pool. subject: { group, age, role, prev }
+export function valueAgainst(subject, poolRows, W = WEIGHTS, k = K) {
+  const cands = poolRows.filter((c) => c.group === subject.group && c.key !== subject.key);
+  if (cands.length < k) return null;
+  const near = [];
+  const seen = new Set();
+  for (const x of cands.map((c) => ({ c, d: distance(subject, c, W) })).sort((a, b) => a.d - b.d)) {
+    if (seen.has(x.c.key)) continue; // one deal per player
+    seen.add(x.c.key);
+    near.push(x);
+    if (near.length === k) break;
+  }
+  const w = (d) => 1 / (1 + d);
+  return {
+    pct: wmedian(near.map(({ c, d }) => ({ v: c.pct, w: w(d) }))),
+    years: Math.round(wmedian(near.map(({ c, d }) => ({ v: c.years, w: w(d) })))),
+    gtdShare: Math.round(wmedian(near.map(({ c, d }) => ({ v: c.gtdShare, w: w(d) }))) * 100) / 100,
+    comps: near.slice(0, SHOWN).map(({ c }) => ({
+      name: c.name, year: c.Y, team: c.team, years: c.years, apy: c.apy, pct: Math.round(c.pct * 10000) / 10000,
+      age: c.age, role: Math.round(c.role * 100) / 100, prod: c.prod != null ? Math.round(c.prod * 100) / 100 : null,
+    })),
+    spread: (() => {
+      const pcts = near.map(({ c }) => c.pct).sort((a, b) => a - b);
+      return [pcts[Math.floor(pcts.length * 0.25)], pcts[Math.floor(pcts.length * 0.75)]].map((x) => Math.round(x * 10000) / 10000);
+    })(),
+  };
+}
+
+// Regression per position: log(pay share) from age, role, production,
+// previous pay and draft slot, fit on real deals (at least 1% of the cap).
+// It prices role players well; comparables price starters and stars better
+// (a regression pulls stars toward the average), so each valuation uses
+// comparables when they point to a starter-level deal and the model below.
+const MIN_PCT = 0.01;
+const SWITCH = 0.035;
+const feat = (t) => {
+  const hp = t.prev != null ? 1 : 0;
+  const pr = t.prod ?? 0.5;
+  return [1, t.age, (t.age * t.age) / 100, t.role, pr, t.prod == null ? 1 : 0, hp ? Math.log(t.prev) : 0, hp, t.draft, t.role * pr];
+};
+function ridge(X, y, lambda = 3) {
+  const n = X[0].length;
+  const A = Array.from({ length: n }, () => Array(n).fill(0));
+  const b = Array(n).fill(0);
+  for (let i = 0; i < X.length; i++) for (let j = 0; j < n; j++) { b[j] += X[i][j] * y[i]; for (let k = 0; k < n; k++) A[j][k] += X[i][j] * X[i][k]; }
+  for (let j = 1; j < n; j++) A[j][j] += lambda;
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    for (let r = 0; r < n; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let k = i; k < n; k++) A[r][k] -= f * A[i][k]; b[r] -= f * b[i]; }
+  }
+  return b.map((v, i) => v / A[i][i]);
+}
+export function fitModels(pool) {
+  const out = {};
+  const real = pool.filter((p) => p.pct >= MIN_PCT);
+  for (const g of new Set(real.map((p) => p.group))) {
+    const P = real.filter((p) => p.group === g);
+    if (P.length >= 30) out[g] = ridge(P.map(feat), P.map((p) => Math.log(p.pct)));
+  }
+  return out;
+}
+const predict = (coef, t) => (coef ? Math.exp(feat(t).reduce((a, v, i) => a + v * coef[i], 0)) : null);
+
+// The valuation: comparables (shown either way) and the number to use.
+export function valuate(subject, pool, models) {
+  const real = pool.filter((p) => p.pct >= MIN_PCT);
+  const v = valueAgainst(subject, real);
+  if (!v?.pct) return null;
+  const model = predict(models[subject.group], subject);
+  const useComps = v.pct >= SWITCH || model == null;
+  return { ...v, pct: useComps ? v.pct : model, basis: useComps ? 'comparables' : 'model' };
+}
+
+// Back-test: value the deals signed in `year` using only earlier deals, and
+// compare with what they actually got. Returns the median absolute error as
+// a share of the actual pay, overall and by position.
+export function backtest(rows, idx, ctx, year) {
+  const pool = comparablePool(rows, idx, ctx, { from: year - LOOKBACK, to: year - 1 });
+  const tests = comparablePool(rows, idx, ctx, { from: year, to: year });
+  const models = fitModels(pool);
+  const errs = [];
+  const byGroup = {};
+  for (const t of tests) {
+    if (t.pct < MIN_PCT) continue; // near-minimum deals: not what users price
+    const v = valuate(t, pool, models);
+    if (!v?.pct) continue;
+    const e = Math.abs(v.pct - t.pct) / t.pct;
+    errs.push(e);
+    (byGroup[t.group] ||= []).push(e);
+  }
+  const med = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[s.length >> 1] * 1000) / 1000 : null; };
+  return {
+    year, tested: errs.length, median_error: med(errs),
+    within_25pct: errs.length ? Math.round((errs.filter((e) => e <= 0.25).length / errs.length) * 1000) / 1000 : null,
+    by_group: Object.fromEntries(Object.entries(byGroup).map(([g, xs]) => [g, { n: xs.length, median_error: med(xs) }])),
+  };
+}
+
+// Valuations for every player in the contracts file (pending free agents and
+// players under contract), keyed by OTC id.
+export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_DRAFT_YEAR, builtAt = new Date().toISOString() } = {}) {
+  const { shares, meta } = seasonShares(inputs.snaps);
+  const idx = indexContracts(rows, inputs);
+  const prod = productionIndex(inputs, meta, groupsByGsis(rows));
+  const ctx = { shares, prod };
+  const pool = comparablePool(rows, idx, ctx, { from: season - LOOKBACK, to: season - 1 });
+  const models = fitModels(pool);
+  const rowById = new Map(rows.map((r) => [String(r.otc_id), r]));
+  const out = {};
+  const subjects = [...contractsFile.pending_free_agents, ...contractsFile.players];
+  for (const p of subjects) {
+    if (p.id == null || out[p.id]) continue;
+    const group = groupOf(p.pos);
+    const raw = rowById.get(String(p.id)) || { otc_id: p.id, gsis_id: p.gsis, player: p.name };
+    const who = idx.person(raw);
+    const age = ageIn(who?.birth_date, season);
+    const r = roleBefore(who?.pfr_id, season, shares, SPECIALIST.has(group));
+    if (!group || age == null || !r) continue;
+    const prev = idx.prevPct({ ...raw, otc_id: p.id }, season);
+    const pr = prodBefore(who?.gsis_id || p.gsis, season, prod);
+    const v = valuate({ key: String(p.id), group, age, role: r.role, prev, prod: pr, draft: draftScore(raw.draft_overall ?? p.draft?.pick) }, pool, models);
+    if (!v?.pct) continue;
+    out[p.id] = {
+      pct: Math.round(v.pct * 10000) / 10000, basis: v.basis, years: v.years, gtd_share: v.gtdShare, spread: v.spread,
+      age, role: Math.round(r.role * 100) / 100, prod: pr != null ? Math.round(pr * 100) / 100 : null, last_share: Math.round(r.last * 100) / 100, last_games: r.games,
+      prev_pct: prev != null ? Math.round(prev * 10000) / 10000 : null,
+      comps: v.comps,
+    };
+  }
+  const lastSeason = season - 1;
+  return {
+    season,
+    version: METHOD_VERSION,
+    built_at: builtAt,
+    sources: ['nflverse contracts (OverTheCap)', 'nflverse snap counts (Pro Football Reference)', 'nflverse players'],
+    window: { from: season - LOOKBACK, to: season - 1 },
+    snap_seasons: Object.fromEntries(Object.entries(meta).filter(([y]) => Number(y) >= lastSeason - 1)),
+    pool_size: pool.length,
+    backtest: [backtest(rows, idx, ctx, season - 1), backtest(rows, idx, ctx, season - 2)],
+    players: out,
+  };
+}
+
+// Position group per player from his latest contract.
+export function groupsByGsis(rows) {
+  const m = new Map();
+  for (const r of rows) if (r.gsis_id) { const g = groupOf(r.position); if (g) m.set(r.gsis_id, g); }
+  return m;
+}
+
+// ---------------------------------------------------------------------------
+let cache = { season: null, data: null, at: 0 };
+export function invalidateValuations() { cache = { season: null, data: null, at: 0 }; }
+
+export async function loadValuations(season = CURRENT_DRAFT_YEAR) {
+  if (cache.season === season && cache.data && Date.now() - cache.at < 10 * 60_000) return cache.data;
+  let data = null;
+  try {
+    const { rows } = await pool.query('SELECT data FROM valuation_snapshots WHERE season = $1 ORDER BY built_at DESC LIMIT 1', [season]);
+    if (rows[0]) data = rows[0].data;
+  } catch (e) {
+    if (e.code !== '42P01') console.warn('[valuations] snapshot read failed:', e.message);
+  }
+  if (!data) {
+    try { data = JSON.parse(readFileSync(valuationsPath(season), 'utf8')); } catch { data = null; }
+  }
+  cache = { season, data, at: Date.now() };
+  return data;
+}
+
+// Adds `valuation` to each player that has one, priced at the cap limit:
+// apy (his market per year) and range (what the middle half of his
+// comparables got, as shares of the cap, priced the same way).
+export function withValuations(list, vals, capLimit) {
+  if (!vals?.players || !capLimit) return list;
+  const price = (pct) => Math.round((pct * capLimit) / 1e5) * 1e5;
+  return list.map((p) => {
+    const v = p.id != null && vals.players[p.id];
+    if (!v) return p;
+    return { ...p, valuation: { ...v, apy: price(v.pct), range: v.spread.map(price), comps: v.comps.map((c) => ({ ...c, now: price(c.pct) })) } };
+  });
+}
+
+// What the valuations rest on, for the UI's "how this is calculated".
+export const valuationMeta = (vals) => (vals ? {
+  built_at: vals.built_at, window: vals.window, sources: vals.sources, version: vals.version,
+  backtest: (vals.backtest || []).map(({ year, tested, median_error, within_25pct }) => ({ year, tested, median_error, within_25pct })),
+} : null);
