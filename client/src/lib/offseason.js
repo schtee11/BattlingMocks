@@ -169,6 +169,8 @@ export function effectivePicks(picks, state) {
 
 export function restructureRoom(p, season) {
   if (p.est) return { max: 0, years: 0, reason: 'No yearly breakdown for this contract yet' };
+  // One restructure per player per offseason; change that one instead.
+  if (p.restructured) return { max: 0, years: 0, reason: `Already restructured this offseason (${fmt(p.restructured)} converted)` };
   const years = yearsOf(p, season).length;
   if (years < 2) return { max: 0, years, reason: 'Final contract year: nothing to spread a bonus over' };
   const max = Math.max(0, (p.cap[season]?.base || 0) - SALARY_FLOOR);
@@ -270,6 +272,7 @@ function applyRaw(state, move) {
         if (y === season) { row.base -= amount; row.cap -= amount; row.paid = (row.paid || 0) + amount; }
       });
       p.moves.push('Restructured');
+      p.restructured = amount;
       return { state: s, label: `Restructured ${p.name}, converted ${fmt(amount)}`, player: p };
     }
     case 'extend': {

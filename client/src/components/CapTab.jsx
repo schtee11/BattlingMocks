@@ -10,7 +10,7 @@ import { UndoButton } from './UndoButton.jsx';
 import { SinceBanner } from './SinceBanner.jsx';
 import { useFirmness } from '../hooks/useFirmness.js';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
-import { effectivePicks, placeholderDraft, playerKey, previewMove } from '../lib/offseason.js';
+import { effectivePicks, placeholderDraft, playerKey, previewMove, replay } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
 import { rosterNeeds } from '../lib/teamNeeds.js';
 import { capIdeas } from '../lib/capIdeas.js';
@@ -57,6 +57,16 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   const spend = useMemo(() => (state ? spendByPosition(state.players, season) : []), [state, season]);
   const starters = useMemo(() => new Set(needs.flatMap((n) => n.starters)), [needs]);
   const ideas = useMemo(() => capIdeas(state, { starters }), [state, starters]);
+  // A player restructured earlier this offseason: the dialog changes that
+  // restructure (measured on the plan without it) instead of stacking one.
+  const restructureEdit = useMemo(() => {
+    if (!cap || target?.kind !== 'player') return null;
+    const key = playerKey(target.player);
+    const index = off.moves.findIndex((m) => m.type === 'restructure' && String(m.player) === key);
+    if (index < 0) return null;
+    const base = replay(cap, off.moves.filter((_, k) => k !== index)).state;
+    return { index, amount: off.moves[index].amount, base };
+  }, [cap, target, off.moves]);
   // The player the last move touched, so his row can flash.
   const ledger = off?.result?.ledger || [];
   const lastMove = ledger.length ? ledger[ledger.length - 1].move : null;
@@ -90,7 +100,18 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
   const limitLabel = cap.cap_limit_source === 'admin' ? 'Projected cap, set by GM Desk' : 'Projected cap, from OverTheCap';
   const next = [season + 1, season + 2];
   const fetched = cap.fetched_at ? new Date(cap.fetched_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : null;
-  const confirm = (move) => { off.addMove(move); setTarget(null); };
+  const confirm = (move) => {
+    if (move.type === 'restructure' && restructureEdit) {
+      // Say so if the new amount leaves a later move without the room it needed.
+      const next = off.moves.map((m, k) => (k === restructureEdit.index ? { ...m, ...move } : m));
+      const before = new Set(off.result.ledger.map((l, k) => (l.error ? k : -1)));
+      const broken = replay(cap, next).ledger.filter((l, k) => l.error && !before.has(k));
+      off.replaceMove(restructureEdit.index, move);
+      if (broken.length) toast.error(`Changed the restructure. Now skipped for lack of room: ${broken.map((l) => l.label).join('; ')}`, { duration: 6000 });
+      else toast.success('Restructure changed');
+    } else off.addMove(move);
+    setTarget(null);
+  };
   const fas = showAllFA ? state.pending : state.pending.slice(0, 15);
   const estimated = state.players.filter((p) => p.est).length;
 
@@ -246,7 +267,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
           </p>
         </div>
       </div>
-      <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} starters={starters}
+      <MoveDialog target={target} state={state} onClose={closeDialog} onConfirm={confirm} starters={starters} restructureEdit={restructureEdit}
         onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }}
         seed={String(off.active?.id ?? 'unsaved')} firmness={firmness} onLowball={lowball} />
       <TradeDialog open={trading} onClose={() => setTrading(false)} state={state} order={order} ourPicks={orderPicks || []} seed={String(off.active?.id ?? 'unsaved')}

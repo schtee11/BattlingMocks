@@ -53,12 +53,12 @@ function moveFrom(sc, t, key) {
   }
 }
 
-export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved', firmness = {}, onLowball, starters, onFund }) {
+export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved', firmness = {}, onLowball, starters, onFund, restructureEdit = null }) {
   const p = target?.player;
   const pending = target?.kind === 'fa';
   const season = state?.season;
   const key = p ? playerKey(p) : null;
-  const list = useMemo(() => (p && state ? scenarios(state, p, { pending }) : []), [p, state, pending]);
+  const list = useMemo(() => (p && state ? scenarios(state, p, { pending, restructureEdit }) : []), [p, state, pending, restructureEdit]);
   const [sel, setSel] = useState(null);
   const [terms, setTerms] = useState({});
   const [reply, setReply] = useState(null);
@@ -79,13 +79,15 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
 
   const sc = list.find((s) => s.id === sel) || list[0];
   const move = useMemo(() => moveFrom(sc, terms, key), [sc, terms, key]);
-  const timeline = useMemo(() => (state && key ? capTimeline(state, move, key) : null), [state, move, key]);
+  // Changing an earlier restructure is measured on the plan without it.
+  const scState = sc?.edit && restructureEdit ? restructureEdit.base : state;
+  const timeline = useMemo(() => (scState && key ? capTimeline(scState, move, key) : null), [scState, move, key]);
   // The comparison's other side: the chosen scenario as offered, else the
   // no-move one (keep, or let him go), else the first other scenario.
   const others = list.filter((s) => s.id !== sc?.id && !s.error);
   const base = others.find((s) => s.id === baseId) || others.find((s) => !s.move) || others[0] || null;
   const ledgerA = useMemo(() => (state && key && base ? dealLedger(state, base.move, key) : null), [state, key, base]);
-  const ledgerB = useMemo(() => (state && key ? dealLedger(state, move, key) : null), [state, key, move]);
+  const ledgerB = useMemo(() => (scState && key ? dealLedger(scState, move, key) : null), [scState, key, move]);
   const firm = firmness[key] || 0;
   const entry = useMemo(() => (p && sc && NEGOTIATED.has(sc.kind)
     ? negotiationEntry(p, { season, team: state.team, seed, extend: sc.kind === 'extend' }) : null), [p, sc, season, state, seed]);
@@ -117,7 +119,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
   const age = playerAge(p, season);
   const cur = p.cap?.[season];
   const chips = !pending ? situations(p, state, starters) : [];
-  const label = !move ? 'Done' : entry && warm >= 1 ? (sc.kind === 'extend' ? 'Sign the extension' : 'Sign him') : CONFIRM[sc.kind];
+  const label = !move ? 'Done' : entry && warm >= 1 ? (sc.kind === 'extend' ? 'Sign the extension' : 'Sign him') : sc.edit ? 'Change restructure' : CONFIRM[sc.kind];
 
   return (
     <Modal open={!!p} onClose={onClose} size="2xl" title={<span className="flex items-center gap-2"><PositionBadge position={capPos(p.pos)} />{p.name}</span>} footer={<>
@@ -140,7 +142,7 @@ export function MoveDialog({ target, state, onClose, onConfirm, seed = 'unsaved'
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="grid gap-4 content-start min-w-0">
-          <Editor sc={sc} p={p} state={state} terms={terms} setT={setT} entry={entry} />
+          <Editor sc={sc} p={sc.edit && restructureEdit ? restructureEdit.base.players.find((x) => playerKey(x) === key) || p : p} state={scState} terms={terms} setT={setT} entry={entry} edit={!!sc.edit} />
           {entry && (
             <div className="grid gap-1.5" aria-live="polite">
               <span className="text-[12px] text-text-muted">
@@ -227,7 +229,7 @@ function YearsPicker({ value, max, onChange, label }) {
   );
 }
 
-function Editor({ sc, p, state, terms, setT, entry }) {
+function Editor({ sc, p, state, terms, setT, entry, edit = false }) {
   const { season } = state;
   switch (sc.kind) {
     case 'keep': return <p className="text-[14px] text-text-secondary">His contract stays as it is. Compare the other scenarios above to see what each would change.</p>;
@@ -237,7 +239,11 @@ function Editor({ sc, p, state, terms, setT, entry }) {
       const room = restructureRoom(p, season);
       return (
         <div className="grid gap-3">
-          <p className="text-[14px] text-text-secondary">Turn base salary into a signing bonus spread over {room.years} years: room now, higher cap numbers later.</p>
+          <p className="text-[14px] text-text-secondary">
+            {edit
+              ? `You restructured him earlier this offseason. A contract is restructured once per offseason, so this changes that restructure instead of adding another.`
+              : `Turn base salary into a signing bonus spread over ${room.years} years: room now, higher cap numbers later.`}
+          </p>
           <Slider label="Salary converted to bonus" value={terms.amount || 0} min={100_000} max={room.max} step={100_000}
             onChange={(v) => setT({ amount: v })} format={money} marks={[{ value: room.max / 2, label: 'Half' }]} />
         </div>

@@ -65,7 +65,10 @@ export function dealLedger(state, move, key, n = TIMELINE_YEARS) {
 }
 
 // The scenarios for a player under contract or a pending free agent.
-export function scenarios(state, p, { pending = false } = {}) {
+// restructureEdit: { amount, base } when he was already restructured this
+// offseason: the restructure scenario changes that one, measured on `base`
+// (the plan without it).
+export function scenarios(state, p, { pending = false, restructureEdit = null } = {}) {
   const { season } = state;
   const key = playerKey(p);
   const out = [];
@@ -82,8 +85,14 @@ export function scenarios(state, p, { pending = false } = {}) {
     return out;
   }
   add('keep', 'Keep as is', 'keep', null, 'No change');
-  const room = restructureRoom(p, season);
-  if (room.max) add('restructure', 'Restructure', 'restructure', { type: 'restructure', player: key, amount: room.max }, `Convert up to ${short(room.max)} into a bonus`);
+  if (restructureEdit) {
+    const move = { type: 'restructure', player: key, amount: restructureEdit.amount };
+    out.push({ id: 'restructure', title: 'Change restructure', kind: 'restructure', move, edit: true,
+      note: `Now converting ${short(restructureEdit.amount)}; change the amount`, ...capTimeline(restructureEdit.base, move, key) });
+  } else {
+    const room = restructureRoom(p, season);
+    if (room.max) add('restructure', 'Restructure', 'restructure', { type: 'restructure', player: key, amount: room.max }, `Convert up to ${short(room.max)} into a bonus`);
+  }
   const ext = extendOffers(p, season);
   const eo = ext.offers.find((x) => x.id === ext.recommended);
   if (eo) add('extend', 'Extend', 'extend', { type: 'extend', player: key, years: eo.years, apy: eo.apy, bonus: eo.bonus, convert: true }, `Add years at about ${short(eo.apy)} a year`);
