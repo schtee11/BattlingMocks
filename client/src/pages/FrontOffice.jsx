@@ -188,7 +188,7 @@ export default function FrontOffice() {
 
       {draftRun && (
         <div className={tab === 'draft' ? 'flex-1 min-h-0' : 'hidden'}>
-          <OfficeDraft team={team} offseason={draftRun} onSignClass={signClass} onExit={() => { setDraftRun(null); showTab('cap'); }} />
+          <OfficeDraft team={team} offseason={draftRun} active={tab === 'draft'} onSignClass={signClass} onExit={() => { setDraftRun(null); showTab('cap'); }} />
         </div>
       )}
       {tab === 'draft' ? (

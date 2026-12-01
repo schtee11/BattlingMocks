@@ -1511,7 +1511,7 @@ const PHASE_DONE = 'done';
 const SPEED_STEPS = [2500, 1500, 800, 400, 150, 0];
 const SPEED_LABELS = ['Slowest', 'Slower', 'Slow', 'Normal', 'Fast', 'Instant'];
 
-function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offseason = null, embedded = false, onSignClass = null }) {
+function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offseason = null, embedded = false, onSignClass = null, active = true }) {
   const { user } = useAuth();
   const nav = useNavigate();
 
@@ -1680,8 +1680,10 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
   // and body to fixed+overflow:hidden is the only reliable cross-browser
   // scroll lock. We save/restore scrollY so the page doesn't jump when
   // returning to the team mock list.
+  // In the Front Office the draft stays mounted on other tabs (to keep the
+  // picks), so the lock only holds while its tab is showing.
   useEffect(() => {
-    if (phase === PHASE_DONE) {
+    if (phase === PHASE_DONE || !active) {
       // Release lock — ResultsView uses a fixed overlay with its own scroll
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
@@ -1704,7 +1706,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
       document.body.style.overflow = '';
       window.scrollTo(0, scrollY);
     };
-  }, [phase]);
+  }, [phase, active]);
 
   // Mobile: tab-based layout replaces the old resizable panels
   const [mobileTab, setMobileTab] = useState('board'); // 'board' | 'picks' | 'prospects'
@@ -3482,7 +3484,7 @@ function SavedMocksList({ mocks, onOpen, onDelete, onNew }) {
 // The draft room inside the Front Office: the offseason's draft, run in
 // place under the team's masthead. Loads its own board and order; signing
 // the class goes through onSignClass instead of leaving the page.
-export function OfficeDraft({ team, offseason, onSignClass, onExit }) {
+export function OfficeDraft({ team, offseason, onSignClass, onExit, active = true }) {
   const [players, setPlayers] = useState(null);
   const [draftOrder, setDraftOrder] = useState(null);
   useEffect(() => {
@@ -3503,7 +3505,7 @@ export function OfficeDraft({ team, offseason, onSignClass, onExit }) {
   }
   return (
     <div className="h-full flex flex-col" style={{ overflow: 'hidden' }}>
-      <DraftSimulator team={team} players={players} draftOrder={order} onSaved={() => {}} onChangeTeam={onExit} offseason={offseason} embedded onSignClass={onSignClass} />
+      <DraftSimulator team={team} players={players} draftOrder={order} onSaved={() => {}} onChangeTeam={onExit} offseason={offseason} embedded onSignClass={onSignClass} active={active} />
     </div>
   );
 }
