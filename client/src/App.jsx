@@ -72,6 +72,9 @@ export default function App() {
       </div>
       <Toaster
         position="top-right"
+        // In a draft run from an offseason, keep toasts off the team bar
+        // (its cap figure and "Back to the offseason" sit top right).
+        containerStyle={location.pathname === '/team-mock' && location.state?.offseason ? { top: 'calc(var(--nav-h) + 62px)' } : undefined}
         // Short default so rapid-fire events (e.g. fast drafting) don't leave
         // a tower of banners covering the Draft/Submit buttons.
         toastOptions={{

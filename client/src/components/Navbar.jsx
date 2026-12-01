@@ -110,6 +110,9 @@ export default function Navbar() {
     }
   };
   const showTabbar = !HIDE_TABBAR.includes(location.pathname);
+  // A draft run from an offseason is part of the Front Office.
+  const officeDraft = location.pathname === '/team-mock' && !!location.state?.offseason;
+  const activeFor = (to, isActive) => (officeDraft ? to === '/office' : isActive);
 
   return (
     <>
@@ -127,14 +130,14 @@ export default function Navbar() {
                 onClick={item.to === '/team-mock' ? onDraftRoom : undefined}
                 className={({ isActive }) =>
                   `relative h-full flex items-center px-3.5 text-[14.5px] font-semibold font-semi transition-colors ${
-                    isActive ? 'text-white' : 'text-white/65 hover:text-white'
+                    activeFor(item.to, isActive) ? 'text-white' : 'text-white/65 hover:text-white'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
                     {item.label}
-                    {isActive && <span className="absolute left-3.5 right-3.5 bottom-0 h-[3px] bg-brand" aria-hidden="true" />}
+                    {activeFor(item.to, isActive) && <span className="absolute left-3.5 right-3.5 bottom-0 h-[3px] bg-brand" aria-hidden="true" />}
                   </>
                 )}
               </NavLink>

@@ -25,6 +25,7 @@ import { OffseasonDraftCard } from '../components/OffseasonDraftCard.jsx';
 import { OnTheClock } from '../components/OnTheClock.jsx';
 import { classStory, futurePickMoves, pickAdvice, pickReaction, slotCost } from '../lib/draftAdvice.js';
 import { ClassStory } from '../components/ClassStory.jsx';
+import { OffseasonDraftBar } from '../components/OffseasonDraftBar.jsx';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import {
   buildFutureOwnership,
@@ -2651,6 +2652,17 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
           WebkitOverflowScrolling: 'touch',
         }}
       >
+      {offseason && (
+        <div className="sticky top-0 z-10">
+          <OffseasonDraftBar
+            team={team}
+            offseason={offseason}
+            picksMade={myPicks.length}
+            signed={myPicks.reduce((a, p) => a + (slotCost(p, draftSeason, offseason.capLimit)?.firstYear || 0), 0)}
+            inProgress
+          />
+        </div>
+      )}
       <ResultsView
         team={team}
         picks={picks}
@@ -2680,6 +2692,15 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
 
   return (
     <div className="flex flex-col h-full">
+      {offseason && (
+        <OffseasonDraftBar
+          team={team}
+          offseason={offseason}
+          picksMade={myPicks.length}
+          signed={myPicks.reduce((a, p) => a + (slotCost(p, draftSeason, offseason.capLimit)?.firstYear || 0), 0)}
+          inProgress={phase !== PHASE_READY}
+        />
+      )}
       {/* ── Desktop ── */}
       <div className="hidden md:flex flex-1 overflow-hidden gap-0">
         {/* Left: My picks + Draft history */}
