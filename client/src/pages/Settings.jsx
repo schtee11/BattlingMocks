@@ -290,10 +290,10 @@ export default function Settings() {
 
       <div className="text-center mt-5">
         <Link
-          to="/draft"
+          to="/office"
           className="caption text-text-muted hover:text-text-primary transition"
         >
-          ← Back to draft
+          ← Back to the front office
         </Link>
       </div>
     </div>

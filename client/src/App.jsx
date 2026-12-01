@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Navbar, { hidesTabbar } from './components/Navbar.jsx';
 import Home from './pages/Home.jsx';
@@ -8,14 +8,10 @@ import { Skeleton } from './components/ui/Skeleton.jsx';
 
 // Code-split every non-landing route so the initial bundle stays small.
 const Join = lazy(() => import('./pages/Join.jsx'));
-const Draft = lazy(() => import('./pages/Draft.jsx'));
-const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage.jsx'));
-const MyMock = lazy(() => import('./pages/MyMock.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const TeamMock = lazy(() => import('./pages/TeamMock.jsx'));
 const AuthCallback = lazy(() => import('./pages/AuthCallback.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
-const Live = lazy(() => import('./pages/Live.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
 const BigBoard = lazy(() => import('./pages/BigBoard.jsx'));
 const Guide = lazy(() => import('./pages/Guide.jsx'));
@@ -53,11 +49,12 @@ export default function App() {
               <Route path="/league" element={<League />} />
               <Route path="/o/:slug" element={<SharedOffseason />} />
               <Route path="/join" element={<Join />} />
-              <Route path="/draft" element={<Draft />} />
-              <Route path="/leaderboard" element={<LeaderboardPage />} />
-              <Route path="/my-mock" element={<MyMock />} />
+              {/* The contest and prediction pages are retired; old links land in the front office. */}
+              <Route path="/draft" element={<Navigate to="/office" replace />} />
+              <Route path="/leaderboard" element={<Navigate to="/office" replace />} />
+              <Route path="/my-mock" element={<Navigate to="/office" replace />} />
               <Route path="/team-mock" element={<TeamMock />} />
-              <Route path="/live" element={<Live />} />
+              <Route path="/live" element={<Navigate to="/office" replace />} />
               <Route path="/admin" element={<Admin />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/my-board" element={<BigBoard />} />

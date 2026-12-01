@@ -22,7 +22,7 @@ export const NAV = [
 ];
 
 // Routes that own the bottom of the screen on phones (their own action bars).
-export const HIDE_TABBAR = ['/team-mock', '/draft'];
+export const HIDE_TABBAR = ['/team-mock'];
 // The draft has its own bottom bar on phones, inside the Front Office too.
 export const hidesTabbar = (location) =>
   HIDE_TABBAR.includes(location.pathname) || (location.pathname === '/office' && new URLSearchParams(location.search).get('tab') === 'draft');

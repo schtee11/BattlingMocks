@@ -99,7 +99,7 @@ export default function AuthCallback() {
         // If the user came from a guest team-mock session that stashed a
         // pending mock, land them on /team-mock so it can be auto-saved.
         const pendingMock = localStorage.getItem('mds_pending_team_mock');
-        const dest = pendingMock ? '/team-mock' : '/draft';
+        const dest = pendingMock ? '/team-mock' : '/office';
         window.history.replaceState(null, '', dest);
         nav(dest, { replace: true });
       } catch (e) {

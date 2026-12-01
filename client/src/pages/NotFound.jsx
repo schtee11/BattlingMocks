@@ -41,8 +41,8 @@ export default function NotFound() {
         <Link to="/">
           <Button>Back to Home</Button>
         </Link>
-        <Link to="/draft">
-          <Button variant="secondary">Start a Mock</Button>
+        <Link to="/office">
+          <Button variant="secondary">Open the front office</Button>
         </Link>
       </div>
     </div>

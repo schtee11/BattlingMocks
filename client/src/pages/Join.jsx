@@ -46,12 +46,12 @@ export default function Join() {
   usePageMeta({
     title: 'Sign In — Join the 2027 NFL Mock Draft Simulator',
     description:
-      'Create a free account to compete in the 2027 NFL Mock Draft Simulator. Sign in with Discord or Google to submit your picks and climb the live leaderboard.',
+      'Create a free GM Desk account. Sign in with Discord or Google to save your offseason plans and draft classes, and share them.',
     path: '/join',
   });
 
   useEffect(() => {
-    if (user) nav('/draft');
+    if (user) nav('/office');
   }, [user, nav]);
 
   if (user) {
@@ -62,8 +62,8 @@ export default function Join() {
           <div className="text-text-primary font-display text-2xl mt-1 mb-4">
             {prettyName(user.display_name)}
           </div>
-          <Link to="/draft">
-            <Button size="lg">Open the draft room</Button>
+          <Link to="/office">
+            <Button size="lg">Open the front office</Button>
           </Link>
         </Card>
       </div>
@@ -73,13 +73,12 @@ export default function Join() {
   return (
     <div className="max-w-md mx-auto px-4 py-16 md:py-20 route-fade">
       <Card glass className="p-7 md:p-8">
-        <div className="caption text-accent">2027 NFL Draft</div>
+        <div className="caption text-accent">2027 offseason</div>
         <h1 className="font-display display-xl text-[32px] text-text-primary mt-1">
-          Claim Your Spot
+          Sign in to GM Desk
         </h1>
         <p className="text-text-secondary text-[13.5px] leading-relaxed mt-2 mb-6">
-          Sign in to start building your mock draft and compete on the public
-          leaderboard.
+          Save your offseason plans and draft classes across devices, and share a link to your offseason.
         </p>
 
         <a
