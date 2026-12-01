@@ -77,7 +77,7 @@ function snapshot(S) {
     team: t, season: S, tagEstimates: {},
     players: players.filter((p) => p.team === t).map((p) => {
       const v = vals.players[p.id];
-      return { ...p, valuation: v ? { pct: v.pct, last_share: v.last_share } : undefined };
+      return { ...p, valuation: v ? { pct: v.pct, contract_pct: v.contract_pct, last_share: v.last_share } : undefined };
     }),
     pending: pending.filter((p) => p.team === t).map((p) => ({ ...p, valuation: vals.players[p.id] ? { last_share: vals.players[p.id].last_share, pct: vals.players[p.id].pct } : undefined })),
   }));
@@ -112,14 +112,23 @@ function hits(needsBy, events, k) {
   for (const e of events) { const l = needsBy[e.team]; if (!l) continue; n++; if (l.slice(0, k).includes(e.g)) h++; }
   return { h, n };
 }
+// Penalty strength for a position's share of top-3 calls drifting from its
+// share of what teams actually acquired (keeps any one position from being
+// named for most teams just because it's acquired often).
+const BALANCE = Number(process.env.BALANCE ?? 0.5);
 function evaluate(years, counts, weights, vacancy = 0) {
   let h3 = 0, h5 = 0, n = 0;
+  const calls = {}; const acq = {}; let nc = 0; let na = 0;
   for (const S of years) {
     const nb = needsFor(S, counts, weights, vacancy);
     const a3 = hits(nb, snaps[S].events, 3); const a5 = hits(nb, snaps[S].events, 5);
     h3 += a3.h; h5 += a5.h; n += a3.n;
+    for (const l of Object.values(nb)) for (const g of l.slice(0, 3)) { calls[g] = (calls[g] || 0) + 1; nc++; }
+    for (const e of snaps[S].events) { acq[e.g] = (acq[e.g] || 0) + 1; na++; }
   }
-  return { top3: h3 / n, top5: h5 / n, n, score: (h3 + h5) / (2 * n) };
+  const gs = new Set([...Object.keys(calls), ...Object.keys(acq)]);
+  const drift = [...gs].reduce((a, g) => a + Math.abs((calls[g] || 0) / nc - (acq[g] || 0) / na), 0);
+  return { top3: h3 / n, top5: h5 / n, n, drift, score: (h3 + h5) / (2 * n) - BALANCE * drift, calls };
 }
 function luck(years, counts, weights, vacancy = 0) {
   let tot = 0, runs = 0;
@@ -190,7 +199,7 @@ if (existsSync(oldPath)) {
   report.espn_list = { top3: hits(old, snaps[HOLDOUT].events, 3).h / fitted.n, top5: hits(old, snaps[HOLDOUT].events, 5).h / fitted.n };
 }
 console.log(`\nHeld-out ${HOLDOUT} (${fitted.n} events):`);
-console.log(`  calibrated:       top-3 ${pct(report.calibrated.top3)}  top-5 ${pct(report.calibrated.top5)}  (luck top-3 ${pct(report.calibrated.luck_top3)})`);
+console.log(`  calibrated:       top-3 ${pct(report.calibrated.top3)}  top-5 ${pct(report.calibrated.top5)}  (luck top-3 ${pct(report.calibrated.luck_top3)}) | balance ${BALANCE} | top-3 calls ${JSON.stringify(fitted.calls)}`);
 console.log(`  without vacated:  top-3 ${pct(report.calibrated_without_vacated_snaps.top3)}  top-5 ${pct(report.calibrated_without_vacated_snaps.top5)}`);
 console.log(`  pay-weighted:     top-3 ${pct(report.previous_model.top3)}  top-5 ${pct(report.previous_model.top5)}  (luck top-3 ${pct(report.previous_model.luck_top3)})`);
 if (report.espn_list) console.log(`  old ESPN list:    top-3 ${pct(report.espn_list.top3)}  top-5 ${pct(report.espn_list.top5)}`);
@@ -201,6 +210,7 @@ writeFileSync(calibrationPath, JSON.stringify({
   trained_on: TRAIN,
   starters_per_team: best.counts,
   counts_name: best.name,
+  balance: BALANCE,
   weight: best.weights,
   vacancy_weight: best.vacancy,
   train: best.train,

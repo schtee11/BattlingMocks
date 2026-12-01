@@ -696,14 +696,14 @@ function NeedSlots({ n }) {
               </span>
             )}
           </span>
-          <span className="relative h-2 rounded-full bg-bg-elevated" title={`League median starter: ${Math.round(bench * 100)}th percentile`}>
-            {s && <span className={`absolute inset-y-0 left-0 rounded-full ${s.grade >= bench - 0.05 ? 'bg-good' : s.grade >= bench * 0.6 ? 'bg-accent' : 'bg-bad'}`} style={{ width: `${Math.round(s.grade * 100)}%` }} />}
-            <span className="absolute -top-1 -bottom-1 w-px bg-text-primary/70" style={{ left: `${Math.round(bench * 100)}%` }} aria-hidden="true" />
+          <span className="relative h-2 rounded-full bg-bg-elevated" title={`Typical player in this spot: ${Math.round((s?.bench ?? bench) * 100)}th percentile`}>
+            {s && <span className={`absolute inset-y-0 left-0 rounded-full ${s.grade >= (s.bench ?? bench) - 0.05 ? 'bg-good' : s.grade >= (s.bench ?? bench) * 0.6 ? 'bg-accent' : 'bg-bad'}`} style={{ width: `${Math.round(s.grade * 100)}%` }} />}
+            <span className="absolute -top-1 -bottom-1 w-px bg-text-primary/70" style={{ left: `${Math.round((s?.bench ?? bench) * 100)}%` }} aria-hidden="true" />
           </span>
         </div>
       ))}
       <span className="text-[11.5px] text-text-muted">
-        Line: the league&apos;s median starter ({Math.round(bench * 100)}th percentile).{' '}
+        Line: the league&apos;s typical player in that spot (best vs. best, second vs. second).{' '}
         {n.backup ? `Next up: ${n.backup.name} (${Math.round(n.backup.grade * 100)}th).` : 'No backup under contract.'}
         {n.leaving?.length ? ` Unsigned starter${n.leaving.length > 1 ? 's' : ''} leaving in free agency: ${n.leaving.join(', ')}.` : ''}
       </span>

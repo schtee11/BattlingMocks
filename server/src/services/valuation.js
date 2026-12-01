@@ -41,7 +41,13 @@ const toNum = (o) => { for (const k of Object.keys(o)) if (typeof o[k] === 'bigi
 
 async function readParquet(url, columns) {
   const { parquetReadObjects } = await import('hyparquet');
-  const res = await fetch(url, { redirect: 'follow' });
+  // GitHub release downloads occasionally fail with a 5xx; retry those.
+  let res;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    res = await fetch(url, { redirect: 'follow' });
+    if (res.ok || res.status < 500) break;
+    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+  }
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return (await parquetReadObjects({ file: await res.arrayBuffer(), columns })).map(toNum);
 }
@@ -63,8 +69,9 @@ export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
     'def_tackles_solo', 'def_tackle_assists', 'def_tackles_for_loss', 'def_sacks', 'def_qb_hits', 'def_interceptions', 'def_pass_defended'];
   const stats = {};
   for (let y = first; y <= season - 1; y++) {
+    // A missing season only costs that season's production scores.
     try { stats[y] = await readParquet(`${NFLVERSE}/stats_player/stats_player_reg_${y}.parquet`, STAT_COLS); }
-    catch (e) { if (y < season - 1) throw e; }
+    catch (e) { console.warn(`[valuations] no ${y} player stats: ${e.message}`); }
   }
   let adv = [];
   try { adv = await readParquet(`${NFLVERSE}/pfr_advstats/advstats_season_def.parquet`, ['season', 'pfr_id', 'prss', 'sk', 'int', 'tgt', 'yds']); }
@@ -369,7 +376,13 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
   const ctx = { shares, prod };
   const pool = comparablePool(rows, idx, ctx, { from: season - LOOKBACK, to: season - 1 });
   const models = fitModels(pool);
-  const rowById = new Map(rows.map((r) => [String(r.otc_id), r]));
+  // Each player's most recent contract (the file repeats players across deals).
+  const rowById = new Map();
+  for (const r of rows) {
+    const k = String(r.otc_id);
+    const prev = rowById.get(k);
+    if (!prev || (r.year_signed ?? 0) > (prev.year_signed ?? 0) || ((r.year_signed ?? 0) === (prev.year_signed ?? 0) && r.is_active && !prev.is_active)) rowById.set(k, r);
+  }
   const out = {};
   const subjects = [...contractsFile.pending_free_agents, ...contractsFile.players];
   for (const p of subjects) {
@@ -382,6 +395,11 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
     if (!group || age == null || !r) continue;
     const prev = idx.prevPct({ ...raw, otc_id: p.id }, season);
     const pr = prodBefore(who?.gsis_id || p.gsis, season, prod);
+    // His own recent veteran contract is market evidence too (for grading
+    // roster quality; asks still come from comparables).
+    const own = raw.year_signed != null && raw.year_signed >= season - 3 && raw.year_signed <= season - 1
+      && !(raw.draft_year != null && raw.year_signed === raw.draft_year) && raw.apy_cap_pct > 0 && p.cap?.[season]
+      ? raw.apy_cap_pct : null;
     const v = valuate({ key: String(p.id), group, age, role: r.role, prev, prod: pr, draft: draftScore(raw.draft_overall ?? p.draft?.pick) }, pool, models);
     if (!v?.pct) continue;
     out[p.id] = {
@@ -389,6 +407,7 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
       age, role: Math.round(r.role * 100) / 100, prod: pr != null ? Math.round(pr * 100) / 100 : null, last_share: Math.round(r.last * 100) / 100, last_games: r.games,
       prior_share: Math.round(r.prior * 100) / 100, prior_games: r.priorGames,
       prev_pct: prev != null ? Math.round(prev * 10000) / 10000 : null,
+      contract_pct: own != null ? Math.round(own * 10000) / 10000 : null,
       comps: v.comps,
     };
   }
@@ -418,6 +437,9 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
 //   rookies     what last year's draft class looks like in its first season,
 //               by range of picks, as grades
 export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OT: 2, IOL: 3, ED: 2, IDL: 2, LB: 2, CB: 3, S: 2 };
+// What a player is worth for grading roster quality: his market value from
+// comparables, averaged with his own recent veteran contract when he has one.
+export const worthOf = (v) => (v?.contract_pct != null ? (v.pct + v.contract_pct) / 2 : v?.pct);
 export const calibrationPath = join(DATA_DIR, 'needs-calibration.json');
 export function loadCalibration() {
   try {
@@ -436,7 +458,7 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
     const v = vals[p.id];
     const g = groupOf(p.pos);
     if (!v || !N[g]) continue;
-    (pctsBy[g] ||= []).push(v.pct);
+    (pctsBy[g] ||= []).push(worthOf(v));
   }
   const quantiles = {};
   for (const [g, xs] of Object.entries(pctsBy)) {
@@ -460,19 +482,28 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
     if (!N[g] || !v || !p.cap?.[season]) continue;
     const k = `${p.team}|${g}`;
     if (!byTeam.has(k)) byTeam.set(k, []);
-    byTeam.get(k).push({ role: v.role, grade: gradeOf(g, v.pct), pct: v.pct });
+    byTeam.get(k).push({ role: v.role, grade: gradeOf(g, worthOf(v)), pct: v.pct });
   }
   const starterGrades = {};
   const starterPcts = {};
+  // Slot by slot: each team's best, second-best, ... player at the position
+  // (the way a team's own starters are ranked), so a team's third guard is
+  // measured against the league's typical third guard.
+  const slotGrades = {};
   for (const [k, list] of byTeam) {
     const g = k.split('|')[1];
     for (const x of list.sort((a, b) => b.role - a.role).slice(0, N[g])) {
       (starterGrades[g] ||= []).push(x.grade);
       (starterPcts[g] ||= []).push(x.pct);
     }
+    const best = [...list].sort((a, b) => b.grade - a.grade).slice(0, N[g]);
+    best.forEach((x, i) => { ((slotGrades[g] ||= [])[i] ||= []).push(x.grade); });
   }
   const q = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[Math.floor(f * (s.length - 1))] * 1000) / 1000 : null; };
-  const starters = Object.fromEntries(Object.entries(starterGrades).map(([g, xs]) => [g, { median: q(xs, 0.5), p25: q(xs, 0.25), p75: q(xs, 0.75), n: xs.length }]));
+  const starters = Object.fromEntries(Object.entries(starterGrades).map(([g, xs]) => [g, {
+    median: q(xs, 0.5), p25: q(xs, 0.25), p75: q(xs, 0.75), n: xs.length,
+    slots: (slotGrades[g] || []).map((s) => q(s, 0.5)),
+  }]));
   const medPay = Object.fromEntries(Object.entries(starterPcts).map(([g, xs]) => [g, q(xs, 0.5)]));
   const mean = Object.values(medPay).reduce((a, b) => a + b, 0) / Object.values(medPay).length;
   const payWeight = Object.fromEntries(Object.entries(medPay).map(([g, m]) => [g, Math.round(Math.sqrt(m / mean) * 100) / 100]));

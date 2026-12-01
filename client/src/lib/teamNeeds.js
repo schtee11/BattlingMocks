@@ -23,6 +23,8 @@ export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OT: 2, IOL: 3, EDGE: 2, DT
 const LEAGUE_KEY = { EDGE: 'ED', DT: 'IDL' };
 const lk = (g) => LEAGUE_KEY[g] || g;
 const NAMES = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'tackle', IOL: 'interior lineman', EDGE: 'edge rusher', DT: 'interior D-lineman', LB: 'linebacker', CB: 'corner', S: 'safety' };
+// What to call each starting spot in a reason ("a typical No. 2 tackle").
+const SLOT_NAME = { 1: ['starter'], 2: ['No. 1 starter', 'No. 2 starter'], 3: ['No. 1 starter', 'No. 2 starter', 'No. 3 starter'] };
 const PLURAL = { QB: 'QBs', RB: 'RBs', WR: 'WRs', TE: 'TEs', OT: 'tackles', IOL: 'interior linemen', EDGE: 'edge rushers', DT: 'interior D-linemen', LB: 'linebackers', CB: 'corners', S: 'safeties' };
 const EXPIRING = 0.15; // an expiring starter, scaled by how far below the median starter he is
 const EXPIRING_GOOD = 0.02; // even a good starter's expiring deal is something to handle
@@ -47,7 +49,10 @@ const rookieGrade = (league, pick) => {
 // the better of their market grade (one partial season) and their draft slot.
 export function playerGrade(p, g, league, season) {
   if (p.rookie && p.pick) return { grade: rookieGrade(league, p.pick), basis: 'rookie' };
-  const pct = p.valuation?.pct;
+  // Worth: market value from comparables, averaged with his own recent
+  // veteran contract when he has one (server/src/services/valuation.js worthOf).
+  const v = p.valuation;
+  const pct = v?.pct != null ? (v.contract_pct != null ? (v.pct + v.contract_pct) / 2 : v.pct) : null;
   const market = pct != null ? gradeFromPct(league, g, pct) : null;
   const lastClass = p.draft?.year === season - 1 && p.draft?.pick;
   if (lastClass) {
@@ -99,7 +104,10 @@ export function rosterNeeds(state, scouting = []) {
     list.sort((a, b) => b.grade - a.grade);
     const top = list.slice(0, n);
     const backup = list[n];
-    const gaps = Array.from({ length: n }, (_, i) => (top[i] ? Math.max(0, bench - top[i].grade) / bench : 1));
+    // Each spot against the league's typical player in that spot (best vs
+    // best, third vs third); the overall median where slots aren't known.
+    const slotBench = (i) => league.starters[lk(g)]?.slots?.[i] ?? bench;
+    const gaps = Array.from({ length: n }, (_, i) => (top[i] ? Math.max(0, slotBench(i) - top[i].grade) / slotBench(i) : 1));
     const gap = gaps.reduce((a, b) => a + b, 0) / n;
     const expiring = top.filter((x) => x.p.lastYear === season);
     const thin = !backup || backup.grade < p25 * 0.6;
@@ -112,21 +120,26 @@ export function rosterNeeds(state, scouting = []) {
     const raw = gap + expiringGap + (thin ? THIN : 0) + vacWeight * vac;
     // Ranked on the full score; the bar caps at a clear hole.
     const score = raw * weight;
-    const filled = top.reduce((a, x) => a + Math.min(1, x.grade / bench), 0) / n;
+    const filled = top.reduce((a, x, i) => a + Math.min(1, x.grade / slotBench(i)), 0) / n;
 
     // The reason: the emptiest or weakest spot first.
     const missing = n - top.length;
-    const weakest = top.length ? top.reduce((a, x) => (x.grade < a.grade ? x : a), top[0]) : null;
+    // The spot furthest below its slot's typical player.
+    const short = (x, i) => slotBench(i) - x.grade;
+    let wi = -1;
+    top.forEach((x, i) => { if (wi < 0 || short(x, i) > short(top[wi], wi)) wi = i; });
+    const weakest = wi >= 0 ? top[wi] : null;
+    const weakBench = wi >= 0 ? slotBench(wi) : bench;
     let note;
     if (missing) note = `${missing === n ? 'No' : `${top.length} of ${n}`} ${n > 1 ? PLURAL[g] : NAMES[g]} under contract for ${season}`;
-    else if (weakest && weakest.grade < bench - 0.05) {
+    else if (weakest && weakest.grade < weakBench - 0.05) {
       note = weakest.basis === 'rookie'
         ? `${weakest.p.name} is a rookie (pick ${weakest.p.pick}); picks there play like a ${pctile(weakest.grade)} ${NAMES[g]} in year one`
         : weakest.basis === 'second-year'
           ? `${weakest.p.name} is in year two (pick ${weakest.p.draft.pick}); graded on his draft slot, ${pctile(weakest.grade)}`
         : weakest.basis === 'none'
           ? `${weakest.p.name} has no recent snaps on record`
-          : `${weakest.p.name} grades ${pctile(weakest.grade)} at ${NAMES[g]}; the league's median starter is ${ordinal(Math.round(bench * 100))}`;
+          : `${weakest.p.name} grades ${pctile(weakest.grade)} at ${NAMES[g]}; a typical ${SLOT_NAME[n]?.[wi] || 'starter'} is ${ordinal(Math.round(weakBench * 100))}`;
     } else if (expiring.length) note = `Set; ${expiring.map((x) => x.p.name).join(' and ')} ${expiring.length > 1 ? 'are' : 'is'} signed through ${season}, an extension to plan`;
     else if (thin) note = 'Starters are set; no capable backup';
     else note = 'Starters at or above the league’s median starter';
@@ -134,7 +147,7 @@ export function rosterNeeds(state, scouting = []) {
     out.push({
       pos: g, score: Math.round(score * 100) / 100, filled, have: top.length, of: n, note,
       starters: top.map((x) => x.p.name),
-      slots: top.map((x) => ({ name: x.p.name, grade: Math.round(x.grade * 100) / 100, basis: x.basis, lastYear: x.p.lastYear ?? null, role: x.p.valuation?.last_share ?? null, pick: x.p.pick ?? null })),
+      slots: top.map((x, i) => ({ name: x.p.name, grade: Math.round(x.grade * 100) / 100, bench: Math.round(slotBench(i) * 100) / 100, basis: x.basis, lastYear: x.p.lastYear ?? null, role: x.p.valuation?.last_share ?? null, pick: x.p.pick ?? null })),
       backup: backup ? { name: backup.p.name, grade: Math.round(backup.grade * 100) / 100 } : null,
       leaving: leaving.filter((x) => x.share >= 0.25).map((x) => x.name),
       bench, weight, basis: 'league',
