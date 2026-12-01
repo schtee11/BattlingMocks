@@ -238,3 +238,128 @@ function legacyNeeds(state, scouting) {
   }
   return out.sort((a, b) => b.score - a.score);
 }
+
+// ---------------------------------------------------------------------------
+// Depth chart: every starting spot with its starter and the next men up,
+// graded the same way as needs, flagged where depth is missing.
+//
+// Spots by unit. Offensive line spots read the exact contract position (LT,
+// LG, C, RG, RT) first, then any lineman left in the group; other spots
+// take a position group's players best first, then the next in line as
+// backups. A spot is 'empty' with no one, 'thin' when the next man up isn't
+// a capable backup (well below the league's typical starters), else 'set'.
+const DEPTH_SPOTS = {
+  offense: [
+    { key: 'WR1', label: 'WR', group: 'WR', i: 0 }, { key: 'LT', label: 'LT', group: 'OT', exact: 'LT' },
+    { key: 'LG', label: 'LG', group: 'IOL', exact: 'LG' }, { key: 'C', label: 'C', group: 'IOL', exact: 'C' },
+    { key: 'RG', label: 'RG', group: 'IOL', exact: 'RG' }, { key: 'RT', label: 'RT', group: 'OT', exact: 'RT' },
+    { key: 'TE', label: 'TE', group: 'TE', i: 0 }, { key: 'WR2', label: 'WR', group: 'WR', i: 1 },
+    { key: 'WR3', label: 'Slot WR', group: 'WR', i: 2 }, { key: 'QB', label: 'QB', group: 'QB', i: 0 },
+    { key: 'RB', label: 'RB', group: 'RB', i: 0 },
+  ],
+  defense: [
+    { key: 'EDGE1', label: 'EDGE', group: 'EDGE', i: 0 }, { key: 'DT1', label: 'DT', group: 'DT', i: 0 },
+    { key: 'DT2', label: 'DT', group: 'DT', i: 1 }, { key: 'EDGE2', label: 'EDGE', group: 'EDGE', i: 1 },
+    { key: 'LB1', label: 'LB', group: 'LB', i: 0 }, { key: 'LB2', label: 'LB', group: 'LB', i: 1 },
+    { key: 'CB1', label: 'CB', group: 'CB', i: 0 }, { key: 'NCB', label: 'Nickel', group: 'CB', i: 2 },
+    { key: 'S1', label: 'S', group: 'S', i: 0 }, { key: 'S2', label: 'S', group: 'S', i: 1 },
+    { key: 'CB2', label: 'CB', group: 'CB', i: 1 },
+  ],
+};
+const DEPTH = 3; // starter + two backups shown
+// Capable backups a team typically carries per group (active-roster norms).
+const BACKUPS_NEEDED = { QB: 1, RB: 1, WR: 2, TE: 1, OT: 1, IOL: 1, EDGE: 1, DT: 1, LB: 1, CB: 2, S: 1 };
+const GROUP_LABEL = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'Tackle', IOL: 'Interior line', EDGE: 'Edge', DT: 'Interior D-line', LB: 'LB', CB: 'CB', S: 'Safety' };
+
+export function depthChart(state) {
+  if (!state) return null;
+  const league = state.valuationMeta?.league;
+  const { season } = state;
+  const pool = new Map();
+  const entry = (p, g) => {
+    const gr = league?.quantiles ? playerGrade(p, g, league, season) : { grade: null, basis: 'none' };
+    return { name: p.name, pos: String(p.pos || '').toUpperCase(), grade: gr.grade, basis: gr.basis, lastYear: p.lastYear ?? null, rookie: !!p.rookie, pick: p.pick ?? null };
+  };
+  for (const p of state.players || []) {
+    if (!p.cap?.[season]) continue;
+    const g = capPos(p.pos);
+    if (!STARTERS[g]) continue;
+    if (!pool.has(g)) pool.set(g, []);
+    pool.get(g).push(entry(p, g));
+  }
+  for (const list of pool.values()) list.sort((a, b) => (b.grade ?? 0) - (a.grade ?? 0));
+  // Unsigned free agents who'd start: shown in their spot as leaving.
+  const leaving = new Map();
+  for (const fa of state.pending || []) {
+    const g = capPos(fa.pos);
+    if (!STARTERS[g] || !(fa.valuation?.last_share >= 0.4)) continue;
+    if (!leaving.has(g)) leaving.set(g, []);
+    leaving.get(g).push(fa.name);
+  }
+  const bench = (g, i) => league?.starters?.[lk(g)]?.slots?.[i] ?? league?.starters?.[lk(g)]?.median ?? 0.75;
+  // A capable backup: at least as good as the bottom quarter of the league's
+  // backups at that group (backups measured against backups, not starters).
+  const capable = (g) => league?.backups?.[lk(g)]?.p25 ?? (league?.starters?.[lk(g)]?.p25 ?? 0.6) * 0.6;
+
+  const build = (spots) => {
+    const used = new Set();
+    // Exact line positions first, so the left tackle goes to LT.
+    const assigned = new Map();
+    for (const s of spots.filter((x) => x.exact)) {
+      const cands = (pool.get(s.group) || []).filter((x) => x.pos === s.exact && !used.has(x));
+      if (cands[0]) { used.add(cands[0]); assigned.set(s.key, [cands[0]]); }
+    }
+    for (const s of spots.filter((x) => x.exact && !assigned.has(x.key))) {
+      const c = (pool.get(s.group) || []).find((x) => !used.has(x));
+      if (c) { used.add(c); assigned.set(s.key, [c]); }
+    }
+    // Other starters in rank order within each group (CB1, CB2, then the
+    // nickel), whatever order the spots are drawn in.
+    for (const s of spots.filter((x) => !x.exact).sort((a, b) => a.i - b.i)) {
+      const c = (pool.get(s.group) || []).find((x) => !used.has(x));
+      if (c) { used.add(c); assigned.set(s.key, [c]); }
+    }
+    // Backups: the rest of each group, dealt across its spots in order.
+    const byGroup = new Map();
+    for (const s of spots) { if (!byGroup.has(s.group)) byGroup.set(s.group, []); byGroup.get(s.group).push(s); }
+    for (const [g, gs] of byGroup) {
+      const rest = (pool.get(g) || []).filter((x) => !used.has(x));
+      let k = 0;
+      const ranked = [...gs].sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
+      for (let depth = 1; depth < DEPTH; depth++) {
+        for (const s of ranked) {
+          if (k >= rest.length) break;
+          if (!assigned.has(s.key)) continue;
+          assigned.get(s.key).push(rest[k++]);
+        }
+      }
+    }
+    return spots.map((s) => {
+      const players = assigned.get(s.key) || [];
+      const groupSpots = spots.filter((x) => x.group === s.group);
+      const slotIdx = s.i ?? Math.max(0, groupSpots.indexOf(s));
+      const status = !players.length ? 'empty' : 'set';
+      return { key: s.key, label: s.label, group: s.group, players, bench: bench(s.group, slotIdx), status, leaving: slotIdx === 0 ? (leaving.get(s.group) || []) : [] };
+    });
+  };
+  // Depth by group: capable backups (beyond the starters) against what
+  // teams carry. Thin = fewer than that; the spots stay as they are.
+  const spotsByGroup = {};
+  for (const s of [...DEPTH_SPOTS.offense, ...DEPTH_SPOTS.defense]) spotsByGroup[s.group] = (spotsByGroup[s.group] || 0) + 1;
+  const groups = Object.entries(spotsByGroup).map(([g, n]) => {
+    const list = pool.get(g) || [];
+    const backups = list.slice(n);
+    const capableBackups = backups.filter((x) => (x.grade ?? 0) >= capable(g));
+    const need = league?.backups?.[lk(g)]?.carried ?? BACKUPS_NEEDED[g] ?? 1;
+    return {
+      group: g, label: GROUP_LABEL[g] || g, starters: Math.min(n, list.length), spots: n,
+      backups: backups.length, capable: capableBackups.length, need,
+      // empty: a starting spot with no one; thin: no capable backup at all;
+      // light: some, but fewer than teams carry; set.
+      status: list.length < n ? 'empty' : capableBackups.length === 0 ? 'thin' : capableBackups.length < need ? 'light' : 'set',
+      weight: league?.weight?.[lk(g)] ?? 1,
+      next: backups[0] ? { name: backups[0].name, grade: backups[0].grade } : null,
+    };
+  });
+  return { offense: build(DEPTH_SPOTS.offense), defense: build(DEPTH_SPOTS.defense), groups };
+}

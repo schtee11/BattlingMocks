@@ -475,6 +475,8 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
 //   rookies     what last year's draft class looks like in its first season,
 //               by range of picks, as grades
 export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, OT: 2, IOL: 3, ED: 2, IDL: 2, LB: 2, CB: 3, S: 2 };
+// Backups a team typically carries per group, for depth.
+export const BACKUPS_CARRIED = { QB: 1, RB: 1, WR: 2, TE: 1, OT: 1, IOL: 1, ED: 1, IDL: 1, LB: 1, CB: 2, S: 1 };
 // What a player is worth for grading roster quality: his market value from
 // comparables, averaged with his own recent veteran contract when he has one.
 export const worthOf = (v) => (v?.contract_pct != null ? (v.pct + v.contract_pct) / 2 : v?.pct);
@@ -528,14 +530,19 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
   // (the way a team's own starters are ranked), so a team's third guard is
   // measured against the league's typical third guard.
   const slotGrades = {};
+  // Backups: each team's best backups beyond its starters (as many as teams
+  // typically carry), for judging depth against other teams' depth.
+  const backupGrades = {};
   for (const [k, list] of byTeam) {
     const g = k.split('|')[1];
     for (const x of list.sort((a, b) => b.role - a.role).slice(0, N[g])) {
       (starterGrades[g] ||= []).push(x.grade);
       (starterPcts[g] ||= []).push(x.pct);
     }
-    const best = [...list].sort((a, b) => b.grade - a.grade).slice(0, N[g]);
-    best.forEach((x, i) => { ((slotGrades[g] ||= [])[i] ||= []).push(x.grade); });
+    const sorted = [...list].sort((a, b) => b.grade - a.grade);
+    sorted.slice(0, N[g]).forEach((x, i) => { ((slotGrades[g] ||= [])[i] ||= []).push(x.grade); });
+    const need = BACKUPS_CARRIED[g] ?? 1;
+    for (let i = 0; i < need; i++) (backupGrades[g] ||= []).push(sorted[N[g] + i]?.grade ?? 0);
   }
   const q = (xs, f) => { const s = [...xs].sort((a, b) => a - b); return s.length ? Math.round(s[Math.floor(f * (s.length - 1))] * 1000) / 1000 : null; };
   const starters = Object.fromEntries(Object.entries(starterGrades).map(([g, xs]) => [g, {
@@ -559,7 +566,26 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
     if (b >= 0) rookieBy[b].push(v ? (v.grade ?? gradeOf(g, v.pct)) : 0);
   }
   const rookies = ROOKIE_BUCKETS.map((maxPick, i) => ({ maxPick, grade: q(rookieBy[i], 0.5), n: rookieBy[i].length }));
-  return { starters_per_team: N, quantiles, starters, weight, pay_weight: payWeight, rookies, starter_pay: medPay, calibrated: !!(counts || weights), ...(vacancy != null ? { vacancy_weight: vacancy } : {}) };
+  // Depth norms come from this season's full rosters (free agents included,
+  // on the team they played for): next season's rosters are short of
+  // backups every offseason, which is what the depth chart should show.
+  const seasonTeams = new Map();
+  for (const p of [...contractsFile.players, ...contractsFile.pending_free_agents]) {
+    const g = groupOf(p.pos);
+    const v = vals[p.id];
+    if (!N[g] || !v || !p.team || !(v.last_share > 0)) continue;
+    const k = `${p.team}|${g}`;
+    if (!seasonTeams.has(k)) seasonTeams.set(k, []);
+    seasonTeams.get(k).push(v.grade ?? gradeOf(g, worthOf(v)));
+  }
+  const seasonBackups = {};
+  for (const [k, grades] of seasonTeams) {
+    const g = k.split('|')[1];
+    grades.sort((a, b) => b - a);
+    for (let i = 0; i < (BACKUPS_CARRIED[g] ?? 1); i++) if (grades[N[g] + i] != null) (seasonBackups[g] ||= []).push(grades[N[g] + i]);
+  }
+  const backups = Object.fromEntries(Object.entries(seasonBackups).map(([g, xs]) => [g, { p25: q(xs, 0.25), median: q(xs, 0.5), carried: BACKUPS_CARRIED[g] ?? 1 }]));
+  return { starters_per_team: N, quantiles, starters, backups, weight, pay_weight: payWeight, rookies, starter_pay: medPay, calibrated: !!(counts || weights), ...(vacancy != null ? { vacancy_weight: vacancy } : {}) };
 }
 
 // Performance grades (0..1) for team needs: a player's percentile at his

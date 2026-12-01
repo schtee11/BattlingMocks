@@ -19,6 +19,7 @@ import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { CapTab, capFigures } from '../components/CapTab.jsx';
 import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
 import { SummaryTab } from '../components/SummaryTab.jsx';
+import { DepthChart } from '../components/DepthChart.jsx';
 import { OfficeDraft } from './TeamMock.jsx';
 import { applyNeedsOrder, needNames, rosterNeeds } from '../lib/teamNeeds.js';
 import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
@@ -35,7 +36,7 @@ export default function FrontOffice() {
   // The offseason is the front office's home; draft capital is a reference
   // view. (?tab=cap is the offseason's old address.)
   const tabParam = params.get('tab');
-  const tab = tabParam === 'capital' ? 'overview' : ['fa', 'summary', 'draft'].includes(tabParam) ? tabParam : 'cap';
+  const tab = tabParam === 'capital' ? 'overview' : ['fa', 'summary', 'draft', 'depth'].includes(tabParam) ? tabParam : 'cap';
   const location = useLocation();
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
@@ -160,7 +161,7 @@ export default function FrontOffice() {
   };
 
   const showTab = (t) => {
-    setParams(t === 'cap' ? {} : { tab: ['fa', 'summary', 'draft'].includes(t) ? t : 'capital' }, { replace: true });
+    setParams(t === 'cap' ? {} : { tab: ['fa', 'summary', 'draft', 'depth'].includes(t) ? t : 'capital' }, { replace: true });
     window.scrollTo({ top: 0 });
   };
 
@@ -181,6 +182,7 @@ export default function FrontOffice() {
       >
         <MastheadTabs tabs={[
           { label: 'Offseason', active: tab === 'cap', onClick: () => showTab('cap') },
+          { label: 'Depth chart', active: tab === 'depth', onClick: () => showTab('depth') },
           { label: 'Free agency', active: tab === 'fa', onClick: () => showTab('fa') },
           { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
           { label: 'Draft', active: tab === 'draft', onClick: openDraft },
@@ -196,6 +198,8 @@ export default function FrontOffice() {
       )}
       {tab === 'draft' ? (
         !draftRun && <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
+      ) : tab === 'depth' ? (
+        off.result?.state ? <DepthChart state={off.result.state} /> : <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
       ) : tab === 'summary' ? (
         <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
       ) : tab === 'fa' ? (
