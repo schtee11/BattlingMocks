@@ -1180,13 +1180,13 @@ function ResultsView({
       <div className="max-w-3xl mx-auto w-full px-4 py-6">
         {/* ── Header ── */}
         <div className="flex items-center gap-3 mb-1">
-          <TeamLogo abbr={team} size="lg" />
+          {!onSignClass && <TeamLogo abbr={team} size="lg" />}
           <div className="flex-1 min-w-0">
             <div className="font-display text-xs font-semibold text-accent">
-              Mock Complete
+              {onSignClass ? 'Draft complete' : 'Mock Complete'}
             </div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-text-primary">
-              {team} Team Mock
+              {onSignClass ? 'Your draft class' : `${team} Team Mock`}
             </h2>
             <p className="text-text-secondary text-xs">
               {userPicksMade} picks for {team}{(() => {
@@ -1201,6 +1201,8 @@ function ResultsView({
           <OffseasonDraftCard team={team} offseason={offseason} myPicks={myPicksOnly} byId={byId} futureMoves={futureMoves} onSign={onSignClass} />
         )}
 
+        {/* In the Front Office the class is kept by signing it; no mock save card. */}
+        {!onSignClass && (<>
         {/* ── Save / Share card ── */}
         {isGuest ? (
           <div className="mt-4 p-4 rounded-xl border border-accent/40 bg-accent/[0.05]">
@@ -1316,6 +1318,8 @@ function ResultsView({
           </div>
         )}
 
+        </>)}
+
         {/* ── Draft Grade ── */}
         {draftGrade.letter && (
           <div
@@ -1376,9 +1380,9 @@ function ResultsView({
         {/* ── User Picks by round ── */}
         <div className="mt-6 space-y-6">
           <div className="flex items-center gap-2">
-            <TeamLogo abbr={team} size="xs" />
+            {!onSignClass && <TeamLogo abbr={team} size="xs" />}
             <span className="font-display text-xs font-bold text-text-primary">
-              Your {team} Picks
+              Your {onSignClass ? '' : `${team} `}Picks
             </span>
             <span className="font-mono text-xs text-text-muted ml-auto">
               {userPicksMade} / {userSlotCount}
@@ -1447,14 +1451,16 @@ function ResultsView({
               >
                 Redraft
               </button>
-              <button
-                onClick={onChangeTeam}
-                className="font-display text-xs font-semibold text-text-muted hover:text-text-primary transition"
-              >
-                New Team
-              </button>
+              {!onSignClass && (
+                <button
+                  onClick={onChangeTeam}
+                  className="font-display text-xs font-semibold text-text-muted hover:text-text-primary transition"
+                >
+                  New Team
+                </button>
+              )}
             </div>
-            {saved ? (
+            {onSignClass ? null : saved ? (
               <button
                 onClick={onDone}
                 className="font-display font-bold text-xs text-bg-deep rounded-lg px-5 py-2 transition hover:brightness-110"
@@ -2398,15 +2404,17 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
           className={`${compact ? 'px-3 py-2.5' : 'px-5 py-4'} flex items-center gap-4 flex-wrap`}
           style={bannerStyle(team)}
         >
-          <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={team} size={compact ? 'sm' : 'md'} /></span>
+          {!embedded && <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={team} size={compact ? 'sm' : 'md'} /></span>}
           <div className="flex-1 min-w-0">
             <div className="text-[13px] font-semibold font-semi opacity-85">
               Drafting for{offseason ? ` ${offseason.name}: your picks sign rookie contracts on its cap` : ''}
             </div>
             <div className="flex items-center gap-2 flex-wrap mt-0.5">
-              <span className={`font-cond font-extrabold uppercase leading-none ${compact ? 'text-[20px]' : 'text-[28px]'} shrink-0`}>
-                {TEAMS[team]?.name || team}
-              </span>
+              {!embedded && (
+                <span className={`font-cond font-extrabold uppercase leading-none ${compact ? 'text-[20px]' : 'text-[28px]'} shrink-0`}>
+                  {TEAMS[team]?.name || team}
+                </span>
+              )}
               <span className="text-[14px] font-semibold opacity-85 mr-1">{userSlotCount} picks</span>
               {remainingUserSlots.map((slot) => (
                 <span
@@ -2466,12 +2474,14 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
     const isYou = phase === PHASE_ON_CLOCK;
     const slot = currentSlot;
     const slotNeeds = Array.isArray(slot?.team_needs) ? slot.team_needs : [];
+    // In the Front Office your logo and name are already in the masthead.
+    const ownInOffice = embedded && slot?.team === team;
     return (
       <div
         className={`${compact ? 'px-3 py-2.5' : 'px-5 py-4'} flex items-center gap-4 transition-colors duration-300`}
         style={bannerStyle(slot?.team)}
       >
-        <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={slot?.team} size={compact ? 'sm' : 'md'} /></span>
+        {!ownInOffice && <span className={`logo-plate shrink-0 ${compact ? 'w-9 h-9' : 'w-12 h-12'}`}><TeamLogo abbr={slot?.team} size={compact ? 'sm' : 'md'} /></span>}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 text-[13px] font-semibold font-semi">
             {isYou ? (
@@ -2481,9 +2491,11 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
             )}
             <span className="opacity-75">{ROUND_LABELS[slot?.round] || `Round ${slot?.round}`} round</span>
           </div>
-          <div className={`font-cond font-extrabold uppercase leading-none mt-1 truncate ${compact ? 'text-[20px]' : 'text-[28px]'}`}>
-            {TEAMS[slot?.team]?.name || slot?.team}
-          </div>
+          {!ownInOffice && (
+            <div className={`font-cond font-extrabold uppercase leading-none mt-1 truncate ${compact ? 'text-[20px]' : 'text-[28px]'}`}>
+              {TEAMS[slot?.team]?.name || slot?.team}
+            </div>
+          )}
           {slotNeeds.length > 0 && (
             <div className="flex items-center gap-1.5 mt-2 flex-wrap">
               <span className="text-[12.5px] opacity-80 mr-0.5">Needs</span>
@@ -2694,7 +2706,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
           {/* My Picks — compact, fixed height */}
           <div className="shrink-0 border-b border-border-subtle">
             <div className="px-4 py-2 flex items-center gap-2">
-              <TeamLogo abbr={team} size="xs" />
+              {!embedded && <TeamLogo abbr={team} size="xs" />}
               <span className="font-display text-[15px] font-bold text-text-primary flex-1">
                 My Picks
               </span>
@@ -3199,7 +3211,7 @@ function DraftSimulator({ team, players, draftOrder, onSaved, onChangeTeam, offs
             <div className="h-full overflow-y-auto overscroll-contain p-2 space-y-1">
               {/* Header stat row */}
               <div className="flex items-center gap-2 px-1 py-2">
-                <TeamLogo abbr={team} size="xs" />
+                {!embedded && <TeamLogo abbr={team} size="xs" />}
                 <span className="font-display text-[15px] font-bold text-text-primary flex-1">
                   My Picks
                 </span>
