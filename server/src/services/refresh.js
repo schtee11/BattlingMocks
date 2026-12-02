@@ -16,6 +16,7 @@ import { CURRENT_DRAFT_YEAR } from '../config.js';
 import { buildContractsFile, fetchContractRows, invalidateContracts } from './contracts.js';
 import { buildValuations, fetchMarketInputs, invalidateValuations, valuationMeta } from './valuation.js';
 import { invalidateLeagueNeeds } from './leagueNeeds.js';
+import { applyRoles, fetchRoles } from './roles.js';
 
 const WEEK = 7 * 24 * 3600 * 1000;
 const STALL = 6 * 3600 * 1000;
@@ -24,10 +25,16 @@ const LOCK_ID = 2027_0001;
 export async function refreshData({ season = CURRENT_DRAFT_YEAR, dry = false } = {}) {
   const rows = await fetchContractRows();
   const data = buildContractsFile(rows, { season });
+  // Depth chart spots and roster status (depth chart only; a failure leaves
+  // them off and the depth chart falls back to grades alone).
+  let rolesStamped = null;
+  try { rolesStamped = applyRoles(data, await fetchRoles(season)); }
+  catch (e) { console.warn('[refresh] roles unavailable:', e.message); }
   const teams = new Set(data.players.map((p) => p.team)).size;
   const summary = {
     season,
     contracts: data.players.length,
+    roles: rolesStamped,
     teams,
     estimated: data.players.filter((p) => p.est).length,
     pending_free_agents: data.pending_free_agents.length,
@@ -71,7 +78,10 @@ export async function refreshIfDue({ now = Date.now(), season = CURRENT_DRAFT_YE
     if (!locked) return { skipped: 'another instance is refreshing' };
     try {
       const { rows: [last] } = await client.query('SELECT finished_at FROM data_refreshes WHERE ok ORDER BY finished_at DESC LIMIT 1');
-      if (last && now - new Date(last.finished_at).getTime() < WEEK) return { skipped: 'refreshed this week' };
+      // A snapshot from before depth chart roles were stamped is due now.
+      const { rows: [snap] } = await client.query("SELECT (data ? 'roles_as_of') AS has_roles FROM contract_snapshots WHERE season = $1 ORDER BY fetched_at DESC LIMIT 1", [season]);
+      const stale = snap && !snap.has_roles;
+      if (last && !stale && now - new Date(last.finished_at).getTime() < WEEK) return { skipped: 'refreshed this week' };
       const { rows: [recent] } = await client.query('SELECT started_at FROM data_refreshes WHERE started_at > $1 ORDER BY started_at DESC LIMIT 1', [new Date(now - STALL)]);
       if (recent) return { skipped: 'a run started in the last six hours' };
       const { rows: [run] } = await client.query('INSERT INTO data_refreshes (season) VALUES ($1) RETURNING id', [season]);

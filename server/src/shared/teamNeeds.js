@@ -261,12 +261,22 @@ const DEPTH_SPOTS = {
     { key: 'EDGE1', label: 'EDGE', group: 'EDGE', i: 0 }, { key: 'DT1', label: 'DT', group: 'DT', i: 0 },
     { key: 'DT2', label: 'DT', group: 'DT', i: 1 }, { key: 'EDGE2', label: 'EDGE', group: 'EDGE', i: 1 },
     { key: 'LB1', label: 'LB', group: 'LB', i: 0 }, { key: 'LB2', label: 'LB', group: 'LB', i: 1 },
-    { key: 'CB1', label: 'CB', group: 'CB', i: 0 }, { key: 'NCB', label: 'Nickel', group: 'CB', i: 2 },
+    { key: 'CB1', label: 'CB', group: 'CB', i: 0, role: 'outside' }, { key: 'NCB', label: 'Nickel', group: 'CB', i: 2, role: 'nickel' },
     { key: 'S1', label: 'S', group: 'S', i: 0 }, { key: 'S2', label: 'S', group: 'S', i: 1 },
-    { key: 'CB2', label: 'CB', group: 'CB', i: 1 },
+    { key: 'CB2', label: 'CB', group: 'CB', i: 1, role: 'outside' },
   ],
 };
 const DEPTH = 3; // starter + two backups shown
+// The team's own depth chart (services/roles.js: p.chart.spot) says where a
+// player lines up. Defensive backs and linemen are grouped by it (a safety
+// who plays nickel is a corner here; a tackle listed at guard is interior
+// line); front-seven labels differ between 3-4 and 4-3 fronts, so those keep
+// the contract position. ROLE: which spot a chart listing fills.
+const CHART_GROUP = { LCB: 'CB', RCB: 'CB', NB: 'CB', FS: 'S', SS: 'S', LT: 'OT', RT: 'OT', LG: 'IOL', C: 'IOL', RG: 'IOL' };
+const ROLE = { LCB: 'outside', RCB: 'outside', NB: 'nickel' };
+// The team's order first (its starter at a spot starts here too), then grade.
+const byChart = (a, b) => (a.out - b.out) || ((a.spotRank ?? 9) - (b.spotRank ?? 9)) || ((b.grade ?? 0) - (a.grade ?? 0));
+const firstBy = (list, keep) => list.filter(keep).sort(byChart)[0];
 // Capable backups a team typically carries per group (active-roster norms).
 const BACKUPS_NEEDED = { QB: 1, RB: 1, WR: 2, TE: 1, OT: 1, IOL: 1, EDGE: 1, DT: 1, LB: 1, CB: 2, S: 1 };
 const GROUP_LABEL = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'Tackle', IOL: 'Interior line', EDGE: 'Edge', DT: 'Interior D-line', LB: 'LB', CB: 'CB', S: 'Safety' };
@@ -278,19 +288,24 @@ export function depthChart(state) {
   const pool = new Map();
   const entry = (p, g) => {
     const gr = league?.quantiles ? playerGrade(p, g, league, season) : { grade: null, basis: 'none' };
+    const spot = p.chart?.spot || null;
     return {
       name: p.name, pos: String(p.pos || '').toUpperCase(), grade: gr.grade, basis: gr.basis, lastYear: p.lastYear ?? null,
       rookie: !!p.rookie, pick: p.pick ?? null, snaps: p.valuation?.last_share ?? null, capHit: p.cap?.[season]?.cap ?? null,
+      // Where his team lines him up, its order there, and whether he's out
+      // (on a reserve list: injured reserve, PUP, NFI, suspension).
+      spot, spotRank: p.chart?.rank ?? null, role: ROLE[spot] || null, out: p.status === 'reserve',
     };
   };
   for (const p of state.players || []) {
-    if (!p.cap?.[season]) continue;
-    const g = capPos(p.pos);
+    if (!p.cap?.[season] || p.status === 'retired') continue;
+    const g = CHART_GROUP[p.chart?.spot] || capPos(p.pos);
     if (!STARTERS[g]) continue;
     if (!pool.has(g)) pool.set(g, []);
     pool.get(g).push(entry(p, g));
   }
-  for (const list of pool.values()) list.sort((a, b) => (b.grade ?? 0) - (a.grade ?? 0));
+  // Available players first, then by grade.
+  for (const list of pool.values()) list.sort((a, b) => (a.out - b.out) || ((b.grade ?? 0) - (a.grade ?? 0)));
   // Unsigned free agents who'd start: shown in their spot as leaving.
   const leaving = new Map();
   for (const fa of state.pending || []) {
@@ -309,8 +324,9 @@ export function depthChart(state) {
     // Exact line positions first, so the left tackle goes to LT.
     const assigned = new Map();
     for (const s of spots.filter((x) => x.exact)) {
-      const cands = (pool.get(s.group) || []).filter((x) => x.pos === s.exact && !used.has(x));
-      if (cands[0]) { used.add(cands[0]); assigned.set(s.key, [cands[0]]); }
+      const avail = (pool.get(s.group) || []).filter((x) => !used.has(x) && !x.out);
+      const c = firstBy(avail, (x) => x.spot === s.exact) || avail.find((x) => !x.spot && x.pos === s.exact);
+      if (c) { used.add(c); assigned.set(s.key, [c]); }
     }
     for (const s of spots.filter((x) => x.exact && !assigned.has(x.key))) {
       const c = (pool.get(s.group) || []).find((x) => !used.has(x));
@@ -318,8 +334,14 @@ export function depthChart(state) {
     }
     // Other starters in rank order within each group (CB1, CB2, then the
     // nickel), whatever order the spots are drawn in.
+    // A spot with a role (outside corner, nickel) takes the best available
+    // player his team lines up there, then anyone his team doesn't line up
+    // in the group's other role, then anyone.
     for (const s of spots.filter((x) => !x.exact).sort((a, b) => a.i - b.i)) {
-      const c = (pool.get(s.group) || []).find((x) => !used.has(x));
+      const avail = (pool.get(s.group) || []).filter((x) => !used.has(x));
+      const c = s.role
+        ? firstBy(avail, (x) => !x.out && x.role === s.role) || avail.find((x) => !x.out && !x.role) || avail.find((x) => !x.out) || avail[0]
+        : avail[0];
       if (c) { used.add(c); assigned.set(s.key, [c]); }
     }
     // Backups: the rest of each group, dealt across its spots in order.
@@ -327,14 +349,30 @@ export function depthChart(state) {
     for (const s of spots) { if (!byGroup.has(s.group)) byGroup.set(s.group, []); byGroup.get(s.group).push(s); }
     for (const [g, gs] of byGroup) {
       const rest = (pool.get(g) || []).filter((x) => !used.has(x));
+      const ranked = [...gs].sort((a, b) => (a.i ?? 0) - (b.i ?? 0)).filter((s) => assigned.has(s.key));
+      const room = (s) => assigned.get(s.key).length < DEPTH;
+      // Backups go behind the spot their team lines them up at (a backup
+      // nickel behind the nickel, a backup left tackle behind the left
+      // tackle), else dealt across the group's spots in order.
+      const left = [];
+      for (const x of rest) {
+        const home = ranked.filter((s) => room(s) && ((s.role && x.role === s.role) || (s.exact && x.spot === s.exact)))
+          .sort((a, b2) => assigned.get(a.key).length - assigned.get(b2.key).length)[0];
+        if (home) assigned.get(home.key).push(x); else left.push(x);
+      }
       let k = 0;
-      const ranked = [...gs].sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
-      for (let depth = 1; depth < DEPTH; depth++) {
+      for (let depth = 1; depth < DEPTH && k < left.length; depth++) {
         for (const s of ranked) {
-          if (k >= rest.length) break;
-          if (!assigned.has(s.key)) continue;
-          assigned.get(s.key).push(rest[k++]);
+          if (k >= left.length) break;
+          if (assigned.get(s.key).length > depth) continue;
+          assigned.get(s.key).push(left[k++]);
         }
+      }
+      // Each spot: available players first, in grade order behind the starter.
+      for (const s of ranked) {
+        const [first, ...back] = assigned.get(s.key);
+        back.sort(byChart);
+        assigned.set(s.key, [first, ...back]);
       }
     }
     return spots.map((s) => {
@@ -352,7 +390,7 @@ export function depthChart(state) {
   const groups = Object.entries(spotsByGroup).map(([g, n]) => {
     const list = pool.get(g) || [];
     const backups = list.slice(n);
-    const capableBackups = backups.filter((x) => (x.grade ?? 0) >= capable(g));
+    const capableBackups = backups.filter((x) => !x.out && (x.grade ?? 0) >= capable(g));
     const need = league?.backups?.[lk(g)]?.carried ?? BACKUPS_NEEDED[g] ?? 1;
     return {
       group: g, label: GROUP_LABEL[g] || g, starters: Math.min(n, list.length), spots: n,
@@ -363,7 +401,7 @@ export function depthChart(state) {
       weight: league?.weight?.[lk(g)] ?? 1,
       next: backups[0] ? { name: backups[0].name, grade: backups[0].grade } : null,
       // Everyone in the group for the depth strip, and the two lines it's read against.
-      players: list.map((x, i) => ({ name: x.name, grade: x.grade, starter: i < n, rookie: x.rookie })),
+      players: list.map((x, i) => ({ name: x.name, grade: x.grade, starter: i < n, rookie: x.rookie, out: x.out })),
       typical: league?.starters?.[lk(g)]?.median ?? null,
       capableLine: capable(g),
     };

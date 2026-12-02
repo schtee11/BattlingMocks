@@ -84,7 +84,7 @@ router.get('/free-agents', async (req, res) => {
     // The list carries each ask; comparables load per player (/valuation/:id).
     const players = withValuations(data.pending_free_agents.map((p) => ({
       id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast,
-      signed: p.signed, years: p.years, draft: p.draft,
+      signed: p.signed, years: p.years, draft: p.draft, chart: p.chart, status: p.status,
     })), vals, capLimit).map((p) => (p.valuation ? { ...p, valuation: { ...p.valuation, comps: undefined, spread: undefined } } : p));
     res.set('Cache-Control', 'public, max-age=300');
     res.json({ season, cap_limit: capLimit, valuation_meta: valuationMeta(vals), players });

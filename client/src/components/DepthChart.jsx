@@ -57,7 +57,9 @@ function GradeBar({ grade, bench, className = '' }) {
 
 // One starting spot on the field.
 function Node({ s, group, selected, onSelect }) {
-  const [starter, ...backups] = s.players;
+  const [starter, ...allBackups] = s.players;
+  // Players on a reserve list aren't depth: no pip, and 'No backup' if that's all there is.
+  const backups = allBackups.filter((b) => !b.out);
   const lv = starter ? level(starter.grade, s.bench) : 'none';
   const ring = s.status === 'empty' ? 'border-dashed border-[color:var(--error-text)]' : 'border-border-subtle';
   return (
@@ -76,7 +78,7 @@ function Node({ s, group, selected, onSelect }) {
       </span>
       {starter ? (
         <>
-          <span className="block mt-1 text-[13px] font-semibold text-text-primary truncate leading-tight">{lastName(starter.name)}</span>
+          <span className="block mt-1 text-[13px] font-semibold text-text-primary truncate leading-tight">{lastName(starter.name)}{starter.out && <span className="ml-1 text-[11px] font-semibold text-bad">Out</span>}</span>
           <GradeBar grade={starter.grade} bench={s.bench} className="mt-1.5" />
           <span className="mt-1.5 flex items-center gap-1 h-3" aria-hidden="true">
             {backups.length ? backups.map((b) => (
@@ -125,13 +127,17 @@ function Field({ dc, selected, onSelect }) {
 }
 
 // One sentence per player: what the grade rests on, snaps, money, term.
+const CHART_NAME = { LCB: 'left corner', RCB: 'right corner', NB: 'nickel', FS: 'free safety', SS: 'strong safety', LT: 'left tackle', LG: 'left guard', C: 'center', RG: 'right guard', RT: 'right tackle', QB: 'quarterback', RB: 'running back', FB: 'fullback', WR: 'wide receiver', TE: 'tight end', LDE: 'left end', RDE: 'right end', LDT: 'left tackle', RDT: 'right tackle', NT: 'nose tackle', WLB: 'weak-side linebacker', MLB: 'middle linebacker', SLB: 'strong-side linebacker', LILB: 'inside linebacker', RILB: 'inside linebacker' };
+
 function playerLine(p, i, season, capableLine) {
   const parts = [p.basis === 'rookie' ? `Rookie, pick ${p.pick}, graded on his draft slot` : `${pctl(p.grade)} percentile on ${BASIS[p.basis]?.toLowerCase() || 'play'}`];
   if (p.snaps != null && p.basis !== 'rookie') parts.push(`${Math.round(p.snaps * 100)}% of snaps last season`);
   let line = `${parts.join(', ')}.`;
   const deal = [p.capHit ? `${money(p.capHit)} on the ${season} cap` : null, p.lastYear ? `signed through ${p.lastYear}` : null].filter(Boolean).join(', ');
   if (deal) line += ` ${deal.charAt(0).toUpperCase()}${deal.slice(1)}.`;
-  if (i > 0 && (p.grade ?? 0) < capableLine) line += ' Below a capable backup.';
+  if (p.spot && CHART_NAME[p.spot]) line += ` Listed ${p.spotRank ? `#${p.spotRank} ` : ''}at ${CHART_NAME[p.spot]} on his team's depth chart.`;
+  if (p.out) line += ' On a reserve list (injured reserve, PUP, non-football injury or suspension), so not counted as depth.';
+  else if (i > 0 && (p.grade ?? 0) < capableLine) line += ' Below a capable backup.';
   return line;
 }
 
@@ -153,7 +159,7 @@ function SpotDetail({ s, group, season, onShop }) {
             <li key={p.name} className="px-4 py-3 grid gap-1.5">
               <div className="flex items-baseline gap-2.5">
                 <span className="figure text-[15px] text-text-muted w-4 text-right">{i + 1}</span>
-                <span className="flex-1 min-w-0 truncate text-[14px] font-semibold text-text-primary">{p.name}</span>
+                <span className="flex-1 min-w-0 truncate text-[14px] font-semibold text-text-primary">{p.name}{p.out && <span className="ml-2 align-middle text-[11px] font-semibold text-bad border border-[color:var(--error-text)] rounded px-1 py-px">On reserve</span>}</span>
                 <span className={`figure text-[17px] ${TEXT[lv]}`}>{p.basis === 'rookie' ? 'R' : num(p.grade)}</span>
               </div>
               <div className="pl-[26px] grid gap-1.5">
@@ -186,7 +192,7 @@ function Strip({ g, onPick }) {
       <line x1="6" x2="294" y1="15" y2="15" stroke="var(--border-subtle)" strokeWidth="2" strokeLinecap="round" />
       {g.capableLine != null && <line x1={6 + g.capableLine * 288} x2={6 + g.capableLine * 288} y1="5" y2="25" stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="3 2.5" />}
       {g.typical != null && <line x1={6 + g.typical * 288} x2={6 + g.typical * 288} y1="3" y2="27" stroke="var(--text-primary)" strokeWidth="2" />}
-      {[...g.players].reverse().map((p) => {
+      {[...g.players].filter((p) => !p.out).reverse().map((p) => {
         const cx = 6 + (p.grade ?? 0) * 288;
         const t = tone(p);
         const color = t === 'good' ? 'var(--success-text)' : t === 'mid' ? 'var(--text-secondary)' : 'var(--error-text)';
