@@ -279,6 +279,78 @@ function PhoneSpots({ dc, unit, selected, onSelect }) {
   );
 }
 
+// The 53-man roster: how many the team keeps at each position against
+// what teams carry, and who doesn't make it.
+const ROSTER_LABEL = { OT: 'OT', IOL: 'IOL', EDGE: 'EDGE', DT: 'DT', LS: 'LS' };
+const STATUS_TEXT = { short: 'Short', light: 'Light', deep: 'Deep', set: '' };
+function RosterPanel({ roster, groups, season, onPick }) {
+  const [open, setOpen] = useState(false);
+  if (!roster) return null;
+  const depth = Object.fromEntries((groups || []).map((g) => [g.group, g]));
+  return (
+    <section aria-labelledby="roster-h" className="bg-panel border border-border-subtle rounded-lg">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 pt-3">
+        <h2 id="roster-h" className="text-[17px] font-bold font-semi text-text-primary">
+          53-man roster <span className="figure text-[20px] tabular ml-1">{roster.size}</span><span className="text-text-muted text-[15px]"> / 53</span>
+        </h2>
+        <p className="text-[13px] text-text-secondary">
+          {roster.open ? `${roster.open} open spot${roster.open === 1 ? '' : 's'} to fill in free agency and the draft.` : 'Full.'}
+          {roster.outside.length > 0 && ` ${roster.outside.length} under contract wouldn’t make it.`}
+          {roster.reserve.length > 0 && ` ${roster.reserve.length} on a reserve list, not counted.`}
+        </p>
+      </div>
+      <ul className="grid grid-cols-4 sm:grid-cols-7 xl:grid-cols-[repeat(14,minmax(0,1fr))] gap-px mt-3 border-t border-border-subtle bg-[color:var(--border-subtle)]" aria-label={`Players kept at each position, ${season}`}>
+        {roster.groups.map((g) => {
+          const d = depth[g.group];
+          const dots = Math.max(g.high, g.count);
+          const click = d ? () => onPick(g.group) : undefined;
+          const Tag = click ? 'button' : 'div';
+          return (
+            <li key={g.group} className="bg-panel">
+              <Tag type={click ? 'button' : undefined} onClick={click} className={`w-full h-full text-left px-2.5 py-2 grid gap-1 ${click ? 'hover:bg-text-primary/[0.04]' : ''}`}
+                aria-label={`${g.group}: ${g.count} kept; teams carry ${g.low} to ${g.high}, usually ${g.typical}${STATUS_TEXT[g.status] ? `. ${STATUS_TEXT[g.status]}` : ''}`}>
+                <span className="flex items-baseline justify-between gap-1">
+                  <span className="text-[12px] font-bold text-text-secondary">{ROSTER_LABEL[g.group] || g.group}</span>
+                  <span className={`figure text-[17px] tabular leading-none ${g.status === 'short' ? 'text-bad' : 'text-text-primary'}`}>{g.count}</span>
+                </span>
+                <span className="flex gap-[3px]" aria-hidden="true">
+                  {Array.from({ length: dots }, (_, i) => (
+                    <span key={i} className={`h-1.5 flex-1 max-w-[9px] rounded-[1px] ${i < g.count ? (i >= g.typical ? 'bg-text-primary/35' : 'bg-text-primary/75') : i < g.typical ? 'border border-text-primary/50' : 'border border-dashed border-text-primary/20'}`} />
+                  ))}
+                </span>
+                <span className={`text-[11px] leading-tight ${g.status === 'short' ? 'text-bad font-semibold' : 'text-text-muted'}`}>
+                  {STATUS_TEXT[g.status] ? `${STATUS_TEXT[g.status]} · ` : ''}usually {g.typical}
+                </span>
+              </Tag>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="px-4 py-2 border-t border-border-subtle flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p className="flex-1 min-w-[260px] text-[12px] text-text-muted">
+          Teams&apos; Week 1 rosters, 2023&ndash;2026: solid marks are what teams usually keep, dashed the most they carry. Kept here: this year&apos;s first three rounds, anyone too costly to cut, the fewest each position needs, then the best players left.
+        </p>
+        {roster.outside.length > 0 && (
+          <button type="button" className="text-[13px] text-accent underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? 'Hide' : 'Show'} who misses the cut
+          </button>
+        )}
+      </div>
+      {open && roster.outside.length > 0 && (
+        <ul className="px-4 pb-3 grid gap-1 sm:grid-cols-2 xl:grid-cols-3 text-[13px]">
+          {roster.outside.map((o) => (
+            <li key={o.name} className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-text-muted w-9">{o.group}</span>
+              <span className="text-text-primary">{o.name}</span>
+              <span className="text-text-muted">{o.reason === 'position' ? `· more ${o.group}s than teams carry` : '· beaten out for the last spots'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function DepthChart({ state, onShop }) {
   const dc = useMemo(() => depthChart(state), [state]);
   const all = useMemo(() => (dc ? [...dc.offense, ...dc.defense] : []), [dc]);
@@ -304,6 +376,8 @@ export function DepthChart({ state, onShop }) {
 
   return (
     <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5">
+      <RosterPanel roster={dc.roster} groups={dc.groups} season={state.season} onPick={pickGroup} />
+
       <section aria-labelledby="depth-h" className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
         <h2 id="depth-h" className="text-[17px] font-bold font-semi text-text-primary">Where depth is short</h2>
         {holes.length ? (
@@ -320,7 +394,7 @@ export function DepthChart({ state, onShop }) {
           </ul>
         ) : <span className="text-[14px] text-good">Every position has the backups teams usually carry.</span>}
         <p className="basis-full text-[12.5px] text-text-muted max-w-[90ch]">
-          Players under contract for {state.season}. Most rosters are short on depth until free agency and the draft fill it; a capable backup is at least as good as the league&apos;s weaker backups this season.
+          The 53 below, with anyone on a reserve list shown out. Most rosters are short on depth until free agency and the draft fill it; a capable backup is at least as good as the league&apos;s weaker backups this season.
         </p>
       </section>
 

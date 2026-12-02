@@ -298,11 +298,79 @@ const firstBy = (list, keep) => list.filter(keep).sort(byChart)[0];
 const BACKUPS_NEEDED = { QB: 1, RB: 1, WR: 2, TE: 1, OT: 1, IOL: 1, EDGE: 1, DT: 1, LB: 1, CB: 2, S: 1 };
 const GROUP_LABEL = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'TE', OT: 'Tackle', IOL: 'Interior line', EDGE: 'Edge', DT: 'Interior D-line', LB: 'LB', CB: 'CB', S: 'Safety' };
 
+// The 53-man roster. How many players teams keep at each position, from
+// Week 1 rosters 2023-2026 (active plus inactive, ~128 team-seasons, by
+// contract position): [10th percentile, median, 90th percentile]. The
+// medians add up to 53.
+export const ROSTER_SIZE = 53;
+export const ROSTER_COUNTS = {
+  QB: [2, 2, 3], RB: [3, 4, 5], WR: [5, 6, 7], TE: [3, 3, 5], OT: [3, 4, 5], IOL: [4, 5, 6],
+  EDGE: [4, 5, 7], DT: [4, 5, 6], LB: [4, 5, 6], CB: [5, 6, 7], S: [4, 5, 6], K: [1, 1, 1], P: [1, 1, 1], LS: [1, 1, 1],
+};
+export const ROSTER_ORDER = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL', 'EDGE', 'DT', 'LB', 'CB', 'S', 'K', 'P', 'LS'];
+
+// Who makes the 53, the way a cut-down works: everyone a team can't
+// sensibly cut is kept (this year's picks from the first three rounds, and
+// anyone whose release would save less than a quarter of his cap number),
+// every position gets at least the fewest teams carry, then the best
+// players left fill the rest, never more at a position than teams carry.
+// Players on a reserve list don't count against the 53.
+export function activeRoster(state) {
+  if (!state) return null;
+  const league = state.valuationMeta?.league;
+  const { season } = state;
+  const deadIfCut = (p) => Object.entries(p.cap || {}).filter(([y]) => Number(y) >= season)
+    .reduce((a, [, r]) => a + (r.bonus || 0) + (r.option || 0) + Math.min(r.gtd || 0, (r.base || 0) + (r.roster || 0)), 0) + (p.void || 0);
+  const cands = [];
+  const reserve = [];
+  for (const p of state.players || []) {
+    const capNow = p.cap?.[season]?.cap;
+    if (!capNow || p.status === 'retired') continue;
+    const g = capPos(p.pos);
+    if (p.status === 'reserve') { reserve.push({ p, group: g }); continue; }
+    if (!ROSTER_COUNTS[g]) continue;
+    const grade = league?.quantiles && STARTERS[g] ? playerGrade(p, g, league, season).grade : (p.valuation?.grade ?? null);
+    const locked = (p.rookie && p.pick && p.pick <= 100) || (!p.est && capNow - deadIfCut(p) < capNow * 0.25);
+    cands.push({ p, group: g, grade: grade ?? 0, capNow, locked });
+  }
+  // Locked players first, then grade; cap number breaks ties (specialists).
+  cands.sort((a, b) => (b.locked - a.locked) || (b.grade - a.grade) || (b.capNow - a.capNow));
+  const count = {};
+  const kept = new Set();
+  const keep = (c) => { kept.add(c); count[c.group] = (count[c.group] || 0) + 1; };
+  for (const c of cands) if (c.locked && kept.size < ROSTER_SIZE) keep(c);
+  for (const g of ROSTER_ORDER) {
+    for (const c of cands) {
+      if ((count[g] || 0) >= ROSTER_COUNTS[g][0] || kept.size >= ROSTER_SIZE) break;
+      if (c.group === g && !kept.has(c)) keep(c);
+    }
+  }
+  for (const c of cands) {
+    if (kept.size >= ROSTER_SIZE) break;
+    if (!kept.has(c) && (count[c.group] || 0) < ROSTER_COUNTS[c.group][2]) keep(c);
+  }
+  const groups = ROSTER_ORDER.map((g) => {
+    const [low, typical, high] = ROSTER_COUNTS[g];
+    const n = count[g] || 0;
+    return { group: g, count: n, low, typical, high, status: n < low ? 'short' : n < typical ? 'light' : n > typical ? 'deep' : 'set' };
+  });
+  const outside = cands.filter((c) => !kept.has(c)).map((c) => ({
+    name: c.p.name, group: c.group, grade: c.grade,
+    reason: (count[c.group] || 0) >= ROSTER_COUNTS[c.group][2] ? 'position' : 'roster',
+  }));
+  return {
+    size: kept.size, open: Math.max(0, ROSTER_SIZE - kept.size),
+    players: new Set([...kept].map((c) => c.p)), groups, outside,
+    reserve: reserve.map((r) => ({ name: r.p.name, group: r.group })),
+  };
+}
+
 export function depthChart(state) {
   if (!state) return null;
   const league = state.valuationMeta?.league;
   const { season } = state;
   const pool = new Map();
+  const roster = activeRoster(state);
   const entry = (p, g) => {
     const gr = league?.quantiles ? playerGrade(p, g, league, season) : { grade: null, basis: 'none' };
     const spot = p.chart?.spot || null;
@@ -317,6 +385,8 @@ export function depthChart(state) {
   };
   for (const p of state.players || []) {
     if (!p.cap?.[season] || p.status === 'retired') continue;
+    // The depth chart is the 53 (plus anyone on a reserve list, shown out).
+    if (p.status !== 'reserve' && !roster.players.has(p)) continue;
     const g = CHART_GROUP[p.chart?.spot] || capPos(p.pos);
     if (!STARTERS[g]) continue;
     if (!pool.has(g)) pool.set(g, []);
@@ -426,5 +496,5 @@ export function depthChart(state) {
       capableLine: capable(g),
     };
   });
-  return { offense: build(DEPTH_SPOTS.offense), defense: build(DEPTH_SPOTS.defense), groups };
+  return { offense: build(DEPTH_SPOTS.offense), defense: build(DEPTH_SPOTS.defense), groups, roster };
 }
