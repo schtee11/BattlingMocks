@@ -25,7 +25,7 @@ export const NAV = [
 export const HIDE_TABBAR = ['/team-mock'];
 // The draft has its own bottom bar on phones, inside the Front Office too.
 export const hidesTabbar = (location) =>
-  HIDE_TABBAR.includes(location.pathname) || (location.pathname === '/office' && new URLSearchParams(location.search).get('tab') === 'draft');
+  HIDE_TABBAR.includes(location.pathname) || (location.pathname === '/office' && new URLSearchParams(location.search).get('room') === '1');
 
 function Icon({ name, className = 'w-5 h-5' }) {
   const p = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -125,10 +125,11 @@ export default function Navbar() {
   // /team-mock stays as the standalone mock draft for everyone else.
   const [myTeam] = useMyTeam();
   const officeTab = location.pathname === '/office' ? new URLSearchParams(location.search).get('tab') : null;
-  const destOf = (item) => (item.to === '/team-mock' && myTeam ? '/office?tab=draft' : item.to);
+  const inRoom = officeTab === 'draft' && new URLSearchParams(location.search).get('room') === '1';
+  const destOf = (item) => (item.to === '/team-mock' && myTeam ? '/office?tab=draft&room=1' : item.to);
   const isOn = (item, routerActive) => {
-    if (item.to === '/team-mock') return location.pathname === '/team-mock' || officeTab === 'draft';
-    if (item.to === '/office') return location.pathname === '/office' && officeTab !== 'draft';
+    if (item.to === '/team-mock') return location.pathname === '/team-mock' || inRoom;
+    if (item.to === '/office') return location.pathname === '/office' && !inRoom;
     return routerActive;
   };
 

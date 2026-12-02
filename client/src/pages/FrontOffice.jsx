@@ -38,7 +38,8 @@ export default function FrontOffice() {
   // The offseason is the front office's home; draft capital is a reference
   // view. (?tab=cap is the offseason's old address.)
   const tabParam = params.get('tab');
-  const tab = tabParam === 'capital' ? 'overview' : ['fa', 'summary', 'draft', 'depth'].includes(tabParam) ? tabParam : 'cap';
+  // Draft capital is the draft tab's opening view (?tab=capital is its old address).
+  const tab = tabParam === 'capital' ? 'draft' : ['fa', 'summary', 'draft', 'depth'].includes(tabParam) ? tabParam : 'cap';
   const location = useLocation();
   const [cap, setCap] = useState({ team: null, data: null, error: null });
   const capRequested = useRef(null);
@@ -50,12 +51,14 @@ export default function FrontOffice() {
   // It drafts against the plan as it stood when the draft began.
   const [draftRun, setDraftRun] = useState(null);
   useEffect(() => { setDraftRun(null); }, [team]);
-  // Arriving on ?tab=draft (a reload, a link): start the draft once data is in.
+  // ?tab=draft&room=1 is the draft room itself (the top bar's Draft Room
+  // link, a reload mid-draft): start it once the data is in.
+  const wantRoom = tab === 'draft' && params.get('room') === '1';
   const startRef = useRef(null);
   const capReady = cap.team === team && !!cap.data;
   useEffect(() => {
-    if (tab === 'draft' && !draftRun && capReady && !off.loading) startRef.current?.();
-  }, [tab, draftRun, capReady, off.loading]);
+    if (wantRoom && !draftRun && capReady && !off.loading) startRef.current?.();
+  }, [wantRoom, draftRun, capReady, off.loading]);
 
   // Back from the draft room with a signed class.
   useEffect(() => {
@@ -162,7 +165,8 @@ export default function FrontOffice() {
     const save = off.active || await off.ensure();
     if (!save) return;
     setDraftRun(draftFor({ ...save, moves: save.id === off.active?.id ? off.moves : save.moves }));
-    showTab('draft');
+    setParams({ tab: 'draft', room: '1' }, { replace: true });
+    window.scrollTo({ top: 0 });
   };
   const openDraft = () => (draftRun ? showTab('draft') : startDraft());
   const draftFromOffseason = openDraft;
@@ -175,10 +179,11 @@ export default function FrontOffice() {
   };
 
   const showTab = (t) => {
-    setParams(t === 'cap' ? {} : { tab: ['fa', 'summary', 'draft', 'depth'].includes(t) ? t : 'capital' }, { replace: true });
+    setParams(t === 'cap' ? {} : t === 'draft' && draftRun ? { tab: 'draft', room: '1' } : { tab: t }, { replace: true });
     window.scrollTo({ top: 0 });
   };
 
+  const inRoom = tab === 'draft' && !!draftRun;
   const draftFigures = loading ? [] : [
     { label: 'Draft picks', value: picks.length },
     { label: firsts.length ? `First-round picks: ${firsts.map((p) => p.pick_number).join(', ')}` : 'First-round picks', value: firsts.length },
@@ -187,25 +192,24 @@ export default function FrontOffice() {
   ];
 
   return (
-    <div className={tab === 'draft' ? 'h-full flex flex-col' : 'pb-10'}>
+    <div className={inRoom ? 'h-full flex flex-col' : 'pb-10'}>
       <TeamMasthead
         team={team}
-        compact={tab === 'draft'}
+        compact={inRoom}
         subtitle={`${TEAMS[team].conf} ${TEAMS[team].div}, ${CURRENT_DRAFT_YEAR} offseason`}
-        figures={tab !== 'overview' ? capFigures(capData, off.loading ? null : off.result) : draftFigures}
+        figures={tab === 'draft' ? draftFigures : capFigures(capData, off.loading ? null : off.result)}
       >
         <MastheadTabs tabs={[
           { label: 'Offseason', active: tab === 'cap', onClick: () => showTab('cap') },
           { label: 'Depth chart', active: tab === 'depth', onClick: () => showTab('depth') },
           { label: 'Free agency', active: tab === 'fa', onClick: () => showTab('fa') },
-          { label: 'Draft capital', active: tab === 'overview', onClick: () => showTab('overview') },
-          { label: 'Draft', active: tab === 'draft', onClick: openDraft },
+          { label: 'Draft', active: tab === 'draft', onClick: () => showTab('draft') },
           // Last: you summarize once the moves are made.
           { label: 'Summary', active: tab === 'summary', onClick: () => showTab('summary') },
         ]} />
       </TeamMasthead>
 
-      {tab !== 'draft' && capData && !off.loading && (off.active || off.moves.length > 0) && (
+      {!inRoom && capData && !off.loading && (off.active || off.moves.length > 0) && (
         <GMBar off={off} cap={capData} classCost={classCost} needs={liveNeeds || []}
           onNeed={(pos) => (tab === 'fa' ? setParams({ tab: 'fa', pos }, { replace: true }) : setShopPos(pos))} />
       )}
@@ -217,22 +221,21 @@ export default function FrontOffice() {
           <OfficeDraft team={team} offseason={draftRun} active={tab === 'draft'} onSignClass={signClass} onExit={() => { setDraftRun(null); showTab('cap'); }} />
         </div>
       )}
-      {tab === 'draft' ? (
-        !draftRun && <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
-      ) : tab === 'depth' ? (
+      {inRoom ? null : tab === 'depth' ? (
         off.result?.state ? <DepthChart state={off.result.state} onShop={setShopPos} /> : <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
       ) : tab === 'summary' ? (
         <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
       ) : tab === 'fa' ? (
         <FreeAgencyTab key={params.get('pos') || 'all'} cap={capData} off={off} scoutNeeds={scoutNeeds} onBack={() => showTab('cap')} />
       ) : tab === 'cap' ? (
-        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={scoutNeeds} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} onSummary={() => showTab('summary')} />
+        <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={scoutNeeds} onDraft={draftFromOffseason}
+          onFreeAgency={(pos) => { setParams(pos ? { tab: 'fa', pos } : { tab: 'fa' }, { replace: true }); window.scrollTo({ top: 0 }); }} onSummary={() => showTab('summary')} />
       ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
         <Panel
           title="Draft capital"
           meta="Projected order: current standings plus every traded pick"
-          actions={<Button size="sm" onClick={openDraft}>Open the draft room</Button>}
+          actions={<Button size="sm" onClick={openDraft}>{draftRun ? 'Back to the draft room' : 'Open the draft room'}</Button>}
         >
           {loading ? <div className="p-4 space-y-2">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-7" />)}</div> : (
             <div className="overflow-x-auto">

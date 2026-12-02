@@ -43,7 +43,7 @@ const COLUMNS = [
 export function CapTab({ cap, error, off, picks: orderPicks = null, order = null, scoutNeeds = [], onDraft, onFreeAgency, onSummary }) {
   const [sort, setSort] = useState({ key: 'cap', dir: 'desc' });
   const [target, setTarget] = useState(null);
-  const [showAllFA, setShowAllFA] = useState(false);
+  const [allContracts, setAllContracts] = useState(false);
   const [trading, setTrading] = useState(false);
   const [firmness, lowball] = useFirmness(String(off.active?.id ?? 'unsaved'));
   const closeDialog = useCallback(() => setTarget(null), []);
@@ -115,7 +115,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
     } else off.addMove(move);
     setTarget(null);
   };
-  const fas = showAllFA ? state.pending : state.pending.slice(0, 15);
+  const shown = allContracts ? rows : rows.slice(0, 20);
   const estimated = state.players.filter((p) => p.est).length;
 
   return (
@@ -153,7 +153,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
                 </tr>
               </thead>
               <tbody>
-                {rows.map((p) => {
+                {shown.map((p) => {
                   const y = p.cap[season] || {};
                   return (
                     <tr key={playerKey(p) === touched ? `${touched}-${ledger.length}` : playerKey(p)} className={playerKey(p) === touched ? 'row-flash' : undefined}>
@@ -185,6 +185,12 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
               </tbody>
             </table>
           </div>
+          {rows.length > 20 && (
+            <div className="px-4 py-2 border-t border-border-subtle flex items-center justify-between gap-3">
+              <span className="text-[13px] text-text-muted">{allContracts ? `All ${rows.length}` : `${shown.length} of ${rows.length}`}</span>
+              <Button size="xs" variant="ghost" onClick={() => setAllContracts((v) => !v)}>{allContracts ? 'Show fewer' : 'Show all'}</Button>
+            </div>
+          )}
           <p className="px-4 py-3 text-[13px] text-text-muted border-t border-border-subtle max-w-[90ch]">
             Active contracts only. Dead money from releases before this offseason and January futures signings aren&apos;t included yet, so real cap space will be somewhat lower.
             {estimated > 0 && ` ${estimated} recent contract${estimated === 1 ? ' has' : 's have'} no yearly breakdown yet; their cap number is the average per year.`}
@@ -197,7 +203,15 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
           <NeedsPanel needs={needs} custom={!!needsOrder} onOrder={setNeedsOrder} />
           <MovesPanel off={off} season={season} />
 
-          <Panel title="Cap outlook" meta={cap.cap_limit_source === 'admin' ? 'Projection' : 'OverTheCap projection'}>
+          <details className="group bg-panel border border-border-subtle rounded-lg overflow-hidden">
+            <summary className="list-none cursor-pointer px-4 py-3 flex items-center gap-3 hover:bg-text-primary/[0.03] [&::-webkit-details-marker]:hidden">
+              <span className="flex-1">
+                <span className="block text-[16px] font-bold font-semi text-text-primary">Cap details</span>
+                <span className="block text-[13px] text-text-muted">The {season} cap, future commitments and spending by position</span>
+              </span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="text-text-muted transition-transform group-open:rotate-180"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </summary>
+            <div className="border-t border-border-subtle">
             <table className="data-table">
               <tbody>
                 <tr><td>{limitLabel}</td><td className="num font-semibold">{money(cap.cap_limit)}</td></tr>
@@ -221,35 +235,8 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
               </tbody>
             </table>
             {cap.cap_note && <p className="px-4 py-3 text-[13px] text-text-muted border-t border-border-subtle">{cap.cap_note}</p>}
-          </Panel>
-
-          <Panel id="free-agents" title="Pending free agents" meta={`Contracts ending after the ${season - 1} season`}>
-            {state.pending.length === 0 ? (
-              <p className="p-4 text-[14px] text-text-muted">No pending free agents left.</p>
-            ) : (
-              <div className="overflow-x-auto"><table className="data-table">
-                <thead><tr><th>Player</th><th className="num">{season - 1}<span className="hidden sm:inline"> cap number</span></th><th className="num hidden sm:table-cell xl:hidden 2xl:table-cell">Average per year</th><th className="w-px"><span className="sr-only">Moves</span></th></tr></thead>
-                <tbody>
-                  {fas.map((p) => (
-                    <tr key={playerKey(p)}>
-                      <td className="max-w-0 w-full"><span className="flex items-center gap-2 min-w-0"><PositionBadge position={capPos(p.pos)} /><span className="font-semibold truncate">{p.name}</span></span></td>
-                      <td className="num">{money(p.capLast)}</td>
-                      <td className="num text-text-secondary hidden sm:table-cell xl:hidden 2xl:table-cell">{money(p.apy)}</td>
-                      <td className="text-right"><Button size="xs" variant="outline" onClick={() => setTarget({ kind: 'fa', player: p })} aria-label={`Re-sign or tag ${p.name}`}>Re-sign</Button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></div>
-            )}
-            {state.pending.length > 15 && (
-              <div className="px-4 py-2 border-t border-border-subtle flex items-center justify-between gap-3">
-                <span className="text-[13px] text-text-muted">{showAllFA ? `All ${state.pending.length}` : `The 15 highest paid of ${state.pending.length}`}</span>
-                <Button size="xs" variant="ghost" onClick={() => setShowAllFA((v) => !v)}>{showAllFA ? 'Show fewer' : 'Show all'}</Button>
-              </div>
-            )}
-          </Panel>
-
-          <Panel title="Spending by position" meta={`${season} cap numbers`}>
+                      </div>
+            <h3 className="px-4 pt-4 pb-2 text-[14px] font-bold font-semi text-text-primary border-t border-border-subtle">Spending by position</h3>
             <table className="data-table">
               <tbody>
                 {spend.map((g) => (
@@ -262,7 +249,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
                 ))}
               </tbody>
             </table>
-          </Panel>
+                    </details>
 
           <p className="text-[13px] text-text-muted px-1">
             Contracts from <a className="underline hover:text-text-primary" href="https://overthecap.com" target="_blank" rel="noreferrer">OverTheCap</a> via the nflverse dataset{fetched ? `, updated ${fetched}` : ''}. The {season} cap isn&apos;t set until about February; until then every cap figure here is a projection.
@@ -279,7 +266,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
 }
 
 const STEP_TEXT = {
-  fa: 'Re-sign or tag the players you want back. Anyone left unsigned goes to free agency.',
+  fa: 'Re-sign or tag the players you want back, in free agency. Anyone left unsigned stays on the market for every team.',
   cap: 'Release, restructure or extend contracts to make room.',
   trade: 'Trade players and picks with any team. They answer based on value and their own cap space.',
   market: 'Sign anyone left on the market. Every free agent answers your offer on the spot.',
@@ -357,7 +344,7 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
       status: kept ? `${kept} brought back, ${state.pending.length} still unsigned` : `${state.pending.length} pending free agents`,
       body: STEP_TEXT.fa,
       done: kept > 0,
-      action: <Button size="sm" variant="secondary" onClick={() => go('free-agents')}>Review free agents</Button>,
+      action: <Button size="sm" variant="secondary" onClick={() => onFreeAgency?.('YOURS')}>Review your free agents</Button>,
     },
     {
       title: 'Cap space',
@@ -464,7 +451,6 @@ function OffseasonBar({ off }) {
         </div>
         <p className={`text-[13px] flex-1 min-w-[200px] ${off.status === 'error' ? 'text-bad' : 'text-text-muted'}`} role="status">{statusText}</p>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={off.undo} disabled={!off.moves.length}>Undo last move</Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirm('reset')} disabled={!off.moves.length}>Start over</Button>
         </div>
       </div>
@@ -664,7 +650,7 @@ function MovesPanel({ off, season }) {
     <Panel id="moves" title="Moves" meta={ledger.length ? `${money(net, { sign: true })} of ${season} cap space` : null}>
       {ledger.length === 0 ? (
         <p className="p-4 text-[14px] text-text-muted max-w-[52ch]">
-          No moves yet. Use Re-sign on a pending free agent, or Moves on any contract to release, restructure or extend it.
+          No moves yet. Use Moves on any contract to release, restructure or extend it; re-sign your own free agents in free agency.
         </p>
       ) : (
         <ol className="divide-y divide-[color:var(--border-subtle)]">

@@ -11,6 +11,7 @@ import { api } from '../lib/api.js';
 import { capPos, money } from '../lib/cap.js';
 import { playerKey, previewMove } from '../lib/offseason.js';
 import { MarketBasis } from './MarketBasis.jsx';
+import { MoveDialog } from './MoveDialog.jsx';
 import { askOf, buildMarket, interest, interestLabel, negotiate, offerPresets } from '../lib/freeAgency.js';
 import { teamName } from '../lib/teams.js';
 import { applyNeedsOrder, rosterNeeds } from '../lib/teamNeeds.js';
@@ -39,6 +40,8 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
   const [pool, setPool] = useState(null);
   const [poolError, setPoolError] = useState(null);
   const [target, setTarget] = useState(null);
+  // Your own pending free agent: the contract desk (re-sign or tag).
+  const [ownTarget, setOwnTarget] = useState(null);
   const [firm, lowball] = useFirmness(seed);
   // A position can arrive in the URL (?pos=WR), e.g. from the depth chart.
   const [pos, setPos] = useState(() => initialPos || new URLSearchParams(window.location.search).get('pos') || 'NEEDS');
@@ -54,7 +57,9 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
 
   const entries = useMemo(() => (pool && season ? buildMarket(pool.players, { season, team, seed }) : []), [pool, season, team, seed]);
   const mine = useMemo(() => new Set((state?.players || []).map(playerKey)), [state]);
-  const positions = useMemo(() => ['NEEDS', 'ALL', ...new Set(entries.map((e) => capPos(e.p.pos)))], [entries]);
+  const positions = useMemo(() => ['NEEDS', 'YOURS', 'ALL', ...new Set(entries.map((e) => capPos(e.p.pos)))], [entries]);
+  // Your own players whose contracts ended: re-sign or tag them here.
+  const pendingByKey = useMemo(() => new Map((state?.pending || []).map((p) => [playerKey(p), p])), [state]);
   const [needsOrder] = useNeedsOrder(seed);
   const needs = useMemo(() => applyNeedsOrder(rosterNeeds(state, scoutNeeds), needsOrder), [state, scoutNeeds, needsOrder]);
   const topNeeds = useMemo(() => new Set(needs.filter((n) => !n.dismissed).slice(0, 3).map((n) => n.pos)), [needs]);
@@ -62,17 +67,24 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
   const space = totals?.capSpace ?? 0;
   // Signings in the log, including any an earlier change made unaffordable
   // (shown struck through with the reason rather than vanishing).
-  const signedHere = useMemo(() => (off?.result?.ledger || []).filter((l) => l.move.type === 'sign'), [off?.result]);
+  // Re-signs and tags of your own players count too (their move names the player by key).
+  const signedHere = useMemo(() => {
+    const roster = new Map((state?.players || []).map((p) => [playerKey(p), p]));
+    return (off?.result?.ledger || []).filter((l) => ['sign', 'resign', 'tag'].includes(l.move.type)).map((l) => {
+      const who = typeof l.move.player === 'object' ? l.move.player : roster.get(String(l.move.player)) || { name: l.label, pos: '' };
+      return { ...l, who };
+    });
+  }, [off?.result, state]);
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return entries
       .filter((e) => !mine.has(e.key)
-        && (pos === 'ALL' || (pos === 'NEEDS' ? topNeeds.has(capPos(e.p.pos)) : capPos(e.p.pos) === pos))
+        && (pos === 'YOURS' ? pendingByKey.has(e.key) : pos === 'ALL' || (pos === 'NEEDS' ? topNeeds.has(capPos(e.p.pos)) : capPos(e.p.pos) === pos))
         && (!affordable || askOf(e).apy <= space)
         && (!ql || e.p.name.toLowerCase().includes(ql)))
       .sort((a, b) => b.market - a.market);
-  }, [entries, mine, pos, q, topNeeds, affordable, space]);
+  }, [entries, mine, pos, q, topNeeds, affordable, space, pendingByKey]);
 
   if (!cap || !state || off.loading) return <Wrap><Skeleton className="h-[480px]" /></Wrap>;
   if (poolError) return <Wrap><Panel title="Free agency"><p className="p-4 text-[14px]">The free-agent list didn&apos;t load: {poolError}. Reload to try again.</p></Panel></Wrap>;
@@ -90,6 +102,11 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
       onSign={(o) => sign(target, o)} starters={starters}
       onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }} />
   );
+  const ownDialog = (
+    <MoveDialog target={ownTarget} state={state} onClose={() => setOwnTarget(null)} starters={starters} seed={seed} firmness={firm} onLowball={lowball}
+      onConfirm={(move) => { off.addMove(move); setOwnTarget(null); }}
+      onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }} />
+  );
   const market = (
         <Panel title="The market" meta={`${rows.length} available`}>
           <div className="px-4 py-3 border-b border-border-subtle grid gap-2">
@@ -97,7 +114,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
               {positions.map((p) => (
                 <button key={p} type="button" aria-pressed={pos === p} onClick={() => { setPos(p); setLimit(PAGE); }}
                   className={`min-h-[32px] px-2.5 rounded-md border text-[12px] font-semibold ${pos === p ? 'border-accent bg-accent/15 text-text-primary' : 'border-border-subtle text-text-secondary hover:border-border-focus'}`}>
-                  {p === 'ALL' ? 'All' : p === 'NEEDS' ? `Your needs: ${[...topNeeds].join(', ')}` : p}
+                  {p === 'ALL' ? 'All' : p === 'NEEDS' ? `Your needs: ${[...topNeeds].join(', ')}` : p === 'YOURS' ? `Your free agents (${pendingByKey.size})` : p}
                 </button>
               ))}
             </div>
@@ -129,12 +146,14 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
                         <td className={`num whitespace-nowrap ${fits ? '' : 'text-text-muted'}`}>{money(ask.apy)}</td>
                         <td className="num hidden sm:table-cell">{ask.years}</td>
                         <td className="text-right">
-                          <Button size="xs" variant="outline" onClick={() => setTarget(e)} aria-label={`Make an offer to ${e.p.name}`}>Offer</Button>
+                          {pendingByKey.has(e.key)
+                            ? <Button size="xs" variant="outline" onClick={() => setOwnTarget({ kind: 'fa', player: pendingByKey.get(e.key) })} aria-label={`Re-sign or tag ${e.p.name}`}>Re-sign</Button>
+                            : <Button size="xs" variant="outline" onClick={() => setTarget(e)} aria-label={`Make an offer to ${e.p.name}`}>Offer</Button>}
                         </td>
                       </tr>
                     );
                   })}
-                  {rows.length === 0 && <tr><td colSpan={4} className="text-text-muted">No players match.</td></tr>}
+                  {rows.length === 0 && <tr><td colSpan={4} className="text-text-muted">{pos === 'YOURS' ? 'None of your free agents are left unsigned.' : 'No players match.'}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -147,7 +166,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
           )}
         </Panel>
   );
-  if (drawer) return <>{market}{dialog}</>;
+  if (drawer) return <>{market}{dialog}{ownDialog}</>;
 
   return (
     <>
@@ -170,21 +189,21 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
         {market}
 
         <div className="grid gap-5 content-start min-w-0">
-          <Panel title="Your signings" meta={signedHere.length ? `${money(signedHere.reduce((a, l) => a + l.delta, 0), { sign: true })} of cap space` : null}>
+          <Panel title="Your moves" meta={signedHere.length ? `${money(signedHere.reduce((a, l) => a + l.delta, 0), { sign: true })} of cap space` : null}>
             {signedHere.length === 0 ? (
-              <p className="p-4 text-[14px] text-text-muted">Nobody yet. Start with your needs: {[...topNeeds].join(', ')}.</p>
+              <p className="p-4 text-[14px] text-text-muted">Nobody yet. Bring back your own free agents, or start with your needs: {[...topNeeds].join(', ')}.</p>
             ) : (
               <ul className="divide-y divide-[color:var(--border-subtle)]">
                 {signedHere.map((l) => (
-                  <li key={playerKey(l.move.player)} className="flex flex-wrap items-center gap-2 px-4 py-2 min-h-[48px]">
-                    <PositionBadge position={capPos(l.move.player.pos)} />
+                  <li key={`${l.move.type}-${playerKey(l.who)}`} className="flex flex-wrap items-center gap-2 px-4 py-2 min-h-[48px]">
+                    <PositionBadge position={capPos(l.who.pos)} />
                     <span className="flex-1 min-w-0">
-                      <span className={`block text-[14px] font-semibold truncate ${l.error ? 'line-through text-text-muted' : ''}`}>{l.move.player.name}</span>
-                      <span className="block text-[12px] text-text-muted tabular">{l.move.years} yr, {money(l.move.apy)} a year</span>
+                      <span className={`block text-[14px] font-semibold truncate ${l.error ? 'line-through text-text-muted' : ''}`}>{l.who.name}</span>
+                      <span className="block text-[12px] text-text-muted tabular">{l.move.type === 'tag' ? 'Franchise tag' : `${l.move.type === 'resign' ? 'Re-signed, ' : ''}${l.move.years} yr, ${money(l.move.apy)} a year`}</span>
                       {l.error && <span className="block text-[12px] text-bad">{l.error}; not signed</span>}
                     </span>
                     {!l.error && <span className="tabular text-[13px] font-semibold text-bad">{money(l.delta, { sign: true })}</span>}
-                    <UndoButton off={off} index={off.result.ledger.indexOf(l)} label={`signing ${l.move.player.name}`} />
+                    <UndoButton off={off} index={off.result.ledger.indexOf(l)} label={l.label} />
                   </li>
                 ))}
               </ul>
@@ -213,6 +232,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'ta
       </div>
 
       {dialog}
+      {ownDialog}
     </>
   );
 }
