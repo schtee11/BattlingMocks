@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Panel } from './ui/Card.jsx';
 import { Button } from './ui/Button.jsx';
 import { PositionBadge } from './ui/Badge.jsx';
@@ -124,7 +124,6 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
         <>
           <OffseasonBar off={off} />
           <SinceBanner since={off.since} onDone={off.acknowledge} />
-          <CapPulse off={off} cap={cap} totals={totals} classCost={classCost} />
           <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} onSummary={onSummary} />
         </>
       ) : (
@@ -492,67 +491,10 @@ function OffseasonBar({ off }) {
 }
 
 // Counts a figure toward its new value so each move visibly lands.
-function useCountUp(value, ms = 600) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    const a = from.current;
-    if (a === value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { from.current = value; setShown(value); return undefined; }
-    const start = performance.now();
-    let raf;
-    const tick = (t) => {
-      const k = Math.min(1, (t - start) / ms);
-      setShown(a + (value - a) * (1 - (1 - k) ** 3));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); from.current = value; };
-  }, [value, ms]);
-  return shown;
-}
 
 // The cap at a glance, pinned under the nav while you work: space counts to
 // its new figure, the bar shows where the money goes, and the last move
 // pops in with what it did.
-function CapPulse({ off, cap, totals, classCost }) {
-  const space = useCountUp(totals.capSpace ?? 0);
-  const ledger = off.result?.ledger || [];
-  const last = [...ledger].reverse().find((l) => !l.error);
-  const limit = cap.cap_limit || 1;
-  const w = (v) => `${Math.max(0, Math.min(100, (v / limit) * 100))}%`;
-  const over = totals.capSpace < 0;
-  return (
-    <div className="sticky top-[var(--nav-h)] z-30 max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
-      <div className="bg-panel border border-border-subtle rounded-lg px-4 py-2 sm:py-2.5 flex items-center gap-x-5 gap-y-2 shadow-lg">
-        <div className="flex items-baseline gap-2">
-          <span className="text-[12px] text-text-muted">{over ? 'Over the cap' : 'Cap space'}</span>
-          <span className={`figure text-[24px] leading-none tabular ${over ? 'text-bad' : 'text-good'}`}>{money(Math.abs(space))}</span>
-        </div>
-        <div className="flex-1 min-w-[160px] grid gap-1">
-          <div className="h-2.5 rounded-full bg-bg-elevated overflow-hidden flex" role="img"
-            aria-label={`${money(totals.top51)} in contracts, ${money(totals.dead)} dead money, ${over ? `${money(-totals.capSpace)} over` : `${money(totals.capSpace)} free`} of ${money(limit)}`}>
-            <span className="h-full bg-text-muted transition-all duration-500" style={{ width: w(totals.top51) }} />
-            <span className="h-full bg-bad transition-all duration-500" style={{ width: w(totals.dead) }} />
-            {classCost && !over && <span className="h-full bg-accent/60 transition-all duration-500" style={{ width: w(Math.min(-classCost.delta, totals.capSpace)) }} />}
-          </div>
-          <div className="hidden sm:flex flex-wrap gap-x-3 text-[11px] text-text-muted">
-            <span>Contracts {money(totals.top51)}</span>
-            {totals.dead > 0 && <span className="text-bad">Dead money {money(totals.dead)}</span>}
-            {classCost && <span className="text-accent">Draft class about {money(-classCost.delta)}</span>}
-            <span>Cap {money(limit)}</span>
-          </div>
-        </div>
-        {last && (
-          <span key={ledger.length} className="delta-pop hidden sm:flex items-center gap-2 text-[13px] min-w-0" role="status">
-            <span className="truncate max-w-[260px] text-text-secondary">{last.label}</span>
-            <span className={`tabular font-bold ${last.delta > 0 ? 'text-good' : last.delta < 0 ? 'text-bad' : 'text-text-muted'}`}>{money(last.delta, { sign: true })}</span>
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // The biggest ways to make room right now, one click each.
 function IdeasPanel({ ideas, space, onDo, onOpen }) {
   return (

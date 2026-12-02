@@ -20,10 +20,12 @@ import { CapTab, capFigures } from '../components/CapTab.jsx';
 import { FreeAgencyTab } from '../components/FreeAgencyTab.jsx';
 import { SummaryTab } from '../components/SummaryTab.jsx';
 import { DepthChart } from '../components/DepthChart.jsx';
+import { GMBar } from '../components/GMBar.jsx';
+import { FreeAgentDrawer } from '../components/FreeAgentDrawer.jsx';
 import { OfficeDraft } from './TeamMock.jsx';
 import { applyNeedsOrder, needNames, rosterNeeds } from '../lib/teamNeeds.js';
 import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
-import { capTotals, replay } from '../lib/offseason.js';
+import { capTotals, effectivePicks, placeholderDraft, previewMove, replay } from '../lib/offseason.js';
 
 const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
 
@@ -96,6 +98,18 @@ export default function FrontOffice() {
   const [needsOrder] = useNeedsOrder(String(off.active?.id ?? 'unsaved'));
   const liveNeeds = useMemo(() => (off.result?.state ? applyNeedsOrder(rosterNeeds(off.result.state, scoutNeeds), needsOrder) : null), [off.result, scoutNeeds, needsOrder]);
   const needs = useMemo(() => (liveNeeds ? needNames(liveNeeds, 6) : scoutNeeds), [liveNeeds, scoutNeeds]);
+  // What the team's picks will cost once signed, before the draft is run.
+  const classCost = useMemo(() => {
+    const st = off.result?.state;
+    if (!st || st.drafted || !picks?.length || !order) return null;
+    const mine = effectivePicks(picks, st).filter((x) => x.round >= 1 && x.round <= 7);
+    if (!mine.length) return null;
+    const pv = previewMove(st, placeholderDraft(mine));
+    return pv.error ? null : { delta: pv.delta, after: pv.after.capSpace, count: mine.length };
+  }, [off.result, picks, order]);
+  // Free agents at a position, in a drawer over the current view.
+  const [shopPos, setShopPos] = useState(null);
+  useEffect(() => { setShopPos(null); }, [team]);
   const capital = useMemo(() => capitalTable(order), [order]);
   const myCapital = capital.find((c) => c.team === team);
   const supply = useMemo(() => supplyByPosition(players), [players]);
@@ -191,6 +205,13 @@ export default function FrontOffice() {
         ]} />
       </TeamMasthead>
 
+      {tab !== 'draft' && capData && !off.loading && (off.active || off.moves.length > 0) && (
+        <GMBar off={off} cap={capData} classCost={classCost} needs={liveNeeds || []}
+          onNeed={(pos) => (tab === 'fa' ? setParams({ tab: 'fa', pos }, { replace: true }) : setShopPos(pos))} />
+      )}
+      <FreeAgentDrawer pos={shopPos} onClose={() => setShopPos(null)} cap={capData} off={off} scoutNeeds={scoutNeeds}
+        onFullMarket={() => { const pos = shopPos; setShopPos(null); setParams({ tab: 'fa', pos }, { replace: true }); window.scrollTo({ top: 0 }); }} />
+
       {draftRun && (
         <div className={tab === 'draft' ? 'flex-1 min-h-0' : 'hidden'}>
           <OfficeDraft team={team} offseason={draftRun} active={tab === 'draft'} onSignClass={signClass} onExit={() => { setDraftRun(null); showTab('cap'); }} />
@@ -199,11 +220,11 @@ export default function FrontOffice() {
       {tab === 'draft' ? (
         !draftRun && <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
       ) : tab === 'depth' ? (
-        off.result?.state ? <DepthChart state={off.result.state} onShop={(g) => { setParams({ tab: 'fa', pos: g }, { replace: true }); window.scrollTo({ top: 0 }); }} /> : <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
+        off.result?.state ? <DepthChart state={off.result.state} onShop={setShopPos} /> : <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
       ) : tab === 'summary' ? (
         <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
       ) : tab === 'fa' ? (
-        <FreeAgencyTab cap={capData} off={off} scoutNeeds={scoutNeeds} onBack={() => showTab('cap')} />
+        <FreeAgencyTab key={params.get('pos') || 'all'} cap={capData} off={off} scoutNeeds={scoutNeeds} onBack={() => showTab('cap')} />
       ) : tab === 'cap' ? (
         <CapTab cap={capData} error={cap.team === team ? cap.error : null} off={off} picks={order ? picks : null} order={order} scoutNeeds={scoutNeeds} onDraft={draftFromOffseason} onFreeAgency={() => showTab('fa')} onSummary={() => showTab('summary')} />
       ) : (

@@ -22,11 +22,15 @@ import toast from 'react-hot-toast';
 // counters, or turns it down.
 
 const PAGE = 40;
-const snapshot = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast, signed: p.signed, draft: p.draft });
+// valuation rides along so a signing is graded (depth chart, needs) like everyone else.
+const snapshot = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast, signed: p.signed, draft: p.draft, valuation: p.valuation });
 const spaceText = (v) => (v < 0 ? `${money(-v)} over` : money(v));
 const signMove = (e, o) => ({ type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus });
 
-export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
+// variant 'drawer': just the market and the offer flow, for the free-agent
+// drawer that opens over other views (initialPos picks the position).
+export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack, variant = 'tab', initialPos = null }) {
+  const drawer = variant === 'drawer';
   const state = off?.result?.state;
   const totals = off?.result?.totals;
   const season = state?.season;
@@ -37,7 +41,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
   const [target, setTarget] = useState(null);
   const [firm, lowball] = useFirmness(seed);
   // A position can arrive in the URL (?pos=WR), e.g. from the depth chart.
-  const [pos, setPos] = useState(() => new URLSearchParams(window.location.search).get('pos') || 'NEEDS');
+  const [pos, setPos] = useState(() => initialPos || new URLSearchParams(window.location.search).get('pos') || 'NEEDS');
   const [q, setQ] = useState('');
   const [affordable, setAffordable] = useState(false);
   const [limit, setLimit] = useState(PAGE);
@@ -79,30 +83,14 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
     toast.success(`${e.p.name} signs: ${o.years} yr, ${money(o.apy)} a year`);
   };
 
-  return (
-    <>
-      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6">
-        <section className="bg-panel border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="font-cond font-extrabold text-[28px] sm:text-[34px] leading-none">Free agency</h2>
-            <p className="text-[14px] text-text-secondary mt-2 max-w-[70ch]">
-              Every free agent in the league is available until you sign him. Make an offer and he answers right away: he signs, counters, or passes. Lowballs make him firmer.
-            </p>
-          </div>
-          <div className="flex items-end gap-6">
-            <div>
-              <div className="text-[12px] text-text-muted">{season} cap space</div>
-              <div className={`figure text-[26px] ${space < 0 ? 'text-bad' : 'text-text-primary'}`}>{spaceText(space)}</div>
-            </div>
-            <div>
-              <div className="text-[12px] text-text-muted">Signed</div>
-              <div className="figure text-[26px]">{signedHere.filter((l) => !l.error).length}</div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+  const dialog = (
+    <OfferDialog e={target} state={state} meta={pool?.valuation_meta} firmness={target ? firm[target.key] || 0 : 0}
+      onClose={() => setTarget(null)}
+      onLowball={() => lowball(target.key)}
+      onSign={(o) => sign(target, o)} starters={starters}
+      onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }} />
+  );
+  const market = (
         <Panel title="The market" meta={`${rows.length} available`}>
           <div className="px-4 py-3 border-b border-border-subtle grid gap-2">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Position">
@@ -158,6 +146,28 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
             </div>
           )}
         </Panel>
+  );
+  if (drawer) return <>{market}{dialog}</>;
+
+  return (
+    <>
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6">
+        <section className="bg-panel border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-cond font-extrabold text-[28px] sm:text-[34px] leading-none">Free agency</h2>
+            <p className="text-[14px] text-text-secondary mt-2 max-w-[70ch]">
+              Every free agent in the league is available until you sign him. Make an offer and he answers right away: he signs, counters, or passes. Lowballs make him firmer.
+            </p>
+          </div>
+          <div>
+            <div className="text-[12px] text-text-muted">Signed so far</div>
+            <div className="figure text-[26px]">{signedHere.filter((l) => !l.error).length}</div>
+          </div>
+        </section>
+      </div>
+
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-4 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+        {market}
 
         <div className="grid gap-5 content-start min-w-0">
           <Panel title="Your signings" meta={signedHere.length ? `${money(signedHere.reduce((a, l) => a + l.delta, 0), { sign: true })} of cap space` : null}>
@@ -202,11 +212,7 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
         </div>
       </div>
 
-      <OfferDialog e={target} state={state} meta={pool?.valuation_meta} firmness={target ? firm[target.key] || 0 : 0}
-        onClose={() => setTarget(null)}
-        onLowball={() => lowball(target.key)}
-        onSign={(o) => sign(target, o)} starters={starters}
-        onFund={async (moves) => { await off.addMoves(moves); toast.success(`Made room: ${moves.length} move${moves.length === 1 ? '' : 's'}`); }} />
+      {dialog}
     </>
   );
 }
