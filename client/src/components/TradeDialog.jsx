@@ -6,7 +6,7 @@ import { api } from '../lib/api.js';
 import { capPos, money } from '../lib/cap.js';
 import { TEAM_IDS, teamName } from '../lib/teams.js';
 import { viaOf } from '../lib/draftCapital.js';
-import { effectivePicks, partnerState, pickHolder, playerKey, previewMove } from '../lib/offseason.js';
+import { effectivePicks, partnerState, pickHolder, playerKey, tradeEffect, tradeLedger } from '../lib/offseason.js';
 import { decideTrade, evaluateTrade, interestLabel, playerValue } from '../lib/tradeValue.js';
 
 // Build a trade with one CPU team: tick players and picks on each side and
@@ -70,7 +70,7 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
 
   const sentPlayers = useMemo(() => ourPlayers.filter((p) => send.players.has(playerKey(p))), [ourPlayers, send]);
   const empty_ = !move || (!move.send.players.length && !move.send.picks.length && !move.receive.players.length && !move.receive.picks.length);
-  const preview = useMemo(() => (state && move && !empty_ ? previewMove(state, move) : null), [state, move, empty_]);
+  const preview = useMemo(() => (state && move && !empty_ ? tradeLedger(state, move) : null), [state, move, empty_]);
   const verdict = useMemo(() => (state && move && !empty_ ? evaluateTrade({ state, move, sentPlayers, partnerCap: theirCap }) : null), [state, move, empty_, sentPlayers, theirCap]);
 
   if (!open || !state) return null;
@@ -107,41 +107,42 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
 
         {partner && (
           <div className="grid gap-4 md:grid-cols-2">
-            <Side title="You send" players={ourPlayers} picks={ourPickList} chosen={send} season={season} tags={tags}
+            <Side title="You send" side="send" players={ourPlayers} picks={ourPickList} chosen={send} season={season} tags={tags}
               onPlayer={(id) => toggle(setSend, 'players', id)} onPick={(n) => toggle(setSend, 'picks', n)} drafted={!!state.drafted} />
             {partnerCap.error ? (
               <p className="text-[14px] text-bad">The {teamName(partner)} contracts didn&apos;t load: {partnerCap.error}.</p>
             ) : !theirCap ? (
               <p className="text-[14px] text-text-muted">Loading the {teamName(partner)} roster…</p>
             ) : (
-              <Side title={`You get from the ${TEAMS_SHORT(partner)}`} players={theirPlayers} picks={theirPickList} chosen={get} season={season} tags={tags}
+              <Side title={`You get from the ${TEAMS_SHORT(partner)}`} side="get" players={theirPlayers} picks={theirPickList} chosen={get} season={season} tags={tags}
                 onPlayer={(id) => toggle(setGet, 'players', id)} onPick={(n) => toggle(setGet, 'picks', n)} drafted={!!state.drafted} />
             )}
           </div>
         )}
 
         {verdict && (
-          <div className="border border-border-subtle rounded-md p-3 grid gap-3" aria-live="polite">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-[15px] font-semibold">{verdict.reason || interestLabel(verdict.probability)}</span>
-              <span className="text-[13px] text-text-secondary tabular">You send {verdict.give.toLocaleString()} points, get {verdict.get.toLocaleString()}</span>
+          <div className="border border-border-subtle rounded-md grid md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] divide-y md:divide-y-0 md:divide-x divide-[color:var(--border-subtle)]" aria-live="polite">
+            {preview && !preview.error ? <CapLedger l={preview} season={season} partner={partner} /> : <div className="p-3 text-[13px] text-bad">{preview?.error}.</div>}
+            <div className="p-3 grid gap-3 content-start">
+              <div>
+                <div className="text-[13px] text-text-muted">Will the {TEAMS_SHORT(partner)} say yes?</div>
+                <div className="text-[16px] font-semibold mt-0.5">{verdict.reason || interestLabel(verdict.probability)}</div>
+              </div>
+              <div className="h-2 rounded-full bg-bg-elevated overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Chance they accept">
+                <div className={`h-full ${pct >= 65 ? 'bg-good' : pct >= 35 ? 'bg-text-secondary' : 'bg-bad'}`} style={{ width: `${Math.max(pct, 2)}%` }} />
+              </div>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[13px] tabular">
+                <dt className="text-text-muted">Value you send</dt><dd className="text-right">{verdict.give.toLocaleString()} pts</dd>
+                <dt className="text-text-muted">Value you get</dt><dd className="text-right">{verdict.get.toLocaleString()} pts</dd>
+                {verdict.space && <><dt className="text-text-muted">{TEAMS_SHORT(partner)} cap space</dt><dd className="text-right">{spaceText(verdict.space.before)} → <b className={verdict.space.after < 0 ? 'text-bad' : ''}>{spaceText(verdict.space.after)}</b></dd></>}
+              </dl>
+              {verdict.blocked && <p className="text-[13px] text-bad">Both teams have to be under the cap after a trade. Take salary back from them, or send less.</p>}
+              {answer && <p className="banner-error border rounded-md px-3 py-2 text-[14px]" role="status">{answer.text}</p>}
             </div>
-            <div className="h-2 rounded-full bg-bg-elevated overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Chance they accept">
-              <div className={`h-full ${pct >= 65 ? 'bg-good' : pct >= 35 ? 'bg-accent' : 'bg-bad'}`} style={{ width: `${Math.max(pct, 2)}%` }} />
-            </div>
-            <div className="grid gap-1 sm:grid-cols-2 text-[13px] text-text-secondary tabular">
-              {preview && !preview.error && (
-                <span>Your {season} cap space: {money(preview.before.capSpace)} → <b className={preview.after.capSpace < 0 ? 'text-bad' : 'text-text-primary'}>{money(preview.after.capSpace)}</b>{preview.after.dead > preview.before.dead ? ` (includes ${money(preview.after.dead - preview.before.dead)} dead money)` : ''}</span>
-              )}
-              {verdict.space && <span>Their cap space: {spaceText(verdict.space.before)} → {spaceText(verdict.space.after)}</span>}
-            </div>
-            {preview?.error && <p className="text-[13px] text-bad">{preview.error}.</p>}
-            {verdict.blocked && <p className="text-[13px] text-bad">Both teams have to be under the cap after a trade. Take salary back from them, or send less.</p>}
-            {answer && <p className="banner-error border rounded-md px-3 py-2 text-[14px]" role="status">{answer.text}</p>}
           </div>
         )}
         <p className="text-[12px] text-text-muted">
-          Values are in draft-chart points (the first pick is 1,000). A player&apos;s value comes from his pay against the top of his position, his age and his years left. A player you trade away leaves his remaining signing bonus on your cap as dead money.
+          Cap effect is what each player does to your {season} cap space: a player you send frees his cap number minus the signing bonus he leaves behind as dead money; a player you get costs only his salary (his old team keeps his bonus). Value is in draft-chart points (the first pick is 1,000), from his pay against the top of his position, his age and his years left.
         </p>
       </div>
     </Modal>
@@ -151,7 +152,7 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
 const spaceText = (v) => (v < 0 ? `${money(-v)} over` : money(v));
 const TEAMS_SHORT = (t) => teamName(t).split(' ').slice(-1)[0];
 
-function Side({ title, players, picks, chosen, season, tags, onPlayer, onPick, drafted }) {
+function Side({ title, side, players, picks, chosen, season, tags, onPlayer, onPick, drafted }) {
   const [q, setQ] = useState('');
   const shown = q ? players.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) || String(p.pos).toLowerCase() === q.toLowerCase()) : players;
   const count = chosen.players.size + chosen.picks.size;
@@ -162,7 +163,13 @@ function Side({ title, players, picks, chosen, season, tags, onPlayer, onPick, d
         {count > 0 && <span className="text-[12px] font-semibold text-accent">{count} selected</span>}
       </h4>
       <input className="field" type="search" placeholder="Find a player or position" aria-label={`${title}: find a player`} value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="border border-border-subtle rounded-md max-h-[260px] overflow-y-auto divide-y divide-[color:var(--border-subtle)]">
+      <div className="border border-border-subtle rounded-md overflow-hidden">
+      <div className="flex items-center gap-2 px-3 h-8 bg-bg-elevated text-[12px] text-text-muted border-b border-border-subtle">
+        <span className="flex-1">Player</span>
+        <span className="w-[76px] text-right">Cap effect</span>
+        <span className="w-12 text-right">Value</span>
+      </div>
+      <ul className="max-h-[260px] overflow-y-auto divide-y divide-[color:var(--border-subtle)]">
         {shown.map((p) => {
           const id = playerKey(p);
           return (
@@ -171,7 +178,7 @@ function Side({ title, players, picks, chosen, season, tags, onPlayer, onPick, d
                 <input type="checkbox" checked={chosen.players.has(id)} onChange={() => onPlayer(id)} />
                 <PositionBadge position={capPos(p.pos)} />
                 <span className="flex-1 min-w-0 truncate text-[14px] font-semibold">{p.name}</span>
-                <span className="text-[12px] text-text-muted tabular whitespace-nowrap">{money(p.cap[season]?.cap)}</span>
+                <Effect v={tradeEffect[side](p, season)} />
                 <span className="text-[12px] text-text-secondary tabular w-12 text-right">{playerValue(p, season, tags)}</span>
               </label>
             </li>
@@ -179,6 +186,7 @@ function Side({ title, players, picks, chosen, season, tags, onPlayer, onPick, d
         })}
         {shown.length === 0 && <li className="px-3 py-3 text-[13px] text-text-muted">No players match.</li>}
       </ul>
+      </div>
       {drafted ? (
         <p className="text-[12px] text-text-muted">The draft is done, so this year&apos;s picks are off the table.</p>
       ) : picks.length > 0 && (
@@ -192,5 +200,58 @@ function Side({ title, players, picks, chosen, season, tags, onPlayer, onPick, d
         </div>
       )}
     </section>
+  );
+}
+
+const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${money(Math.abs(v))}`;
+const tone = (v) => (v > 0 ? 'text-good' : v < 0 ? 'text-bad' : 'text-text-muted');
+
+function Effect({ v }) {
+  return <span className={`w-[76px] text-right text-[12px] font-semibold tabular whitespace-nowrap ${tone(v)}`}>{v === 0 ? '$0' : signed(v)}</span>;
+}
+
+function LedgerRow({ label, sub, v, strong }) {
+  return (
+    <li className={`flex items-baseline gap-3 py-1.5 ${strong ? 'font-semibold' : ''}`}>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[13px] text-text-primary">{label}</span>
+        {sub && <span className="block text-[12px] text-text-muted font-normal">{sub}</span>}
+      </span>
+      <span className={`text-[13px] tabular whitespace-nowrap ${tone(v)}`}>{signed(v)}</span>
+    </li>
+  );
+}
+
+// Your cap, line by line: where the space goes, adding up to the total.
+function CapLedger({ l, season, partner }) {
+  const max = Math.max(Math.abs(l.before), Math.abs(l.after), 1);
+  const bar = (v) => `${Math.max(1.5, (Math.abs(v) / max) * 100)}%`;
+  return (
+    <div className="p-3 grid gap-2 content-start">
+      <div className="text-[13px] text-text-muted">Your {season} cap space</div>
+      <div className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 text-[13px] tabular">
+        <span className="text-text-muted">Now</span>
+        <span className="h-3 rounded-sm bg-bg-elevated overflow-hidden"><span className={`block h-full ${l.before < 0 ? 'bg-bad' : 'bg-text-muted'}`} style={{ width: bar(l.before) }} /></span>
+        <span className="text-right">{spaceText(l.before)}</span>
+        <span className="text-text-muted">After</span>
+        <span className="h-3 rounded-sm bg-bg-elevated overflow-hidden"><span className={`block h-full transition-all duration-300 ${l.after < 0 ? 'bg-bad' : 'bg-text-primary'}`} style={{ width: bar(l.after) }} /></span>
+        <b className={`text-right ${l.after < 0 ? 'text-bad' : ''}`}>{spaceText(l.after)}</b>
+      </div>
+      <ul className="divide-y divide-[color:var(--border-subtle)] border-t border-border-subtle mt-1">
+        {l.sent.map((x) => (
+          <LedgerRow key={`s-${x.key}`} label={`${x.name} leaves`} v={x.net}
+            sub={x.dead ? `His ${money(x.capNow)} cap number comes off; ${money(x.dead)} of signing bonus stays as dead money` : `His ${money(x.capNow)} cap number comes off`} />
+        ))}
+        {l.got.map((x) => (
+          <LedgerRow key={`g-${x.key}`} label={`${x.name} arrives`} v={-x.salary}
+            sub={x.capThere > x.salary ? `His salary only; ${money(x.capThere - x.salary)} of his ${money(x.capThere)} cap number is bonus the ${TEAMS_SHORT(partner)} keep` : 'His salary'} />
+        ))}
+        {l.top51 !== 0 && <LedgerRow label="Top-51 shift" v={l.top51} sub="Offseason cap space counts your 51 largest contracts; this changes who is in them" />}
+        <LedgerRow label="Change in cap space" v={l.delta} strong />
+      </ul>
+      {l.nextBefore != null && l.nextAfter !== l.nextBefore && (
+        <p className="text-[12px] text-text-muted tabular">{l.nextSeason}: {money(l.nextBefore)} committed → {money(l.nextAfter)} ({signed(l.nextBefore - l.nextAfter)} of room)</p>
+      )}
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyMove, effectivePicks, partnerState, pickHolder, playerKey, replay, tradeDeadMoney } from '../offseason.js';
+import { applyMove, effectivePicks, initialState, partnerState, pickHolder, playerKey, replay, tradeDeadMoney, tradeLedger } from '../offseason.js';
 import { evaluateTrade, playerValue, decideTrade, tradeBar } from '../tradeValue.js';
 import { applyPickTrades } from '../draftCapital.js';
 
@@ -41,7 +41,8 @@ describe('trade move', () => {
     expect(cb.cap[2027].cap).toBe(10 * M);
     expect(cb.cap[2027].bonus).toBe(0);
     expect(cb.acquired).toBe('BUF');
-    // Cap: −24M star + 18M dead + 10M CB = 4M more room.
+    // Cap: his 24M comes off, 18M of bonus stays as dead money, the CB's 10M
+    // salary comes on: 24 − 18 − 10 = 4M less room.
     expect(r.ledger[0].delta).toBe(24 * M - 18 * M - 10 * M);
     expect(r.state.picksIn).toEqual([{ pick: 25, round: 1, from: 'BUF' }]);
     expect(r.state.picksOut).toEqual([{ pick: 40, round: 2, to: 'BUF' }]);
@@ -184,5 +185,29 @@ describe('trade integrity (release cases)', () => {
     }
     expect(flips).toBe(0);
     expect(tradeBar('a', 'NYJ', 'BUF')).not.toBe(tradeBar('b', 'NYJ', 'BUF'));
+  });
+});
+
+describe('trade ledger', () => {
+  const trade = { type: 'trade', partner: 'BUF', send: { players: ['1'], picks: [] }, receive: { players: [theirs.players[0]], picks: [] } };
+  it('itemizes the cap change and adds up to it exactly', () => {
+    const l = tradeLedger(initialState(mine), trade);
+    expect(l.sent).toEqual([expect.objectContaining({ name: 'Star WR', capNow: 24 * M, dead: 18 * M, net: 6 * M })]);
+    expect(l.got).toEqual([expect.objectContaining({ name: 'Their CB', salary: 10 * M, capThere: 14 * M })]);
+    expect(l.top51).toBe(0);
+    expect(l.delta).toBe(-4 * M);
+    expect(l.after - l.before).toBe(l.delta);
+    expect(l.deadAdded).toBe(18 * M);
+    // Next season: his 26M is gone, the CB's 10M salary arrives.
+    expect(l.nextAfter - l.nextBefore).toBe(-26 * M + 10 * M);
+  });
+  it('shows the Top-51 shift when sending a player pulls a smaller contract into the count', () => {
+    const filler = Array.from({ length: 51 }, (_, i) => ({ id: 100 + i, name: `Depth ${i}`, pos: 'LB', apy: M, signed: 2026, est: false, lastYear: 2027, cap: { 2027: yr(M, M) } }));
+    const big = { ...mine, players: [...mine.players, ...filler] }; // 53 contracts: two fall outside the top 51
+    const l = tradeLedger(initialState(big), { ...trade, receive: { players: [], picks: [] } });
+    // Star WR out frees 6M net, but a 1M depth contract now counts: +5M.
+    expect(l.top51).toBe(-1 * M);
+    expect(l.delta).toBe(5 * M);
+    expect(l.sent[0].net + l.top51).toBe(l.delta);
   });
 });

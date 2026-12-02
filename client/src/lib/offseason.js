@@ -527,6 +527,44 @@ export function previewMove(state, move) {
   return { before, after, delta: after.capSpace - before.capSpace, player: p || null, label: r.label };
 }
 
+// A trade's effect on your cap, line by line, adding up exactly to the
+// change in cap space: each player you send (his cap number comes off, his
+// remaining bonus stays on as dead money), each player you get (his salary
+// only), and the Top-51 shift (offseason cap space counts the 51 largest
+// contracts, so sending players out can pull smaller ones into the count).
+// Also next season's commitments before and after.
+export function tradeLedger(state, move) {
+  const pv = previewMove(state, move);
+  if (pv.error) return { error: pv.error };
+  const { season } = state;
+  const sent = (move.send?.players || []).map((key) => {
+    const p = state.players.find((x) => playerKey(x) === String(key));
+    if (!p) return null;
+    const capNow = p.cap[season]?.cap || 0;
+    const dead = tradeDeadMoney(p, season);
+    return { key: playerKey(p), name: p.name, pos: p.pos, capNow, dead, net: capNow - dead };
+  }).filter(Boolean);
+  const got = (move.receive?.players || []).map((p) => {
+    const a = asAcquired(p, season, move.partner);
+    return { key: playerKey(p), name: p.name, pos: p.pos, salary: a.cap[season]?.cap || 0, capThere: p.cap?.[season]?.cap || 0 };
+  });
+  const itemized = sent.reduce((a, x) => a + x.net, 0) - got.reduce((a, x) => a + x.salary, 0);
+  const next = season + 1;
+  return {
+    before: pv.before.capSpace, after: pv.after.capSpace, delta: pv.delta,
+    sent, got, top51: pv.delta - itemized,
+    deadAdded: pv.after.dead - pv.before.dead,
+    nextSeason: next, nextBefore: pv.before.future[next], nextAfter: pv.after.future[next],
+  };
+}
+
+// What sending or getting one player does to your cap space this season
+// (before the Top-51 shift): + frees room, - uses it.
+export const tradeEffect = {
+  send: (p, season) => (p.cap[season]?.cap || 0) - tradeDeadMoney(p, season),
+  get: (p, season) => -(asAcquired(p, season, '').cap[season]?.cap || 0),
+};
+
 function describe(move, state) {
   const k = String(move.player);
   const p = state.players.find((x) => playerKey(x) === k) || state.pending.find((x) => playerKey(x) === k);
