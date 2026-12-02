@@ -36,7 +36,8 @@ export function FreeAgencyTab({ cap, off, scoutNeeds = [], onBack }) {
   const [poolError, setPoolError] = useState(null);
   const [target, setTarget] = useState(null);
   const [firm, lowball] = useFirmness(seed);
-  const [pos, setPos] = useState('NEEDS');
+  // A position can arrive in the URL (?pos=WR), e.g. from the depth chart.
+  const [pos, setPos] = useState(() => new URLSearchParams(window.location.search).get('pos') || 'NEEDS');
   const [q, setQ] = useState('');
   const [affordable, setAffordable] = useState(false);
   const [limit, setLimit] = useState(PAGE);

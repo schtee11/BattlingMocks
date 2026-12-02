@@ -13,6 +13,7 @@
    ========================================================================= */
 
 :root, [data-theme="light"] {
+  --turf: #e3ece5; --turf-line: rgb(16 23 34 / 0.10); --turf-mark: rgb(16 23 34 / 0.2);
   --bg-deep: #f6f7f9;       --bg-deep-rgb: 246 247 249;
   --bg-surface: #ffffff;    --bg-surface-rgb: 255 255 255;
   --bg-elevated: #f0f2f5;   --bg-elevated-rgb: 240 242 245;
@@ -50,6 +51,7 @@
 }
 
 [data-theme="dark"] {
+  --turf: #0d1f17; --turf-line: rgb(233 238 245 / 0.09); --turf-mark: rgb(233 238 245 / 0.18);
   --bg-deep: #0b111a;       --bg-deep-rgb: 11 17 26;
   --bg-surface: #111925;    --bg-surface-rgb: 17 25 37;
   --bg-elevated: #172131;   --bg-elevated-rgb: 23 33 49;

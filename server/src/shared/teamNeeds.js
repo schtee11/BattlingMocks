@@ -278,7 +278,10 @@ export function depthChart(state) {
   const pool = new Map();
   const entry = (p, g) => {
     const gr = league?.quantiles ? playerGrade(p, g, league, season) : { grade: null, basis: 'none' };
-    return { name: p.name, pos: String(p.pos || '').toUpperCase(), grade: gr.grade, basis: gr.basis, lastYear: p.lastYear ?? null, rookie: !!p.rookie, pick: p.pick ?? null };
+    return {
+      name: p.name, pos: String(p.pos || '').toUpperCase(), grade: gr.grade, basis: gr.basis, lastYear: p.lastYear ?? null,
+      rookie: !!p.rookie, pick: p.pick ?? null, snaps: p.valuation?.last_share ?? null, capHit: p.cap?.[season]?.cap ?? null,
+    };
   };
   for (const p of state.players || []) {
     if (!p.cap?.[season]) continue;
@@ -359,6 +362,10 @@ export function depthChart(state) {
       status: list.length < n ? 'empty' : capableBackups.length === 0 ? 'thin' : capableBackups.length < need ? 'light' : 'set',
       weight: league?.weight?.[lk(g)] ?? 1,
       next: backups[0] ? { name: backups[0].name, grade: backups[0].grade } : null,
+      // Everyone in the group for the depth strip, and the two lines it's read against.
+      players: list.map((x, i) => ({ name: x.name, grade: x.grade, starter: i < n, rookie: x.rookie })),
+      typical: league?.starters?.[lk(g)]?.median ?? null,
+      capableLine: capable(g),
     };
   });
   return { offense: build(DEPTH_SPOTS.offense), defense: build(DEPTH_SPOTS.defense), groups };

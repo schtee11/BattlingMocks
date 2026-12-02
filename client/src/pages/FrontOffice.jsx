@@ -199,7 +199,7 @@ export default function FrontOffice() {
       {tab === 'draft' ? (
         !draftRun && <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
       ) : tab === 'depth' ? (
-        off.result?.state ? <DepthChart state={off.result.state} /> : <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
+        off.result?.state ? <DepthChart state={off.result.state} onShop={(g) => { setParams({ tab: 'fa', pos: g }, { replace: true }); window.scrollTo({ top: 0 }); }} /> : <div className="max-w-[1680px] mx-auto w-full px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>
       ) : tab === 'summary' ? (
         <SummaryTab cap={capData} off={off} onStart={() => showTab('cap')} />
       ) : tab === 'fa' ? (
