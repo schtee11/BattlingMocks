@@ -675,7 +675,7 @@ function NeedSlots({ n }) {
             <span className={`block truncate ${s ? 'text-text-primary' : 'text-bad'}`}>{s ? s.name : 'No one under contract'}</span>
             {s && (
               <span className="block text-[11.5px] text-text-muted truncate">
-                {s.basis === 'rookie' ? `Rookie, pick ${s.pick}` : s.basis === 'second-year' ? `Year two, graded on his draft slot` : s.basis === 'none' ? 'No recent snaps'
+                {s.basis === 'rookie' ? `Rookie, pick ${s.pick}` : s.basis === 'second-year' ? `Year two, graded on his draft slot` : s.basis === 'developing' ? 'Developing, graded on his draft slot' : s.basis === 'none' ? 'No recent snaps'
                   : s.basis === 'performance' ? `Play: ${ordinalPct(s.grade)} percentile` : s.basis === 'snaps-worth' ? `${ordinalPct(s.grade)} percentile (snaps and contract)` : `${ordinalPct(s.grade)} percentile`}
                 {s.lastYear != null && s.basis !== 'rookie' ? ` · signed through ${s.lastYear}` : ''}
               </span>

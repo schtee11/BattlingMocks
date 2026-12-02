@@ -27,7 +27,7 @@ const SPOT_NAME = {
   EDGE1: 'Edge rusher (left)', EDGE2: 'Edge rusher (right)', DT1: 'Defensive tackle', DT2: 'Defensive tackle',
   LB1: 'Linebacker', LB2: 'Linebacker', CB1: 'Cornerback', CB2: 'Cornerback', NCB: 'Nickel corner', S1: 'Safety', S2: 'Safety',
 };
-const BASIS = { performance: 'Play', 'snaps-worth': 'Snaps and contract', snaps: 'Snaps', market: 'Market value', rookie: 'Draft slot (rookie)', 'second-year': 'Draft slot (year two)', none: 'No recent snaps' };
+const BASIS = { performance: 'Play', 'snaps-worth': 'Snaps and contract', snaps: 'Snaps', market: 'Market value', rookie: 'Draft slot (rookie)', 'second-year': 'Draft slot (year two)', developing: 'Draft slot (developing)', none: 'No recent snaps' };
 const lastName = (n) => { const parts = String(n).split(' '); const tail = parts.slice(1).join(' '); return /^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(parts[parts.length - 1]) && parts.length > 2 ? parts.slice(1).join(' ') : tail || n; };
 
 // Alignment on the field, as percent of width and height. Defense above the
@@ -82,7 +82,7 @@ function Node({ s, group, selected, onSelect }) {
           <GradeBar grade={starter.grade} bench={s.bench} className="mt-1.5" />
           <span className="mt-1.5 flex items-center gap-1 h-3" aria-hidden="true">
             {backups.length ? backups.map((b) => (
-              <span key={b.name} className={`h-1.5 flex-1 max-w-[18px] rounded-sm ${(b.grade ?? 0) >= (group?.capableLine ?? 0.3) ? 'bg-text-primary/45' : 'bg-text-primary/[0.12]'}`} />
+              <span key={b.name} className={`h-1.5 flex-1 max-w-[18px] rounded-sm ${b.developing && (b.grade ?? 0) < (group?.capableLine ?? 0.3) ? 'border border-dashed border-text-primary/50' : (b.grade ?? 0) >= (group?.capableLine ?? 0.3) ? 'bg-text-primary/45' : 'bg-text-primary/[0.12]'}`} />
             )) : <span className="text-[12px] leading-none text-bad">No backup</span>}
           </span>
         </>
@@ -129,15 +129,22 @@ function Field({ dc, selected, onSelect }) {
 // One sentence per player: what the grade rests on, snaps, money, term.
 const CHART_NAME = { LCB: 'left corner', RCB: 'right corner', NB: 'nickel', FS: 'free safety', SS: 'strong safety', LT: 'left tackle', LG: 'left guard', C: 'center', RG: 'right guard', RT: 'right tackle', QB: 'quarterback', RB: 'running back', FB: 'fullback', WR: 'wide receiver', TE: 'tight end', LDE: 'left end', RDE: 'right end', LDT: 'left tackle', RDT: 'right tackle', NT: 'nose tackle', WLB: 'weak-side linebacker', MLB: 'middle linebacker', SLB: 'strong-side linebacker', LILB: 'inside linebacker', RILB: 'inside linebacker' };
 
+const ROUNDS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
+function developingText(p) {
+  const pick = p.round ? `${p.draftYear} ${ROUNDS[p.round]}-round pick${p.pick ? ` (No. ${p.pick})` : ''}` : `${p.draftYear} undrafted signing`;
+  const snaps = p.snaps ? `${Math.round(p.snaps * 100)}% of snaps${p.games ? ` in ${p.games} game${p.games === 1 ? '' : 's'}` : ''} last season` : 'barely played last season';
+  return `Developing: a ${pick}, ${snaps}. Too little playing time to judge yet, so he's graded on where he was drafted`;
+}
+
 function playerLine(p, i, season, capableLine) {
-  const parts = [p.basis === 'rookie' ? `Rookie, pick ${p.pick}, graded on his draft slot` : `${pctl(p.grade)} percentile on ${BASIS[p.basis]?.toLowerCase() || 'play'}`];
-  if (p.snaps != null && p.basis !== 'rookie') parts.push(`${Math.round(p.snaps * 100)}% of snaps last season`);
+  const parts = [p.basis === 'rookie' ? `Rookie, pick ${p.pick}, graded on his draft slot` : p.developing ? developingText(p) : `${pctl(p.grade)} percentile on ${BASIS[p.basis]?.toLowerCase() || 'play'}`];
+  if (p.snaps != null && p.basis !== 'rookie' && !p.developing) parts.push(`${Math.round(p.snaps * 100)}% of snaps last season`);
   let line = `${parts.join(', ')}.`;
   const deal = [p.capHit ? `${money(p.capHit)} on the ${season} cap` : null, p.lastYear ? `signed through ${p.lastYear}` : null].filter(Boolean).join(', ');
   if (deal) line += ` ${deal.charAt(0).toUpperCase()}${deal.slice(1)}.`;
   if (p.spot && CHART_NAME[p.spot]) line += ` Listed ${p.spotRank ? `#${p.spotRank} ` : ''}at ${CHART_NAME[p.spot]} on his team's depth chart.`;
   if (p.out) line += ' On a reserve list (injured reserve, PUP, non-football injury or suspension), so not counted as depth.';
-  else if (i > 0 && (p.grade ?? 0) < capableLine) line += ' Below a capable backup.';
+  else if (i > 0 && (p.grade ?? 0) < capableLine && !p.developing) line += ' Below a capable backup.';
   return line;
 }
 

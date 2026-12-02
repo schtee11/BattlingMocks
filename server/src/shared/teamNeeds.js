@@ -65,6 +65,14 @@ const rookieGrade = (league, pick) => {
 
 // Grade and its basis, for one player in group g. Last year's rookies get
 // the better of their market grade (one partial season) and their draft slot.
+// A young player whose grade would rest on a handful of snaps: entering
+// his second or third season with under this many full games of snaps on
+// record. He's graded on his draft slot (or his play, if better) and
+// called developing rather than judged as a backup.
+export const DEVELOPING_GAMES = 5;
+const ROUND_WORD = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
+export const roundWord = (r) => ROUND_WORD[r] || null;
+
 export function playerGrade(p, g, league, season) {
   if (p.rookie && p.pick) return { grade: rookieGrade(league, p.pick), basis: 'rookie' };
   // Performance grade from the server (production and snaps; the offensive
@@ -73,6 +81,15 @@ export function playerGrade(p, g, league, season) {
   const pct = v?.pct != null ? (v.contract_pct != null ? (v.pct + v.contract_pct) / 2 : v.pct) : null;
   const market = v?.grade != null ? v.grade : pct != null ? gradeFromPct(league, g, pct) : null;
   const marketBasis = v?.grade != null ? (v.grade_basis || 'performance') : 'market';
+  const exp = p.draft?.year ? season - p.draft.year : null;
+  const played = (v?.last_share || 0) * (v?.last_games || 0) + (v?.prior_share || 0) * (v?.prior_games || 0);
+  if (exp != null && exp >= 1 && exp <= 2 && played < DEVELOPING_GAMES) {
+    const slot = rookieGrade(league, p.draft.pick || 260);
+    return {
+      grade: Math.max(market ?? 0, slot), basis: 'developing', developing: true,
+      pick: p.draft.pick || null, round: p.draft.round || null, draftYear: p.draft.year, played,
+    };
+  }
   const lastClass = p.draft?.year === season - 1 && p.draft?.pick;
   if (lastClass) {
     const slot = rookieGrade(league, p.draft.pick);
@@ -291,7 +308,8 @@ export function depthChart(state) {
     const spot = p.chart?.spot || null;
     return {
       name: p.name, pos: String(p.pos || '').toUpperCase(), grade: gr.grade, basis: gr.basis, lastYear: p.lastYear ?? null,
-      rookie: !!p.rookie, pick: p.pick ?? null, snaps: p.valuation?.last_share ?? null, capHit: p.cap?.[season]?.cap ?? null,
+      rookie: !!p.rookie, pick: p.pick ?? gr.pick ?? null, snaps: p.valuation?.last_share ?? null, games: p.valuation?.last_games ?? null, capHit: p.cap?.[season]?.cap ?? null,
+      developing: !!gr.developing, round: gr.round ?? null, draftYear: gr.draftYear ?? null,
       // Where his team lines him up, its order there, and whether he's out
       // (on a reserve list: injured reserve, PUP, NFI, suspension).
       spot, spotRank: p.chart?.rank ?? null, role: ROLE[spot] || null, out: p.status === 'reserve',
@@ -390,7 +408,9 @@ export function depthChart(state) {
   const groups = Object.entries(spotsByGroup).map(([g, n]) => {
     const list = pool.get(g) || [];
     const backups = list.slice(n);
-    const capableBackups = backups.filter((x) => !x.out && (x.grade ?? 0) >= capable(g));
+    // A developing day-one or day-two pick counts as capable depth: teams
+    // carry him as their next man up while he grows.
+    const capableBackups = backups.filter((x) => !x.out && ((x.grade ?? 0) >= capable(g) || (x.developing && x.round != null && x.round <= 3)));
     const need = league?.backups?.[lk(g)]?.carried ?? BACKUPS_NEEDED[g] ?? 1;
     return {
       group: g, label: GROUP_LABEL[g] || g, starters: Math.min(n, list.length), spots: n,
@@ -401,7 +421,7 @@ export function depthChart(state) {
       weight: league?.weight?.[lk(g)] ?? 1,
       next: backups[0] ? { name: backups[0].name, grade: backups[0].grade } : null,
       // Everyone in the group for the depth strip, and the two lines it's read against.
-      players: list.map((x, i) => ({ name: x.name, grade: x.grade, starter: i < n, rookie: x.rookie, out: x.out })),
+      players: list.map((x, i) => ({ name: x.name, grade: x.grade, starter: i < n, rookie: x.rookie, out: x.out, developing: x.developing })),
       typical: league?.starters?.[lk(g)]?.median ?? null,
       capableLine: capable(g),
     };
