@@ -13,6 +13,7 @@
 //   snap counts  snap_counts_{season}.parquet (PFR): snaps by game
 //   players      players.parquet: gsis/pfr/otc ids and birth dates
 import { readFileSync } from 'fs';
+import { fetchImpactPlays, impactAsOf, impactSeasonsFor } from './impact.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { pool } from '../db/pool.js';
@@ -54,7 +55,7 @@ async function readParquet(url, columns) {
 }
 
 // Players crosswalk and snap counts for the seasons the model reads.
-export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
+export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR, { impact = true } = {}) {
   const first = season - LOOKBACK - 2; // comparables signed LOOKBACK years back read two prior seasons
   const players = await readParquet(`${NFLVERSE}/players/players.parquet`, ['gsis_id', 'pfr_id', 'otc_id', 'birth_date', 'display_name']);
   const snaps = {};
@@ -78,7 +79,14 @@ export async function fetchMarketInputs(season = CURRENT_DRAFT_YEAR) {
   let adv = [];
   try { adv = await readParquet(`${NFLVERSE}/pfr_advstats/advstats_season_def.parquet`, ['season', 'pfr_id', 'prss', 'sk', 'int', 'tgt', 'yds']); }
   catch (e) { console.warn('[valuations] PFR advanced defense unavailable:', e.message); }
-  return { players, snaps, stats, adv };
+  // Plays with the players on the field, for on-field impact (grades only;
+  // a failure leaves grades on production and snaps as before).
+  let impactPlays = null;
+  if (impact && Number(process.env.IMPACT_W ?? 0) > 0) {
+    try { impactPlays = await fetchImpactPlays(impactSeasonsFor(season)); }
+    catch (e) { console.warn('[valuations] impact plays unavailable:', e.message); }
+  }
+  return { players, snaps, stats, adv, impactPlays };
 }
 
 // Production each season, as a percentile among players at the same
@@ -421,6 +429,7 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
     if (!prev || (r.year_signed ?? 0) > (prev.year_signed ?? 0) || ((r.year_signed ?? 0) === (prev.year_signed ?? 0) && r.is_active && !prev.is_active)) rowById.set(k, r);
   }
   const out = {};
+  const gsisById = new Map();
   const subjects = [...contractsFile.pending_free_agents, ...contractsFile.players];
   for (const p of subjects) {
     if (p.id == null || out[p.id]) continue;
@@ -432,6 +441,7 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
     if (!group || age == null || !r) continue;
     const prev = idx.prevPct({ ...raw, otc_id: p.id }, season);
     const pr = prodBefore(who?.gsis_id || p.gsis, season, prod);
+    if (who?.gsis_id || p.gsis) gsisById.set(String(p.id), who?.gsis_id || p.gsis);
     // His own recent veteran contract is market evidence too (for grading
     // roster quality; asks still come from comparables).
     const own = raw.year_signed != null && raw.year_signed >= season - 3 && raw.year_signed <= season - 1
@@ -448,7 +458,9 @@ export function buildValuations(rows, inputs, contractsFile, { season = CURRENT_
       comps: v.comps,
     };
   }
-  gradePlayers(out, [...contractsFile.players, ...contractsFile.pending_free_agents]);
+  // On-field impact (services/impact.js), pooled over recent seasons.
+  const impact = inputs.impact?.[season] ?? (inputs.impactPlays ? impactAsOf(inputs.impactPlays, season) : null);
+  gradePlayers(out, [...contractsFile.players, ...contractsFile.pending_free_agents], { impact, gsisById });
   const lastSeason = season - 1;
   return {
     league: leagueBenchmarks(out, contractsFile, season, loadCalibration()),
@@ -597,7 +609,54 @@ export function leagueBenchmarks(vals, contractsFile, season, { counts = null, w
 // Last season counts twice as much as the one before, as everywhere.
 const PERF_GROUPS = new Set(['QB', 'RB', 'WR', 'TE', 'ED', 'IDL', 'LB', 'CB', 'S']);
 const PERF_BLEND = Number(process.env.PERF_BLEND ?? 0.85);
-export function gradePlayers(vals, players) {
+// On-field impact's share of the grade, per group, in proportion to how
+// repeatable each measure is (split-half agreement; services/impact.js):
+// offensive line (run blocking 0.45, pass protection 0.16), pass rush
+// (0.45), coverage (0.21). IMPACT_W scales them all. Off by default: in
+// the grade check (GRADE_CHECK=1 node src/scripts/calibrate-needs.js,
+// 2021-25) no weight beat snaps, contract and production at predicting the
+// snaps players got the next season by more than noise, and weights of 0.5
+// and up made the grades worse (offensive tackles 0.54 -> 0.51 -> 0.38).
+// Set IMPACT_W (e.g. 0.25) to turn it on.
+const IMPACT_W = Number(process.env.IMPACT_W ?? 0);
+const IMPACT_SHARE = { OT: 1, IOL: 1, ED: 0.8, IDL: 0.8, CB: 0.45, S: 0.45 };
+const IMPACT_MIN = 300; // plays on the field before impact counts
+// One impact number per player in group g (higher is better), or null.
+function impactScore(e, g) {
+  if (!e) return null;
+  if (g === 'OT' || g === 'IOL') {
+    const run = e.run.offN >= IMPACT_MIN ? e.run.off : null;
+    const pass = e.passPro.offN >= IMPACT_MIN ? -e.passPro.off : null;
+    if (run == null && pass == null) return null;
+    return { run, pass };
+  }
+  if (g === 'ED' || g === 'IDL') return e.passPro.defN >= IMPACT_MIN ? { rush: e.passPro.def } : null;
+  if (g === 'CB' || g === 'S') return e.passDef.defN >= IMPACT_MIN ? { cov: -e.passDef.def } : null;
+  return null;
+}
+// Percentile within the group of each player's impact; the line's two
+// measures combined by z-score, weighted by their reliability.
+function impactPercentiles(list, g, impact, gsisById) {
+  const scored = list.map((x) => ({ id: x.id, s: impactScore(impact?.get(gsisById?.get(String(x.id))), g) })).filter((x) => x.s);
+  if (scored.length < 8) return new Map();
+  const z = (key) => {
+    const xs = scored.map((x) => x.s[key]).filter((v) => v != null);
+    const m = xs.reduce((a, v) => a + v, 0) / (xs.length || 1);
+    const sd = Math.sqrt(xs.reduce((a, v) => a + (v - m) ** 2, 0) / (xs.length || 1)) || 1;
+    return (v) => (v == null ? null : (v - m) / sd);
+  };
+  const keys = Object.keys(scored[0].s);
+  const zs = Object.fromEntries(keys.map((k) => [k, z(k)]));
+  const REL = { run: 0.45, pass: 0.16, rush: 0.45, cov: 0.21 };
+  const combined = scored.map((x) => {
+    let num = 0; let den = 0;
+    for (const k of keys) { const v = zs[k](x.s[k]); if (v != null) { num += REL[k] * v; den += REL[k]; } }
+    return { id: x.id, v: num / den };
+  }).sort((a, b) => a.v - b.v);
+  return new Map(combined.map((x, i) => [x.id, combined.length > 1 ? i / (combined.length - 1) : 0.5]));
+}
+
+export function gradePlayers(vals, players, { impact = null, gsisById = null } = {}) {
   const groupOfId = new Map(players.map((p) => [String(p.id), groupOf(p.pos)]));
   const byGroup = {};
   for (const [id, v] of Object.entries(vals)) {
@@ -608,18 +667,23 @@ export function gradePlayers(vals, players) {
   for (const [g, list] of Object.entries(byGroup)) {
     // Worth percentile, for the offensive line.
     const worthRank = new Map([...list].sort((a, b) => worthOf(a.v) - worthOf(b.v)).map((x, i, arr) => [x.id, arr.length > 1 ? i / (arr.length - 1) : 0.5]));
+    const imp = impact && IMPACT_W > 0 && IMPACT_SHARE[g] ? impactPercentiles(list, g, impact, gsisById) : new Map();
+    const w = Math.min(1, IMPACT_W * (IMPACT_SHARE[g] || 0));
+    for (const x of list) { if (imp.has(x.id)) x.v.impact = Math.round(imp.get(x.id) * 100) / 100; else delete x.v.impact; }
     // Performance, blended with worth (PERF_BLEND = performance's share).
     const score = (x) => {
       if (PERF_GROUPS.has(g)) {
-        const perf = x.v.prod != null ? 0.75 * x.v.prod + 0.25 * x.v.role : 0.25 * x.v.role;
+        let perf = x.v.prod != null ? 0.75 * x.v.prod + 0.25 * x.v.role : 0.25 * x.v.role;
+        if (imp.has(x.id)) perf = (1 - w) * perf + w * (0.75 * imp.get(x.id) + 0.25 * x.v.role);
         return PERF_BLEND * perf + (1 - PERF_BLEND) * worthRank.get(x.id);
       }
-      return 0.5 * x.v.role + 0.5 * worthRank.get(x.id);
+      const base = 0.5 * x.v.role + 0.5 * worthRank.get(x.id);
+      return imp.has(x.id) ? (1 - w) * base + w * (0.5 * imp.get(x.id) + 0.5 * x.v.role) : base;
     };
     const ranked = [...list].sort((a, b) => score(a) - score(b));
     ranked.forEach((x, i) => {
       x.v.grade = Math.round((ranked.length > 1 ? i / (ranked.length - 1) : 0.5) * 1000) / 1000;
-      x.v.grade_basis = PERF_GROUPS.has(g) ? (x.v.prod != null ? 'performance' : 'snaps') : 'snaps-worth';
+      x.v.grade_basis = PERF_GROUPS.has(g) ? (x.v.prod != null || imp.has(x.id) ? 'performance' : 'snaps') : imp.has(x.id) ? 'impact' : 'snaps-worth';
     });
   }
 }

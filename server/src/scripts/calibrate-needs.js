@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { fetchContractRows, teamIdFromOtc } from '../services/contracts.js';
 import { buildValuations, calibrationPath, fetchMarketInputs, groupOf, leagueBenchmarks, STARTERS } from '../services/valuation.js';
 import { rosterNeeds } from '../shared/teamNeeds.js';
+import { fetchImpactPlays, impactAsOf, impactSeasonsFor } from '../services/impact.js';
 
 const TRAIN = [2021, 2022, 2023, 2024, 2025];
 const HOLDOUT = 2026;
@@ -27,8 +28,24 @@ const t0 = Date.now();
 
 const rows = await fetchContractRows();
 // Snap counts and stats from 2015 on (comparables for 2021 read back to 2017-2019).
-const [a, b] = [await fetchMarketInputs(2021), await fetchMarketInputs(2027)];
+const [a, b] = [await fetchMarketInputs(2021, { impact: false }), await fetchMarketInputs(2027, { impact: false })];
 const inputs = { players: b.players, adv: b.adv, snaps: { ...a.snaps, ...b.snaps }, stats: { ...a.stats, ...b.stats } };
+
+// On-field impact as of each offseason, from the seasons before it only.
+// IMPACT_CACHE=<file> keeps the fits between runs (they take minutes).
+if (process.env.IMPACT_W !== '0') {
+  const cacheFile = process.env.IMPACT_CACHE;
+  let cached = null;
+  if (cacheFile && existsSync(cacheFile)) cached = JSON.parse(readFileSync(cacheFile, 'utf8'));
+  if (!cached) {
+    const need = [...new Set(YEARS.flatMap((S) => impactSeasonsFor(S)))].sort();
+    const plays = await fetchImpactPlays(need);
+    cached = {};
+    for (const S of YEARS) { const m = impactAsOf(plays, S); cached[S] = m ? [...m] : null; console.log(`impact ${S}: ${m?.size ?? 0} players`); }
+    if (cacheFile) writeFileSync(cacheFile, JSON.stringify(cached));
+  }
+  inputs.impact = Object.fromEntries(Object.entries(cached).map(([S, e]) => [S, e ? new Map(e) : null]));
+}
 
 function snapshot(S) {
   const latest = new Map();
@@ -98,6 +115,30 @@ function snapshot(S) {
 
 const snaps = {};
 for (const S of YEARS) { snaps[S] = snapshot(S); console.log(`snapshot ${S}: ${snaps[S].states.length} teams, ${snaps[S].events.length} events`); }
+
+// GRADE_CHECK=1: how well each group's grades before a season predict the
+// snaps players actually got that season (coaches see the film), as a rank
+// correlation, for players graded both years. Then exits.
+if (process.env.GRADE_CHECK) {
+  const rank = (xs) => { const o = xs.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]); const r = new Array(xs.length); o.forEach(([, i], k) => { r[i] = k; }); return r; };
+  const spear = (a, b) => { const ra = rank(a); const rb = rank(b); const n = a.length; const m = (n - 1) / 2; let c = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { c += (ra[i] - m) * (rb[i] - m); va += (ra[i] - m) ** 2; vb += (rb[i] - m) ** 2; } return c / Math.sqrt(va * vb); };
+  const out = {};
+  for (const S of YEARS.slice(0, -1)) {
+    const now = snaps[S].vals.players; const next = snaps[S + 1]?.vals.players;
+    if (!next) continue;
+    const grp = new Map([...snaps[S].file.players, ...snaps[S].file.pending_free_agents].map((p) => [String(p.id), groupOf(p.pos)]));
+    for (const [id, v] of Object.entries(now)) {
+      const g = grp.get(String(id)); const n = next[id];
+      if (!g || !n || v.grade == null || n.last_share == null || v.role < 0.15) continue;
+      (out[g] ||= []).push([v.grade, n.last_share, v.impact != null]);
+    }
+  }
+  for (const [g, xs] of Object.entries(out).sort()) {
+    const withImp = xs.filter((x) => x[2]);
+    console.log(`grade check ${g}: n ${xs.length} rho ${spear(xs.map((x) => x[0]), xs.map((x) => x[1])).toFixed(3)} | with impact n ${withImp.length}${withImp.length > 20 ? ` rho ${spear(withImp.map((x) => x[0]), withImp.map((x) => x[1])).toFixed(3)}` : ''}`);
+  }
+  process.exit(0);
+}
 
 const leagueCache = new Map();
 function needsFor(S, counts, weights, vacancy = 0) {
