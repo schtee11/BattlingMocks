@@ -24,7 +24,7 @@ import toast from 'react-hot-toast';
 
 const PAGE = 40;
 // valuation rides along so a signing is graded (depth chart, needs) like everyone else.
-const snapshot = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast, signed: p.signed, draft: p.draft, valuation: p.valuation });
+const snapshot = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast, signed: p.signed, draft: p.draft, valuation: p.valuation, chart: p.chart, status: p.status });
 const spaceText = (v) => (v < 0 ? `${money(-v)} over` : money(v));
 const signMove = (e, o) => ({ type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus });
 
