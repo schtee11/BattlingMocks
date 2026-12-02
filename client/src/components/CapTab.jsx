@@ -299,7 +299,7 @@ function StartOffseason({ off, season, state, totals, classCost }) {
           </div>
           <div className="flex flex-col items-start lg:items-end gap-1.5 shrink-0">
             <Button size="lg" onClick={start} disabled={busy}>Start the offseason</Button>
-            <span className="text-[12px] text-text-muted">{off.signedIn ? 'Saves to your account' : 'Saves on this device. Sign in to keep it across devices.'}</span>
+            <span className="text-[12px] text-text-muted">{off.signedIn ? 'Saves to your account' : 'Saves on this device. Sign in and it moves to your account.'}</span>
           </div>
         </div>
         <ol className="mt-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5">
@@ -420,7 +420,7 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
 function OffseasonBar({ off }) {
   const [renaming, setRenaming] = useState(null);
   const [confirm, setConfirm] = useState(null); // 'reset' | 'delete'
-  const where = off.signedIn ? 'Saved to your account' : 'Saved on this device. Sign in to keep offseasons across devices.';
+  const where = off.signedIn ? 'Saved to your account' : 'Saved on this device only. Sign in and your offseasons move to your account.';
   const statusText = off.status === 'saving' ? 'Saving' : off.status === 'error' ? `Not saved: ${off.error}` : off.active ? where : 'Your first move starts a saved offseason.';
 
   return (

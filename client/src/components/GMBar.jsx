@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { money } from '../lib/cap.js';
 import { UndoButton } from './UndoButton.jsx';
 
@@ -37,9 +38,14 @@ export function GMBar({ off, cap, classCost, needs = [], onNeed }) {
   const w = (v) => `${Math.max(0, Math.min(100, (v / limit) * 100))}%`;
   const over = totals.capSpace < 0;
   const top = needs.filter((n) => !n.dismissed).slice(0, 3);
-  const saved = off.status === 'saving' ? 'Saving' : off.status === 'error' ? 'Not saved' : off.active ? 'Saved' : null;
+  const saved = off.status === 'saving' ? 'Saving' : off.status === 'error' ? 'Not saved' : off.active ? (off.signedIn ? 'Saved' : 'Saved on this device') : null;
+  // Signed out: the first move gets a one-time note on where the work lives.
+  const [noted, setNoted] = useState(() => { try { return !!localStorage.getItem('gmdesk_guest_note'); } catch { return true; } });
+  const showNote = !off.signedIn && off.moves.length > 0 && !noted;
+  const dismiss = () => { setNoted(true); try { localStorage.setItem('gmdesk_guest_note', '1'); } catch { /* ignore */ } };
 
   return (
+    <>
     <div className="sticky top-[var(--nav-h)] z-30 max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
       <div className="bg-panel border border-border-subtle rounded-lg px-3 sm:px-4 py-2 flex flex-wrap items-center gap-x-5 gap-y-2 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.45)]">
         <div className="flex items-baseline gap-2 shrink-0">
@@ -80,8 +86,26 @@ export function GMBar({ off, cap, classCost, needs = [], onNeed }) {
             <UndoButton off={off} index={lastIndex} label={last.label} />
           </div>
         )}
-        {saved && <span className={`text-[12px] shrink-0 ${off.status === 'error' ? 'text-bad' : 'text-text-muted'}`} aria-live="polite">{saved}</span>}
+        {saved && (off.signedIn || off.status === 'error' ? (
+          <span className={`text-[12px] shrink-0 ${off.status === 'error' ? 'text-bad' : 'text-text-muted'}`} aria-live="polite">{saved}</span>
+        ) : (
+          <Link to="/join" className="text-[12px] shrink-0 text-text-muted hover:text-text-primary underline underline-offset-2 decoration-dotted" title="Sign in to keep your offseasons on any device" aria-live="polite">{saved}</Link>
+        ))}
       </div>
     </div>
+    {showNote && (
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-2">
+        <div role="status" className="bg-panel border border-border-subtle rounded-lg px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.45)]">
+          <p className="flex-1 min-w-[240px] text-[14px] text-text-secondary">
+            <b className="text-text-primary">You&apos;re not signed in.</b> This offseason is saved in this browser only, so clearing your browser data or switching devices loses it. Sign in and it moves to your account.
+          </p>
+          <span className="flex gap-2">
+            <Link to="/join" onClick={dismiss} className="inline-flex items-center h-8 px-3 rounded-md bg-accent text-[13px] font-semibold text-[color:var(--on-accent)] hover:brightness-105">Sign in</Link>
+            <button type="button" onClick={dismiss} className="h-8 px-3 rounded-md text-[13px] font-semibold text-text-secondary hover:text-text-primary hover:bg-text-primary/[0.06]">Got it</button>
+          </span>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

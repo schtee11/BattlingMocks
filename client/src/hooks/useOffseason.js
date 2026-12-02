@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { brokenBy, replay } from '../lib/offseason.js';
 import { diffSnapshot, makeSnapshot } from '../lib/saveSnapshot.js';
-import { createSave, deleteSave, listSaves, readActive, updateSave, writeActive } from '../lib/offseasonSaves.js';
+import { adoptDeviceSaves, createSave, deleteSave, listSaves, readActive, updateSave, writeActive } from '../lib/offseasonSaves.js';
+import toast from 'react-hot-toast';
 import { teamName } from '../lib/teams.js';
 
 // The active offseason for a team: its saves, the move log of the one being
@@ -28,7 +29,12 @@ export function useOffseason(team, cap, user) {
     if (!team) return undefined;
     let live = true;
     setSaves(null);
-    listSaves(team, signedIn)
+    // Signed in: first bring over anything made on this device signed out.
+    const adopt = signedIn ? adoptDeviceSaves().then((r) => {
+      if (r.moved) toast.success(`Moved ${r.moved === 1 ? 'your offseason' : `${r.moved} offseasons`} from this device into your account`, { id: 'adopted' });
+      if (r.kept) toast.error(`${r.kept} offseason${r.kept === 1 ? '' : 's'} couldn’t be moved into your account and ${r.kept === 1 ? 'is' : 'are'} still on this device`, { id: 'adopt-kept' });
+    }).catch(() => {}) : Promise.resolve();
+    adopt.then(() => listSaves(team, signedIn))
       .then((list) => {
         if (!live) return;
         setSaves(list);

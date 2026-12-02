@@ -53,6 +53,32 @@ export async function signDraftClass(team, id, draftMove, signedIn) {
   return out;
 }
 
+// After signing in: move this device's offseasons into the account, so
+// work done signed out isn't stranded on the device. Each is copied up,
+// then removed here; the team's open offseason follows its copy. One that
+// can't be copied (the account is full, the network fails) stays on the
+// device. Runs once per page load. Returns how many moved and stayed.
+let adopting = null;
+export function adoptDeviceSaves() {
+  if (!adopting) adopting = (async () => {
+    const local = lsAll();
+    let moved = 0;
+    const kept = [];
+    for (const save of local) {
+      try {
+        const up = await api.createOffseason({ team: save.team, name: save.name, moves: save.moves || [], ...(save.snapshot ? { snapshot: save.snapshot } : {}) });
+        if (readActive(save.team) === String(save.id)) writeActive(save.team, up.id);
+        moved++;
+      } catch {
+        kept.push(save);
+      }
+    }
+    if (local.length) lsWrite(kept);
+    return { moved, kept: kept.length };
+  })();
+  return adopting;
+}
+
 export function readActive(team) {
   try { return localStorage.getItem(ACTIVE_KEY(team)); } catch { return null; }
 }
