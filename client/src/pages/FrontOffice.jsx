@@ -27,6 +27,7 @@ import { applyNeedsOrder, needNames, rosterNeeds } from '../lib/teamNeeds.js';
 import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
 import { capTotals, effectivePicks, placeholderDraft, previewMove, replay } from '../lib/offseason.js';
 
+const moneyShort = (v) => (v == null ? '—' : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`);
 const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
 
 export default function FrontOffice() {
@@ -184,7 +185,19 @@ export default function FrontOffice() {
   };
 
   const inRoom = tab === 'draft' && !!draftRun;
-  const draftFigures = loading ? [] : [
+  // The class signed into this offseason, once there is one: each rookie
+  // with his prospect record (school, consensus rank) where it matches.
+  const offState = off.result?.state;
+  const drafted = offState?.drafted || null;
+  const prospectByName = new Map((players || []).map((x) => [String(x.name).toLowerCase(), x]));
+  const rookieClass = drafted ? offState.players.filter((p) => p.rookie && String(p.id).startsWith('draft-')).sort((a, b) => a.pick - b.pick)
+    .map((p) => ({ ...p, prospect: prospectByName.get(String(p.name).toLowerCase()) || null })) : [];
+  const draftFigures = loading ? [] : drafted ? [
+    { label: 'Rookies signed', value: drafted.count },
+    { label: `${offState.season} cap for the class`, value: moneyShort(drafted.firstYear) },
+    { label: rookieClass[0] ? `First pick: ${rookieClass[0].name}` : 'First pick', value: rookieClass[0] ? `#${rookieClass[0].pick}` : '—' },
+    { label: needs.length > 1 ? `Top need now, then ${needs.slice(1, 3).join(' and ')}` : 'Top need now', value: needs[0] || '—' },
+  ] : [
     { label: 'Draft picks', value: picks.length },
     { label: firsts.length ? `First-round picks: ${firsts.map((p) => p.pick_number).join(', ')}` : 'First-round picks', value: firsts.length },
     { label: myCapital ? `Draft capital, ${ordinal(myCapital.rank)} of 32` : 'Draft capital', value: myCapital ? myCapital.value.toLocaleString() : '—' },
@@ -232,6 +245,63 @@ export default function FrontOffice() {
           onFreeAgency={(pos) => { setParams(pos ? { tab: 'fa', pos } : { tab: 'fa' }, { replace: true }); window.scrollTo({ top: 0 }); }} onSummary={() => showTab('summary')} />
       ) : (
       <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(340px,1fr)]">
+        {drafted ? (
+        <Panel
+          title="Your draft class"
+          meta={`${drafted.count} rookies, ${moneyShort(drafted.firstYear)} in ${offState.season} cap numbers`}
+          actions={<Button size="sm" variant="secondary" onClick={openDraft}>{draftRun ? 'Back to the draft room' : 'Redraft'}</Button>}
+        >
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th className="num w-14">Pick</th>
+                  <th className="hidden sm:table-cell">Round</th>
+                  <th>Player</th>
+                  <th className="num hidden md:table-cell">Consensus</th>
+                  <th className="num">{offState.season} cap</th>
+                  <th className="num hidden sm:table-cell">Contract</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rookieClass.map((p) => {
+                  const rank = p.prospect?.consensus_rank;
+                  const value = rank ? p.pick - rank : null;
+                  return (
+                    <tr key={p.id}>
+                      <td className="num"><span className="figure text-[20px]">{p.pick}</span></td>
+                      <td className="text-text-secondary hidden sm:table-cell">{ROUND_LABEL[p.round] || p.round}</td>
+                      <td className="max-w-0 w-full">
+                        <span className="flex items-center gap-2 min-w-0">
+                          {p.pos && <PositionBadge position={normalizePos(p.pos)} />}
+                          <span className="font-semibold truncate">{p.name}</span>
+                          {p.prospect?.school && <span className="text-text-muted text-[13px] truncate hidden sm:inline">{p.prospect.school}</span>}
+                        </span>
+                      </td>
+                      <td className="num hidden md:table-cell whitespace-nowrap">
+                        {rank ? <>{rank}{value != null && Math.abs(value) >= 10 && <span className={`ml-1.5 text-[12px] ${value > 0 ? 'text-good' : 'text-bad'}`}>{value > 0 ? `${value} spots of value` : `${-value} spots early`}</span>}</> : <span className="text-text-muted">—</span>}
+                      </td>
+                      <td className="num">{moneyShort(p.cap?.[offState.season]?.cap)}</td>
+                      <td className="num text-text-secondary hidden sm:table-cell whitespace-nowrap">{p.years} yr, through {p.lastYear}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {(drafted.future?.got?.length > 0 || drafted.future?.gave?.length > 0) && (
+            <p className="px-4 py-3 text-[13px] text-text-secondary border-t border-border-subtle">
+              Future picks traded in the draft room: {[
+                ...drafted.future.got.map((f) => `got ${f.year} round ${f.round} from ${f.from}`),
+                ...drafted.future.gave.map((f) => `sent ${f.year} round ${f.round} to ${f.to}`),
+              ].join('; ')}.
+            </p>
+          )}
+          <p className="px-4 py-3 text-[13px] text-text-muted border-t border-border-subtle">
+            Rookie contracts on the slotted scale for each pick. Consensus is the prospect&apos;s rank on the consensus board; value is how far after that rank he was taken.
+          </p>
+        </Panel>
+        ) : (
         <Panel
           title="Draft capital"
           meta="Projected order: current standings plus every traded pick"
@@ -278,9 +348,10 @@ export default function FrontOffice() {
             Need fit is the highest-ranked consensus prospect at one of your top three needs, from about this pick on. Chart value uses the trade chart the draft room uses.
           </p>
         </Panel>
+        )}
 
         <div className="grid gap-5 content-start min-w-0">
-          <Panel title="Positional needs" meta="Derived from the current roster">
+          <Panel title={drafted ? 'Needs after the draft' : 'Positional needs'} meta={drafted ? 'Your roster with the class signed' : 'Derived from the current roster'}>
             {loading ? <div className="p-4"><Skeleton className="h-24" /></div> : needs.length === 0 ? (
               <p className="p-4 text-text-muted text-[14px]">No needs recorded for this team yet.</p>
             ) : (
@@ -292,10 +363,16 @@ export default function FrontOffice() {
                     <li key={n} className="flex items-center gap-3 px-4 h-12">
                       <span className="figure text-[20px] w-6 text-text-muted">{i + 1}</span>
                       <PositionBadge position={k} />
-                      <span className="flex-1 text-[14px] text-text-secondary">
-                        {i < 2 ? 'Priority' : i < 4 ? 'Secondary' : 'Depth'}
-                      </span>
-                      <span className="text-[13px] text-text-muted tabular">{count} in consensus top 100</span>
+                      {drafted ? (
+                        <span className="flex-1 min-w-0 text-[13px] text-text-secondary truncate">{(liveNeeds || []).find((x) => x.pos === k)?.note || (i < 2 ? 'Priority' : i < 4 ? 'Secondary' : 'Depth')}</span>
+                      ) : (
+                        <>
+                          <span className="flex-1 text-[14px] text-text-secondary">
+                            {i < 2 ? 'Priority' : i < 4 ? 'Secondary' : 'Depth'}
+                          </span>
+                          <span className="text-[13px] text-text-muted tabular">{count} in consensus top 100</span>
+                        </>
+                      )}
                     </li>
                   );
                 })}
@@ -303,6 +380,7 @@ export default function FrontOffice() {
             )}
           </Panel>
 
+{!drafted && (
           <Panel title="Draft capital league table" meta="Total chart value">
             {loading ? <div className="p-4"><Skeleton className="h-40" /></div> : (
               <table className="data-table">
@@ -318,6 +396,7 @@ export default function FrontOffice() {
               </table>
             )}
           </Panel>
+          )}
         </div>
       </div>
       )}
