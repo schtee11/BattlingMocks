@@ -10,7 +10,7 @@ import { UndoButton } from './UndoButton.jsx';
 import { SinceBanner } from './SinceBanner.jsx';
 import { useFirmness } from '../hooks/useFirmness.js';
 import { capPos, lastContractYear, money, pct, sortContracts, spendByPosition } from '../lib/cap.js';
-import { effectivePicks, placeholderDraft, playerKey, previewMove, replay } from '../lib/offseason.js';
+import { capTotals, cpuCapMoves, effectivePicks, placeholderDraft, playerKey, previewMove, replay } from '../lib/offseason.js';
 import { teamName } from '../lib/teams.js';
 import { applyNeedsOrder, rosterNeeds } from '../lib/teamNeeds.js';
 import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
@@ -124,6 +124,7 @@ export function CapTab({ cap, error, off, picks: orderPicks = null, order = null
         <>
           <OffseasonBar off={off} />
           <SinceBanner since={off.since} onDone={off.acknowledge} />
+          {totals.capSpace < 0 && <ComplianceBanner state={state} totals={totals} season={season} off={off} room={classCost ? Math.max(0, -classCost.delta) : 0} onReview={() => document.getElementById('contracts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />}
           <OffseasonSteps off={off} season={season} state={state} totals={totals} classCost={classCost} picks={picks} onDraft={onDraft} onTrade={() => setTrading(true)} canTrade={!!order} onFreeAgency={onFreeAgency} onSummary={onSummary} />
         </>
       ) : (
@@ -382,6 +383,13 @@ function OffseasonSteps({ off, season, state, totals, classCost, picks, onDraft,
     },
   ];
 
+  // Over the cap, getting under comes first: nothing that adds salary works until then.
+  if (totals.capSpace < 0) {
+    const i = steps.findIndex((x) => x.title === 'Cap space');
+    const [c] = steps.splice(i, 1);
+    steps.unshift({ ...c, title: 'Get under the cap', done: false });
+  }
+
   return (
     <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
       <ol className="grid gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Offseason steps">
@@ -481,6 +489,52 @@ function OffseasonBar({ off }) {
 // The cap at a glance, pinned under the nav while you work: space counts to
 // its new figure, the bar shows where the money goes, and the last move
 // pops in with what it did.
+// Over the cap: the rule, and a plan to get under it in one click (the
+// same order CPU teams use: restructures, then backups, then starters).
+function ComplianceBanner({ state, totals, season, off, room = 0, onReview }) {
+  // Under the cap with room left to sign the draft class.
+  const plan = useMemo(() => cpuCapMoves(state, room), [state, room]);
+  const moves = plan.moves;
+  const after = capTotals(plan.state).capSpace;
+  const cuts = moves.filter((m) => m.type === 'release').length;
+  const apply = () => {
+    off.addMoves(moves.map(({ label, gain, ...m }) => m));
+    toast.success(`${moves.length} move${moves.length === 1 ? '' : 's'} made: ${after >= 0 ? `${money(after)} under the cap` : `still ${money(-after)} over`}`);
+  };
+  return (
+    <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
+      <section aria-labelledby="comply-h" className="rounded-lg border border-[color:var(--error-text)] bg-panel px-4 py-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-start">
+        <div>
+          <h2 id="comply-h" className="text-[16px] font-bold text-text-primary">You’re {money(-totals.capSpace)} over the {season} cap</h2>
+          <p className="text-[14px] text-text-secondary mt-1">
+            Every team has to be under the cap when the league year starts. Until you are, you can’t re-sign, tag, sign or trade for anyone who adds salary. Releases, restructures and trades that shed salary still work.
+          </p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {moves.length > 0 && <Button size="sm" onClick={apply}>Make these {moves.length} moves</Button>}
+            <Button size="sm" variant="secondary" onClick={onReview}>Do it myself</Button>
+          </div>
+        </div>
+        {moves.length > 0 ? (
+          <div className="min-w-0">
+            <p className="text-[13px] text-text-muted">A plan that gets you under{room ? `, with ${money(room)} left to sign your draft class` : ''}: restructures first, so nobody leaves{cuts ? `, then ${cuts} release${cuts === 1 ? '' : 's'}` : ''}. Every move can be undone.</p>
+            <ul className="mt-1.5 divide-y divide-[color:var(--border-subtle)] text-[14px]">
+              {moves.map((m) => (
+                <li key={m.player} className="flex items-baseline gap-3 py-1.5">
+                  <span className="flex-1 min-w-0 truncate">{m.label}</span>
+                  <span className="tabular text-good">{money(m.gain, { sign: true })}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[13px] text-text-secondary mt-1.5 tabular">Cap space after: <b className={after >= 0 ? 'text-text-primary' : 'text-bad'}>{after >= 0 ? money(after) : `${money(-after)} over`}</b></p>
+          </div>
+        ) : (
+          <p className="text-[14px] text-text-secondary">No restructure or release frees enough on its own here. Look at trades that send salary out.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
 // The biggest ways to make room right now, one click each.
 function IdeasPanel({ ideas, space, onDo, onOpen }) {
   return (

@@ -469,14 +469,67 @@ function applyRaw(state, move) {
 // sent you leave, players you sent it arrive on salary only (as they would
 // on your side). Pass the team's own /cap response.
 export function partnerState(partnerCap, state) {
-  let s = initialState(partnerCap);
+  const ready = cpuCapMoves(initialState(partnerCap));
+  let s = ready.state;
   for (const t of state?.tradeLog || []) {
     if (t.partner !== s.team) continue;
     const mirror = { type: 'trade', partner: state.team, unchecked: true, send: { players: t.received, picks: [] }, receive: { players: t.sent, picks: [] } };
     const r = applyMove(s, mirror);
     if (!r.error) s = r.state;
   }
-  return s;
+  return { ...s, capMoves: ready.moves };
+}
+
+// A CPU team gets under the cap, with room to work, before it deals, the
+// way every team must by the start of the league year. In the order front
+// offices reach for them: restructures (nobody leaves; only as much as
+// needed, biggest contracts first), then releases of backups, most overpaid
+// for how they've played first, then starters as a last resort. Releases
+// only where they save more than they leave in dead money. Fixed for a
+// given set of contracts, so every trade with a team sees the same roster.
+export const CPU_CUSHION = 5_000_000;
+export function cpuCapMoves(state, cushion = CPU_CUSHION) {
+  const { season } = state;
+  let s = state;
+  const moves = [];
+  const space = () => capTotals(s).capSpace;
+  if (space() == null || space() >= cushion) return { state: s, moves };
+  const tryMove = (move, minGain = 0) => {
+    const before = space();
+    const r = applyRaw(s, move);
+    if (r.error) return false;
+    const gain = capTotals(r.state).capSpace - before;
+    if (gain < minGain) return false;
+    s = r.state;
+    moves.push({ ...move, label: r.label, gain: Math.round(gain) });
+    return true;
+  };
+  const restructures = s.players
+    .map((p) => ({ key: playerKey(p), room: restructureRoom(p, season) }))
+    .filter((x) => x.room.max >= 1_000_000)
+    .sort((a, b) => b.room.max - a.room.max);
+  for (const x of restructures) {
+    const need = cushion - space();
+    if (need <= 0) break;
+    const share = (x.room.years - 1) / x.room.years; // of the amount converted, what comes off this season
+    const amount = Math.min(x.room.max, Math.ceil(need / share / 10_000) * 10_000);
+    tryMove({ type: 'restructure', player: x.key, amount });
+  }
+  // Starters: first on the team's depth chart, or (with no chart listing)
+  // on the field for half the snaps last season; not on a reserve list.
+  const starter = (p) => p.status !== 'reserve' && (p.chart ? p.chart.rank === 1 : (p.valuation?.last_share ?? 0) >= 0.5);
+  const overpaid = (p) => (p.cap[season]?.cap || 0) - (p.valuation?.apy ?? 0);
+  for (const pass of [false, true]) {
+    const cuts = s.players
+      .filter((p) => !p.rookie && starter(p) === pass && (p.cap[season]?.cap || 0) >= 1_000_000)
+      .filter((p) => releaseImpact(p, season, false).now <= (p.cap[season]?.cap || 0) / 2)
+      .sort((a, b) => overpaid(b) - overpaid(a));
+    for (const p of cuts) {
+      if (space() >= cushion) break;
+      tryMove({ type: 'release', player: playerKey(p), postJune1: false }, 500_000);
+    }
+  }
+  return { state: s, moves };
 }
 
 // Who holds a pick in the draft order now: its trade owner, else the order's.

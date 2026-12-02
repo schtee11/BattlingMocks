@@ -44,11 +44,12 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
   const ourPlayers = useMemo(() => (state ? [...state.players].sort((a, b) => (b.cap[season]?.cap || 0) - (a.cap[season]?.cap || 0)) : []), [state, season]);
   const ourPickList = useMemo(() => (state && !state.drafted ? effectivePicks(ourPicks, state) : []), [state, ourPicks]);
   const theirCap = partnerCap.team === partner ? partnerCap.data : null;
+  const theirState = useMemo(() => (theirCap && state ? partnerState(theirCap, state) : null), [theirCap, state]);
   const theirPlayers = useMemo(() => {
-    if (!theirCap || !state) return [];
+    if (!theirState) return [];
     const mine = new Set(state.players.map(playerKey));
-    return partnerState(theirCap, state).players.filter((p) => !mine.has(playerKey(p)));
-  }, [theirCap, state]);
+    return theirState.players.filter((p) => !mine.has(playerKey(p)));
+  }, [theirState, state]);
   const theirPickList = useMemo(() => {
     if (!partner || !state || state.drafted) return [];
     return (order || [])
@@ -114,8 +115,11 @@ export function TradeDialog({ open, onClose, state, order, ourPicks, onTrade, in
             ) : !theirCap ? (
               <p className="text-[14px] text-text-muted">Loading the {teamName(partner)} roster…</p>
             ) : (
-              <Side title={`You get from the ${TEAMS_SHORT(partner)}`} side="get" players={theirPlayers} picks={theirPickList} chosen={get} season={season} tags={tags}
-                onPlayer={(id) => toggle(setGet, 'players', id)} onPick={(n) => toggle(setGet, 'picks', n)} drafted={!!state.drafted} />
+              <div className="grid gap-2 content-start min-w-0">
+                <Side title={`You get from the ${TEAMS_SHORT(partner)}`} side="get" players={theirPlayers} picks={theirPickList} chosen={get} season={season} tags={tags}
+                  onPlayer={(id) => toggle(setGet, 'players', id)} onPick={(n) => toggle(setGet, 'picks', n)} drafted={!!state.drafted} />
+                {theirState?.capMoves?.length > 0 && <CpuCapNote team={partner} moves={theirState.capMoves} />}
+              </div>
             )}
           </div>
         )}
@@ -208,6 +212,22 @@ const tone = (v) => (v > 0 ? 'text-good' : v < 0 ? 'text-bad' : 'text-text-muted
 
 function Effect({ v }) {
   return <span className={`w-[76px] text-right text-[12px] font-semibold tabular whitespace-nowrap ${tone(v)}`}>{v === 0 ? '$0' : signed(v)}</span>;
+}
+
+// What a CPU team did to get under the cap before dealing (offseason.js
+// cpuCapMoves), so a missing player or a smaller salary makes sense.
+function CpuCapNote({ team, moves }) {
+  const total = moves.reduce((a, m) => a + m.gain, 0);
+  return (
+    <details className="text-[13px] text-text-secondary border border-border-subtle rounded-md">
+      <summary className="cursor-pointer px-3 py-2">
+        The {TEAMS_SHORT(team)} started over the cap. They cleared {money(total)} first with {moves.length} move{moves.length === 1 ? '' : 's'}.
+      </summary>
+      <ul className="px-3 pb-2 grid gap-0.5">
+        {moves.map((m) => <li key={m.player} className="flex gap-2"><span className="flex-1 min-w-0">{m.label}</span><span className="tabular text-good">{money(m.gain, { sign: true })}</span></li>)}
+      </ul>
+    </details>
+  );
 }
 
 function LedgerRow({ label, sub, v, strong }) {
