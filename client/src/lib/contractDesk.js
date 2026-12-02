@@ -6,11 +6,19 @@
 // move on the offseason state. It also spots each contract's situation
 // (extension window, cap casualty, restructure room) for the contracts
 // table, and builds the negotiation for re-signs and extensions.
-import { POST_JUNE1_LIMIT, applyMove, capTotals, cashOf, guaranteedLeft, playerKey, releaseImpact, restructureRoom, tagCost } from './offseason.js';
+import { POST_JUNE1_LIMIT, applyMove, capTotals, cashOf, guaranteedLeft, payCutAnswer, payCutFloor, playerKey, releaseImpact, restructureRoom, tagCost } from './offseason.js';
 import { extendOffers, marketApy, onRookieDeal, playerAge, resignOffers, restructureOffers } from './contractOffers.js';
 import { buildMarket } from './freeAgency.js';
 
 export const TIMELINE_YEARS = 5;
+
+// Void-year money a contract carries onto year y: all of it, the year after
+// its last real season.
+export function voidHit(p, y) {
+  if (!p?.void || p.est) return 0;
+  const last = Math.max(...Object.keys(p.cap || {}).map(Number));
+  return y === last + 1 ? p.void : 0;
+}
 
 // Cap effect of a move (or none) on one player, year by year.
 // rows: { y, was, now, dead }, with dead the dead money the move adds.
@@ -27,7 +35,7 @@ export function capTimeline(state, move, key, n = TIMELINE_YEARS) {
   const now = after.players.find((p) => playerKey(p) === k);
   const rows = Array.from({ length: n }, (_, i) => {
     const y = season + i;
-    return { y, was: was?.cap[y]?.cap || 0, now: now?.cap[y]?.cap || 0, dead: (after.dead[y] || 0) - (state.dead[y] || 0) };
+    return { y, was: (was?.cap[y]?.cap || 0) + voidHit(was, y), now: (now?.cap[y]?.cap || 0) + voidHit(now, y), dead: (after.dead[y] || 0) - (state.dead[y] || 0) };
   });
   const thisYear = capTotals(after).capSpace - capTotals(state).capSpace;
   // Cap space change in later years (positive = more room).
@@ -56,6 +64,7 @@ export function dealLedger(state, move, key, n = TIMELINE_YEARS) {
     const dead = (after.dead[y] || 0) - (state.dead[y] || 0);
     const row = p?.cap[y];
     if (row) return { y, cap: row.cap + dead, cash: cashOf(row), cut: releaseImpact(p, y, false).now };
+    if (voidHit(p, y)) return { y, cap: dead + voidHit(p, y), cash: 0, cut: null, voided: true };
     // Released: his guaranteed salary is still paid, on schedule.
     const old = released ? before.cap[y] : null;
     return { y, cap: dead, cash: old ? Math.min(old.gtd || 0, (old.base || 0) + (old.roster || 0)) : 0, cut: null };
@@ -91,11 +100,22 @@ export function scenarios(state, p, { pending = false, restructureEdit = null } 
       note: `Now converting ${short(restructureEdit.amount)}; change the amount`, ...capTimeline(restructureEdit.base, move, key) });
   } else {
     const room = restructureRoom(p, season);
+    const viaVoid = !room.max && restructureRoom(p, season, 1).max ? restructureRoom(p, season, 1) : null;
     if (room.max) add('restructure', 'Restructure', 'restructure', { type: 'restructure', player: key, amount: room.max }, `Convert up to ${short(room.max)} into a bonus`);
+    else if (viaVoid) add('restructure', 'Restructure', 'restructure', { type: 'restructure', player: key, amount: viaVoid.max, voids: 1 }, `Final year: a void year spreads the bonus`);
   }
   const ext = extendOffers(p, season);
   const eo = ext.offers.find((x) => x.id === ext.recommended);
   if (eo) add('extend', 'Extend', 'extend', { type: 'extend', player: key, years: eo.years, apy: eo.apy, bonus: eo.bonus, convert: true }, `Add years at about ${short(eo.apy)} a year`);
+  // Pay cut: offered at the least he'd take, when that's a real cut.
+  const base = p.cap?.[season]?.base || 0;
+  const floor = payCutFloor(p);
+  if (floor != null && floor < base && !payCutAnswer(p, season, floor)) {
+    add('paycut', 'Pay cut', 'paycut', { type: 'paycut', player: key, amount: floor, guarantee: false }, `He’d take about ${short(floor)} this season`);
+  } else if (floor != null && payCutFloor(p, true) < base && !payCutAnswer(p, season, payCutFloor(p, true), true)) {
+    const g = payCutFloor(p, true);
+    add('paycut', 'Pay cut', 'paycut', { type: 'paycut', player: key, amount: g, guarantee: true }, `He’d take ${short(g)} if it’s guaranteed`);
+  }
   add('release', 'Release', 'release', { type: 'release', player: key, postJune1: false }, 'All dead money this season');
   const multi = Object.keys(p.cap || {}).filter((y) => Number(y) >= season).length > 1;
   if (multi && state.postJune1Used < POST_JUNE1_LIMIT) add('june', 'June 1 release', 'release', { type: 'release', player: key, postJune1: true }, 'Splits dead money over two seasons');

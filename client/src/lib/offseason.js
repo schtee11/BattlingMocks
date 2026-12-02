@@ -27,6 +27,17 @@
 //   behind as dead money; his salary (and its guarantees) goes with him. A
 //   player traded for arrives carrying only his salary: his old team keeps
 //   the bonus. Draft picks change hands until the class is signed.
+// - Void years: a signing, re-sign, extension or restructure can add up to
+//   four years that exist only to spread bonus (proration still tops out at
+//   five years in all). The share parked in them sits in `p.void` and
+//   accelerates as dead money the league year after the real contract
+//   ends, or at once if he's released or traded. (In 2022 to 2026 deals:
+//   1 to 4 void years, on 9% of deals over $1.5M a year in 2022 and 21% by
+//   2026, most often on $10M to $35M deals.)
+// - Pay cuts: lower this season's base salary, if he agrees. He won't go
+//   below his guaranteed salary, won't take less than he'd get on the open
+//   market (a little less if the new salary is guaranteed), and won't take
+//   any cut when releasing him would save nothing.
 
 import { rookieContract } from './rookieScale.js';
 import { teamName } from './teams.js';
@@ -34,6 +45,7 @@ import { teamName } from './teams.js';
 export const SALARY_FLOOR = 1_300_000; // lowest base a veteran can be cut to
 export const MAX_PRORATION_YEARS = 5;
 export const POST_JUNE1_LIMIT = 2;
+export const MAX_VOID_YEARS = 4;
 export const TOP_51 = 51;
 
 const TAG_GROUP = {
@@ -108,7 +120,7 @@ export function capTotals(state) {
   const committed = top51 + deadNow;
   const future = {};
   for (const y of [season + 1, season + 2]) {
-    future[y] = state.players.reduce((a, p) => a + (p.cap[y]?.cap || 0), 0) + (state.dead[y] || 0);
+    future[y] = state.players.reduce((a, p) => a + (p.cap[y]?.cap || 0), 0) + (state.dead[y] || 0) + voidDue(state.players, season, y);
   }
   return {
     top51,
@@ -119,6 +131,37 @@ export function capTotals(state) {
     future,
   };
 }
+
+// Void-year money that accelerates onto year y's cap: the year after a
+// contract's last real season.
+export function voidDue(players, season, y) {
+  let total = 0;
+  for (const p of players) {
+    if (!p.void || p.est) continue;
+    const ys = yearsOf(p, season);
+    if (ys.length && ys[ys.length - 1] + 1 === y) total += p.void;
+  }
+  return total;
+}
+
+// Spreads `total` bonus over the real years left plus `voids` void years,
+// five years at most: each real year's share goes on its cap row, the rest
+// is parked in p.void.
+function prorate(p, season, total, voids = 0) {
+  const real = yearsOf(p, season);
+  const n = Math.min(MAX_PRORATION_YEARS, real.length + voids);
+  if (!n || !total) return;
+  const per = round(total / n);
+  const inReal = real.slice(0, n);
+  inReal.forEach((y, k) => {
+    const add = per + (k === 0 ? total - per * n : 0);
+    p.cap[y].bonus = (p.cap[y].bonus || 0) + add;
+    p.cap[y].cap += add;
+  });
+  const parked = per * (n - inReal.length);
+  if (parked) { p.void = (p.void || 0) + parked; p.voidYears = Math.max(p.voidYears || 0, n - inReal.length); }
+}
+const badVoids = (v) => !(Number.isInteger(v) && v >= 0 && v <= MAX_VOID_YEARS);
 
 // --- per-move math (also used by the move dialog previews) ----------------
 
@@ -167,15 +210,43 @@ export function effectivePicks(picks, state) {
   return [...kept, ...added].sort((a, b) => a.pick_number - b.pick_number);
 }
 
-export function restructureRoom(p, season) {
+export function restructureRoom(p, season, voids = 0) {
   if (p.est) return { max: 0, years: 0, reason: 'No yearly breakdown for this contract yet' };
   // One restructure per player per offseason; change that one instead.
   if (p.restructured) return { max: 0, years: 0, reason: `Already restructured this offseason (${fmt(p.restructured)} converted)` };
-  const years = yearsOf(p, season).length;
-  if (years < 2) return { max: 0, years, reason: 'Final contract year: nothing to spread a bonus over' };
+  const real = yearsOf(p, season).length;
+  const years = Math.min(MAX_PRORATION_YEARS, real + voids);
+  if (years < 2) return { max: 0, years, reason: 'Final contract year: add a void year to spread a bonus' };
   const max = Math.max(0, (p.cap[season]?.base || 0) - SALARY_FLOOR);
   if (!max) return { max: 0, years, reason: 'Base salary is already at the floor' };
-  return { max, years: Math.min(MAX_PRORATION_YEARS, years), reason: null };
+  return { max, years, reason: null };
+}
+
+// A pay cut's answer: null if he takes it, else why not. `amount` is the
+// new base salary for this season; `guarantee` makes it fully guaranteed.
+export function payCutAnswer(p, season, amount, guarantee = false) {
+  const cur = p.cap?.[season];
+  if (!cur || p.est) return 'No yearly breakdown for this contract yet';
+  if (p.rookie) return 'Rookie contracts aren’t renegotiated';
+  if (p.moves?.includes('Pay cut')) return 'He already took a pay cut this offseason';
+  const base = cur.base || 0;
+  if (!(amount >= SALARY_FLOOR)) return `The lowest salary is ${fmt(SALARY_FLOOR)}`;
+  if (amount >= base) return 'That isn’t a cut';
+  const gtd = gtdSalary(cur);
+  if (gtd > amount) return `${fmt(gtd)} of his salary is guaranteed: he won’t take less than that`;
+  if (releaseImpact(p, season, false).now >= cur.cap) return 'Releasing him saves nothing, so he has no reason to take less';
+  const floor = payCutFloor(p, guarantee);
+  if (floor == null) return 'No read on his market: he won’t take less without one';
+  if (amount < floor) return `He’d get about ${fmt(p.valuation.apy)} a year on the open market: he’d rather be released than take less than ${fmt(floor)}`;
+  return null;
+}
+
+// The least he'll take this season: about his open-market price, a bit
+// less for a guarantee.
+export function payCutFloor(p, guarantee = false) {
+  const market = p.valuation?.apy;
+  if (market == null) return null;
+  return Math.max(SALARY_FLOOR, Math.ceil((market * (guarantee ? 0.8 : 0.95)) / 100_000) * 100_000);
 }
 
 export function tagCost(fa, tagEstimates) {
@@ -195,8 +266,8 @@ export function guaranteedLeft(p, season) {
 // up to 5 years. `gtd` is the total guaranteed (bonus included); the
 // guaranteed salary goes to the earliest years. Without it, the first
 // year's salary is guaranteed.
-function buildYears(season, years, apy, bonus, gtd) {
-  const n = Math.min(MAX_PRORATION_YEARS, years);
+function buildYears(season, years, apy, bonus, gtd, voids = 0) {
+  const n = Math.min(MAX_PRORATION_YEARS, years + voids);
   const per = round(bonus / n);
   const base = Math.max(SALARY_FLOOR, round((apy * years - bonus) / years));
   let left = gtd == null ? base : Math.max(0, round(gtd) - bonus);
@@ -207,8 +278,11 @@ function buildYears(season, years, apy, bonus, gtd) {
     left -= g;
     cap[season + i] = { cap: base + b, base, bonus: b, roster: 0, option: 0, gtd: g, paid: i === 0 ? bonus : 0 };
   }
-  return cap;
+  const parked = n > years ? per * (n - years) : 0;
+  return { cap, void: parked, voidYears: n > years ? n - years : 0 };
 }
+const voidFields = (b) => (b.void ? { void: b.void, voidYears: b.voidYears } : {});
+const voidText = (v) => (v ? ` plus ${v} void year${v === 1 ? '' : 's'}` : '');
 const gtdTotal = (cap) => Object.values(cap).reduce((a, y) => a + (y.gtd || 0) + (y.paid || 0), 0);
 const badGtd = (move, apy, years) => move.gtd != null && (move.gtd < 0 || round(move.gtd) > apy * years);
 
@@ -258,22 +332,33 @@ function applyRaw(state, move) {
       const i = findPlayer(s, move.player);
       if (i < 0) return fail('Player is no longer under contract');
       const p = s.players[i];
-      const room = restructureRoom(p, season);
+      const voids = move.voids || 0;
+      if (badVoids(voids)) return fail(`Void years: zero to ${MAX_VOID_YEARS}`);
+      const room = restructureRoom(p, season, voids);
       if (!room.max) return fail(room.reason);
       const amount = round(move.amount);
       if (!(amount > 0) || amount > room.max) return fail('Amount is outside what this contract allows');
-      const years = yearsOf(p, season).slice(0, room.years);
-      const per = round(amount / years.length);
-      years.forEach((y, k) => {
-        const add = per + (k === 0 ? amount - per * years.length : 0);
-        const row = p.cap[y];
-        row.bonus = (row.bonus || 0) + add;
-        row.cap += add;
-        if (y === season) { row.base -= amount; row.cap -= amount; row.paid = (row.paid || 0) + amount; }
-      });
+      const row = p.cap[season];
+      row.base -= amount; row.cap -= amount; row.paid = (row.paid || 0) + amount;
+      prorate(p, season, amount, voids);
       p.moves.push('Restructured');
       p.restructured = amount;
-      return { state: s, label: `Restructured ${p.name}, converted ${fmt(amount)}`, player: p };
+      return { state: s, label: `Restructured ${p.name}, converted ${fmt(amount)}${voids ? `, ${voids} void year${voids === 1 ? '' : 's'}` : ''}`, player: p };
+    }
+    case 'paycut': {
+      const i = findPlayer(s, move.player);
+      if (i < 0) return fail('Player is no longer under contract');
+      const p = s.players[i];
+      const amount = round(move.amount);
+      const no = payCutAnswer(p, season, amount, !!move.guarantee);
+      if (no) return fail(no);
+      const row = p.cap[season];
+      const was = row.base;
+      row.cap -= was - amount;
+      row.base = amount;
+      row.gtd = move.guarantee ? Math.max(row.gtd || 0, amount) : Math.min(row.gtd || 0, amount);
+      p.moves.push('Pay cut');
+      return { state: s, label: `${p.name} took a pay cut, ${fmt(was)} to ${fmt(amount)}${move.guarantee ? ', guaranteed' : ''}`, player: p };
     }
     case 'extend': {
       const i = findPlayer(s, move.player);
@@ -289,6 +374,8 @@ function applyRaw(state, move) {
       if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
       if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the new money');
       if (badGtd(move, apy, years)) return fail('Guarantees can’t exceed the new money');
+      const voids = move.voids || 0;
+      if (badVoids(voids)) return fail(`Void years: zero to ${MAX_VOID_YEARS}`);
       const current = yearsOf(p, season);
       const last = current[current.length - 1];
       const convert = move.convert ? Math.max(0, (p.cap[season]?.base || 0) - SALARY_FLOOR) : 0;
@@ -302,16 +389,22 @@ function applyRaw(state, move) {
       if (convert) { p.cap[season].base -= convert; p.cap[season].cap -= convert; }
       const total = bonus + convert;
       p.cap[season].paid = (p.cap[season].paid || 0) + total;
-      const spread = yearsOf(p, season).slice(0, MAX_PRORATION_YEARS);
-      const per = round(total / spread.length);
-      spread.forEach((y, k) => {
-        const add = per + (k === 0 ? total - per * spread.length : 0);
-        p.cap[y].bonus = (p.cap[y].bonus || 0) + add;
-        p.cap[y].cap += add;
-      });
+      // Void years he already had become real years: their proration lands
+      // on the first added years instead of accelerating.
+      if (p.void) {
+        const k = Math.min(years, p.voidYears || 1);
+        const per = round(p.void / k);
+        for (let j = 1; j <= k; j++) {
+          const add = per + (j === 1 ? p.void - per * k : 0);
+          p.cap[last + j].bonus += add;
+          p.cap[last + j].cap += add;
+        }
+        delete p.void; delete p.voidYears;
+      }
+      prorate(p, season, total, voids);
       p.lastYear = last + years;
       p.moves.push('Extended');
-      return { state: s, label: `Extended ${p.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: p };
+      return { state: s, label: `Extended ${p.name}, ${years} year${years === 1 ? '' : 's'}${voidText(voids)} at ${fmt(apy)} a year`, player: p };
     }
     case 'resign': {
       const i = findPending(s, move.player);
@@ -324,13 +417,16 @@ function applyRaw(state, move) {
       if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
       if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the contract’s value');
       if (badGtd(move, apy, years)) return fail('Guarantees can’t exceed the contract’s value');
-      const cap = buildYears(season, years, apy, bonus, move.gtd);
+      const voids = move.voids || 0;
+      if (badVoids(voids)) return fail(`Void years: zero to ${MAX_VOID_YEARS}`);
+      const built = buildYears(season, years, apy, bonus, move.gtd, voids);
+      const { cap } = built;
       s.pending.splice(i, 1);
       s.players.push({
         ...fa, est: false, signed: season, years, apy, value: apy * years,
-        gtd: gtdTotal(cap), lastYear: season + years - 1, cap, moves: ['Re-signed'],
+        gtd: gtdTotal(cap), lastYear: season + years - 1, cap, ...voidFields(built), moves: ['Re-signed'],
       });
-      return { state: s, label: `Re-signed ${fa.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: fa };
+      return { state: s, label: `Re-signed ${fa.name}, ${years} year${years === 1 ? '' : 's'}${voidText(voids)} at ${fmt(apy)} a year`, player: fa };
     }
     case 'tag': {
       if (s.tagUsed) return fail('Your franchise tag is already used');
@@ -392,16 +488,19 @@ function applyRaw(state, move) {
       if (apy < SALARY_FLOOR) return fail('Average per year is below the salary floor');
       if (bonus < 0 || bonus > apy * years) return fail('Signing bonus can’t exceed the contract’s value');
       if (badGtd(move, apy, years)) return fail('Guarantees can’t exceed the contract’s value');
+      const voids = move.voids || 0;
+      if (badVoids(voids)) return fail(`Void years: zero to ${MAX_VOID_YEARS}`);
       const own = findPending(s, key);
       if (own >= 0) s.pending.splice(own, 1);
-      const cap = buildYears(season, years, apy, bonus, move.gtd);
-      const { team: from, ...rest } = fa;
+      const built = buildYears(season, years, apy, bonus, move.gtd, voids);
+      const { cap } = built;
+      const { team: from, void: _v, voidYears: _vy, ...rest } = fa;
       s.players.push({
         ...rest, est: false, signed: season, years, apy, value: apy * years,
-        gtd: gtdTotal(cap), lastYear: season + years - 1, cap,
+        gtd: gtdTotal(cap), lastYear: season + years - 1, cap, ...voidFields(built),
         moves: [own >= 0 ? 'Re-signed in free agency' : `Signed${from ? ` from ${from}` : ''}`],
       });
-      return { state: s, label: `Signed ${fa.name}, ${years} year${years === 1 ? '' : 's'} at ${fmt(apy)} a year`, player: fa };
+      return { state: s, label: `Signed ${fa.name}, ${years} year${years === 1 ? '' : 's'}${voidText(voids)} at ${fmt(apy)} a year`, player: fa };
     }
     case 'trade': {
       const partner = String(move.partner || '');

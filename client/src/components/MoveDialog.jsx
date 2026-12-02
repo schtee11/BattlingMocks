@@ -3,7 +3,7 @@ import { Modal } from './ui/Modal.jsx';
 import { Button } from './ui/Button.jsx';
 import { PositionBadge } from './ui/Badge.jsx';
 import { capPos, money } from '../lib/cap.js';
-import { POST_JUNE1_LIMIT, playerKey, releaseImpact, restructureRoom, tagCost, tagGroup } from '../lib/offseason.js';
+import { MAX_VOID_YEARS, POST_JUNE1_LIMIT, payCutAnswer, payCutFloor, playerKey, releaseImpact, restructureRoom, tagCost, tagGroup } from '../lib/offseason.js';
 import { maxYears, playerAge } from '../lib/contractOffers.js';
 import { capTimeline, dealLedger, negotiationEntry, scenarios, situations } from '../lib/contractDesk.js';
 import { askOf, interest, interestLabel, negotiate } from '../lib/freeAgency.js';
@@ -22,21 +22,24 @@ import { FundPanel } from './FundPanel.jsx';
 // on the save.
 
 const NEGOTIATED = new Set(['resign', 'extend']);
-const CONFIRM = { restructure: 'Restructure', extend: 'Offer extension', resign: 'Offer contract', release: 'Release him', tag: 'Apply the tag' };
+const CONFIRM = { restructure: 'Restructure', extend: 'Offer extension', resign: 'Offer contract', release: 'Release him', tag: 'Apply the tag', paycut: 'He takes the pay cut' };
 const roundTo = (v, step = 100_000) => Math.round(v / step) * step;
 const up5 = (x) => Math.min(1, Math.ceil(x * 20 - 1e-9) / 20);
 // The default guarantee: the bonus plus the first year's salary.
 const defaultGtdShare = (years, share) => up5(share + (1 - share) / Math.max(1, years));
-const bonusOf = (t) => (t.years > 1 ? roundTo(t.apy * t.years * t.share) : 0);
+// A bonus needs more than one year to spread over: real years or void years.
+const spreads = (t) => t.years + (t.voids || 0) > 1;
+const bonusOf = (t) => (spreads(t) ? roundTo(t.apy * t.years * t.share) : 0);
 const gtdOf = (t) => Math.max(bonusOf(t), roundTo(t.apy * t.years * (t.gtdShare ?? 0)));
 
 function defaultTerms(sc) {
   const m = sc?.move;
   if (!m) return {};
-  if (m.type === 'restructure') return { amount: m.amount };
+  if (m.type === 'restructure') return { amount: m.amount, voids: m.voids || 0 };
+  if (m.type === 'paycut') return { amount: m.amount, guarantee: !!m.guarantee };
   if (m.type === 'extend' || m.type === 'resign') {
     const share = m.years > 1 ? m.bonus / (m.apy * m.years) : 0;
-    return { years: m.years, apy: m.apy, share, gtdShare: defaultGtdShare(m.years, share), convert: m.convert ?? true };
+    return { years: m.years, apy: m.apy, share, gtdShare: defaultGtdShare(m.years, share), convert: m.convert ?? true, voids: m.voids || 0 };
   }
   if (m.type === 'release') return { postJune1: !!m.postJune1 };
   return {};
@@ -45,9 +48,10 @@ function defaultTerms(sc) {
 function moveFrom(sc, t, key) {
   if (!sc?.move) return null;
   switch (sc.kind) {
-    case 'restructure': return { type: 'restructure', player: key, amount: t.amount };
-    case 'extend': return { type: 'extend', player: key, years: t.years, apy: t.apy, bonus: bonusOf(t), gtd: gtdOf(t), convert: !!t.convert };
-    case 'resign': return { type: 'resign', player: key, years: t.years, apy: t.apy, bonus: bonusOf(t), gtd: gtdOf(t) };
+    case 'restructure': return { type: 'restructure', player: key, amount: t.amount, ...(t.voids ? { voids: t.voids } : {}) };
+    case 'extend': return { type: 'extend', player: key, years: t.years, apy: t.apy, bonus: bonusOf(t), gtd: gtdOf(t), convert: !!t.convert, ...(t.voids ? { voids: t.voids } : {}) };
+    case 'resign': return { type: 'resign', player: key, years: t.years, apy: t.apy, bonus: bonusOf(t), gtd: gtdOf(t), ...(t.voids ? { voids: t.voids } : {}) };
+    case 'paycut': return { type: 'paycut', player: key, amount: t.amount, guarantee: !!t.guarantee };
     case 'release': return { type: 'release', player: key, postJune1: !!t.postJune1 };
     default: return sc.move;
   }
@@ -236,7 +240,8 @@ function Editor({ sc, p, state, terms, setT, entry, edit = false }) {
     case 'walk': return <p className="text-[14px] text-text-secondary">He leaves in free agency and costs nothing. You can still sign him back from the Free agency tab later, at his asking price.</p>;
     case 'tag': return <TagInfo p={p} state={state} />;
     case 'restructure': {
-      const room = restructureRoom(p, season);
+      const room = restructureRoom(p, season, terms.voids || 0);
+      const amount = Math.min(terms.amount || 0, room.max);
       return (
         <div className="grid gap-3">
           <p className="text-[14px] text-text-secondary">
@@ -244,8 +249,33 @@ function Editor({ sc, p, state, terms, setT, entry, edit = false }) {
               ? `You restructured him earlier this offseason. A contract is restructured once per offseason, so this changes that restructure instead of adding another.`
               : `Turn base salary into a signing bonus spread over ${room.years} years: room now, higher cap numbers later.`}
           </p>
-          <Slider label="Salary converted to bonus" value={terms.amount || 0} min={100_000} max={room.max} step={100_000}
-            onChange={(v) => setT({ amount: v })} format={money} marks={[{ value: room.max / 2, label: 'Half' }]} />
+          {room.max > 0 && <Slider label="Salary converted to bonus" value={amount} min={100_000} max={room.max} step={100_000}
+            onChange={(v) => setT({ amount: v })} format={money} marks={[{ value: room.max / 2, label: 'Half' }]} />}
+          <VoidPicker p={p} season={season} value={terms.voids || 0} onChange={(v) => {
+            const r = restructureRoom(p, season, v);
+            setT({ voids: v, amount: Math.min(Math.max(terms.amount || 0, r.max ? 100_000 : 0), r.max) || r.max });
+          }} />
+        </div>
+      );
+    }
+    case 'paycut': {
+      const cur = p.cap?.[season] || {};
+      const floor = payCutFloor(p, !!terms.guarantee) ?? cur.base;
+      const lo = Math.max(1_300_000, Math.min(floor, cur.base) - 2_000_000);
+      const no = payCutAnswer(p, season, terms.amount, !!terms.guarantee);
+      return (
+        <div className="grid gap-3">
+          <p className="text-[14px] text-text-secondary">
+            Ask him to play this season for less. He agrees only if it beats being released: no lower than his guaranteed salary, and about what he&apos;d get on the open market. Guaranteeing the new salary gets you a little more off.
+          </p>
+          <Slider label={`New ${season} base salary (was ${money(cur.base)})`} value={Math.min(cur.base - 100_000, Math.max(lo, terms.amount || floor))}
+            min={lo} max={Math.max(lo + 100_000, cur.base - 100_000)} step={100_000} onChange={(v) => setT({ amount: v })} format={money}
+            marks={floor < cur.base ? [{ value: floor, label: 'His floor' }] : []} />
+          <label className="flex items-center gap-2 text-[14px] text-text-primary">
+            <input type="checkbox" checked={!!terms.guarantee} onChange={(e) => setT({ guarantee: e.target.checked })} />
+            Guarantee the new salary
+          </label>
+          <p className={`text-[14px] font-semibold ${no ? 'text-bad' : 'text-good'}`} role="status">{no ? `He says no. ${no}.` : 'He’ll take it.'}</p>
         </div>
       );
     }
@@ -278,11 +308,12 @@ function Editor({ sc, p, state, terms, setT, entry, edit = false }) {
           <Slider label={ext ? 'New money per year' : 'Per year'} value={Math.min(hi, Math.max(lo, terms.apy || market))} min={lo} max={hi} step={100_000}
             onChange={(v) => setT({ apy: v })} format={money} marks={ask ? [{ value: Math.min(hi, ask.apy), label: 'His ask' }] : []} />
           <Slider label="Paid as signing bonus" value={Math.round((terms.share || 0) * 100)} min={0} max={60} step={5}
-            onChange={(v) => setT({ share: v / 100, gtdShare: Math.max(terms.gtdShare ?? 0, terms.years > 1 ? v / 100 : 0) })} format={(v) => (terms.years > 1 ? `${v}% · ${money(roundTo((terms.apy || 0) * terms.years * v / 100))}` : 'None on one year')} />
-          <Slider label="Guaranteed in total" value={Math.round(Math.max(terms.gtdShare ?? 0, terms.years > 1 ? terms.share || 0 : 0) * 100)}
-            min={terms.years > 1 ? Math.round((terms.share || 0) * 100) : 0} max={100} step={5}
+            onChange={(v) => setT({ share: v / 100, gtdShare: Math.max(terms.gtdShare ?? 0, spreads(terms) ? v / 100 : 0) })} format={(v) => (spreads(terms) ? `${v}% · ${money(roundTo((terms.apy || 0) * terms.years * v / 100))}` : 'None on one year: add a void year')} />
+          <Slider label="Guaranteed in total" value={Math.round(Math.max(terms.gtdShare ?? 0, spreads(terms) ? terms.share || 0 : 0) * 100)}
+            min={spreads(terms) ? Math.round((terms.share || 0) * 100) : 0} max={100} step={5}
             onChange={(v) => setT({ gtdShare: v / 100 })} format={(v) => `${v}% · ${money(roundTo((terms.apy || 0) * terms.years * v / 100))}`} />
           <p className="text-[12px] text-text-muted -mt-1">Players value guaranteed money. The bonus spreads over up to five years on the cap; guaranteed salary becomes dead money if you cut him.</p>
+          <VoidPicker p={p} season={season} value={terms.voids || 0} onChange={(v) => setT({ voids: v })} realYears={(ext ? Object.keys(p.cap || {}).filter((y) => Number(y) >= season).length : 0) + (terms.years || 1)} />
           {ext && (
             <label className="flex items-center gap-2 text-[14px] text-text-primary">
               <input type="checkbox" checked={!!terms.convert} onChange={(e) => setT({ convert: e.target.checked })} />
@@ -294,6 +325,29 @@ function Editor({ sc, p, state, terms, setT, entry, edit = false }) {
     }
     default: return null;
   }
+}
+
+// Void years: extra years that exist only to spread the bonus. Proration
+// stops at five years in all, so past that more void years do nothing.
+function VoidPicker({ p, season, value, onChange, realYears = null }) {
+  const real = realYears ?? Object.keys(p.cap || {}).filter((y) => Number(y) >= season).length;
+  const useful = Math.max(0, Math.min(MAX_VOID_YEARS, 5 - real));
+  const opts = Array.from({ length: Math.max(useful, value) + 1 }, (_, i) => i);
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-[13px] font-semibold text-text-primary">Void years</span>
+      {useful === 0 && value === 0 ? (
+        <span className="text-[13px] text-text-muted">The bonus already spreads over five years: void years wouldn&apos;t lower the cap number.</span>
+      ) : (
+        <>
+          <div className="seg" role="group" aria-label="Void years">
+            {opts.map((n) => <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)}>{n === 0 ? 'None' : n}</button>)}
+          </div>
+          <span className="text-[12px] text-text-muted">Spread the bonus over years he won&apos;t play: a lower cap number now. What&apos;s left in them hits the cap as dead money the year after the deal ends (or at once if he&apos;s cut or traded).</span>
+        </>
+      )}
+    </div>
+  );
 }
 
 function Toggle({ on, onClick, title, text, disabled }) {

@@ -26,7 +26,7 @@ const PAGE = 40;
 // valuation rides along so a signing is graded (depth chart, needs) like everyone else.
 const snapshot = (p) => ({ id: p.id, name: p.name, pos: p.pos, team: p.team, apy: p.apy, capLast: p.capLast, signed: p.signed, draft: p.draft, valuation: p.valuation, chart: p.chart, status: p.status });
 const spaceText = (v) => (v < 0 ? `${money(-v)} over` : money(v));
-const signMove = (e, o) => ({ type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus });
+const signMove = (e, o) => ({ type: 'sign', player: snapshot(e.p), years: o.years, apy: o.apy, bonus: o.bonus, ...(o.voids ? { voids: o.voids } : {}) });
 
 // variant 'drawer': just the market and the offer flow, for the free-agent
 // drawer that opens over other views (initialPos picks the position).
@@ -261,7 +261,7 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters,
   const warm = interest(terms, e, firmness);
   const ask = askOf(e);
   const setField = (k) => (ev) => {
-    const v = k === 'years' ? parseInt(ev.target.value, 10) || 1 : Math.round(parseFloat(ev.target.value || '0') * 1e6) || 0;
+    const v = k === 'years' ? parseInt(ev.target.value, 10) || 1 : k === 'voids' ? parseInt(ev.target.value, 10) || 0 : Math.round(parseFloat(ev.target.value || '0') * 1e6) || 0;
     setTerms({ ...terms, id: null, [k]: v });
     setReply(null);
   };
@@ -301,7 +301,7 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters,
         })}
       </div>
       <div className="mt-4 grid gap-3">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
           <label className="grid gap-1"><span className="text-[12px] text-text-muted">Years</span>
             <select className="field" value={terms.years} onChange={setField('years')}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}</select>
           </label>
@@ -311,7 +311,13 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters,
           <label className="grid gap-1"><span className="text-[12px] text-text-muted">Signing bonus ($M)</span>
             <input className="field" type="number" step="0.1" min="0" value={terms.bonus / 1e6} onChange={setField('bonus')} />
           </label>
+          <label className="grid gap-1"><span className="text-[12px] text-text-muted">Void years</span>
+            <select className="field" value={terms.voids || 0} onChange={setField('voids')} title="Years that only spread the bonus: a lower cap number now, dead money when the deal voids">
+              {[0, 1, 2, 3, 4].filter((n) => n === 0 || terms.years + n <= 5 || n === (terms.voids || 0)).map((n) => <option key={n} value={n}>{n === 0 ? 'None' : n}</option>)}
+            </select>
+          </label>
         </div>
+        {terms.voids > 0 && <p className="text-[12px] text-text-muted -mt-1">The bonus spreads over {Math.min(5, terms.years + terms.voids)} years, {terms.voids} of them void. What&apos;s left in those hits the cap as dead money the year after the deal ends.</p>}
         <div className="grid gap-1" aria-live="polite">
           <span className="text-[12px] text-text-muted">How he feels about this offer</span>
           <Meter value={warm} />
@@ -326,7 +332,7 @@ function OfferDialog({ e, state, firmness, onClose, onLowball, onSign, starters,
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span><b>He counters:</b> {reply.offer.years} yr, {money(reply.offer.apy)} a year{reply.offer.bonus ? `, ${money(reply.offer.bonus)} bonus` : ''}.</span>
                 <span className="flex gap-2">
-                  <Button size="sm" onClick={() => onSign(reply.offer)} disabled={!!previewMove(state, signMove(e, reply.offer)).error}>Accept counter</Button>
+                  <Button size="sm" onClick={() => onSign({ ...reply.offer, voids: terms.voids })} disabled={!!previewMove(state, signMove(e, { ...reply.offer, voids: terms.voids })).error}>Accept counter</Button>
                   <Button size="sm" variant="ghost" onClick={() => { setTerms({ ...reply.offer, id: null }); setReply(null); }}>Edit it</Button>
                 </span>
               </div>

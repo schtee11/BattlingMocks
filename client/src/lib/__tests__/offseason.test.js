@@ -103,7 +103,9 @@ describe('offseason engine', () => {
     expect(v.cap[2029].base).toBe(Math.round((30 * M - 10 * M) / 3));
     expect(v.cap[2031].bonus).toBe(Math.round(total / 5));
     const sumBonus = Object.values(v.cap).reduce((a, y) => a + y.bonus, 0);
-    expect(sumBonus).toBe(4 * M + total);
+    // His $2M of void-year proration now lands on the first added year.
+    expect(sumBonus).toBe(4 * M + total + 2 * M);
+    expect(v.void).toBeUndefined();
     expect(replay(cap, [{ type: 'extend', player: 3, years: 2, apy: 5 * M, bonus: 0 }]).ledger[0].error).toMatch(/breakdown/);
   });
 
