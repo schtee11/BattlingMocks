@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Navbar, { hidesTabbar } from './components/Navbar.jsx';
 import Home from './pages/Home.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { Skeleton } from './components/ui/Skeleton.jsx';
+import { trackPageView } from './lib/telemetry.js';
 
 // Code-split every non-landing route so the initial bundle stays small.
 const Join = lazy(() => import('./pages/Join.jsx'));
@@ -19,6 +20,8 @@ const About = lazy(() => import('./pages/About.jsx'));
 const FrontOffice = lazy(() => import('./pages/FrontOffice.jsx'));
 const League = lazy(() => import('./pages/League.jsx'));
 const SharedOffseason = lazy(() => import('./pages/SharedOffseason.jsx'));
+const Privacy = lazy(() => import('./pages/Privacy.jsx'));
+const Terms = lazy(() => import('./pages/Terms.jsx'));
 
 function RouteLoader() {
   return (
@@ -36,6 +39,8 @@ function RouteLoader() {
 
 export default function App() {
   const location = useLocation();
+  // Count page views (first-party, no cookies; see lib/telemetry.js).
+  useEffect(() => { trackPageView(location.pathname); }, [location.pathname]);
   return (
     <div className="h-full flex flex-col text-text-primary">
       <Navbar />
@@ -60,6 +65,8 @@ export default function App() {
               <Route path="/my-board" element={<BigBoard />} />
               <Route path="/guide" element={<Guide />} />
               <Route path="/about" element={<About />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

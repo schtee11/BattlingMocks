@@ -54,7 +54,7 @@ export default function About() {
       </p>
 
       <h2 className="text-[22px] font-bold font-semi text-text-primary mt-10">Free to use</h2>
-      <p className="mt-3">Every feature is free. There is no paywall and no data sale.</p>
+      <p className="mt-3">Every feature is free. There is no paywall and no data sale. See the <Link to="/privacy" className="text-accent underline">privacy policy</Link> and <Link to="/terms" className="text-accent underline">terms of use</Link>.</p>
 
       <div className="mt-10 flex flex-wrap gap-3">
         <Link to="/office"><Button size="lg">Open your front office</Button></Link>

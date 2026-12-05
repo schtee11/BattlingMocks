@@ -24,7 +24,9 @@ const { rows } = await pool.query(
 );
 const user = rows[0];
 
-const token = jwt.sign({ sub: user.id }, SECRET, { expiresIn: '7d' });
+// A refresh token: the app trades it for a short-lived access token at
+// POST /api/auth/refresh on its first request.
+const token = jwt.sign({ sub: user.id, type: 'refresh' }, SECRET, { expiresIn: '7d' });
 
 // mds_user is what useAuth reads immediately on load (no async call needed)
 const mdsUser = JSON.stringify({ id: user.id, display_name: user.display_name, avatar_url: user.avatar_url, created_at: user.created_at });

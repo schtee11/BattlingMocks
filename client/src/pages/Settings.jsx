@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { api, linkProviderUrl } from '../lib/api.js';
+import { api, startProviderLink } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { prettyName } from '../lib/displayName.js';
 import { Card } from '../components/ui/Card.jsx';
@@ -138,10 +138,17 @@ export default function Settings() {
     }
   }
 
-  function handleLink(provider) {
-    // Full-page redirect into the OAuth flow. The callback will bounce back
-    // to /auth/callback#linked=1 and then navigate back here.
-    window.location.href = linkProviderUrl(provider, user.id);
+  async function handleLink(provider) {
+    // The server checks who's signed in and returns the URL for the OAuth
+    // flow; then a full-page redirect. The callback bounces back to
+    // /auth/callback#linked=1 and then navigates back here.
+    setBusyProvider(provider);
+    try {
+      window.location.href = await startProviderLink(provider);
+    } catch (e) {
+      toast.error(e.status === 401 ? 'Please sign in again, then link the account.' : (e.message || 'Couldn’t start linking'));
+      setBusyProvider(null);
+    }
   }
 
   return (

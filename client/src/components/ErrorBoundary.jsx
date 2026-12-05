@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import { Button } from './ui/Button.jsx';
+import { reportError } from '../lib/telemetry.js';
 
 // Detects the Vite-specific "old chunk hash" error that fires when a deploy
 // lands while the user has an old tab open — the hashed JS filenames
@@ -27,6 +28,8 @@ export class ErrorBoundary extends Component {
   static getDerivedStateFromError(error) { return { error }; }
   componentDidCatch(error, info) {
     console.error('[ErrorBoundary]', error, info);
+    // Stale-chunk errors fix themselves with a reload; report the rest.
+    if (!isStaleChunkError(error)) reportError(error, { source: 'ErrorBoundary' });
     // Auto-reload on stale chunk errors — but only once per tab to avoid
     // reload loops if the fresh deploy itself is broken.
     if (isStaleChunkError(error)) {

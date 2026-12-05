@@ -352,4 +352,24 @@ router.get('/prediction-mock-stats', async (_req, res) => {
   }
 });
 
+
+// ---------- Site usage and browser errors (first-party telemetry) ----------
+// GET /api/admin/telemetry?days=7 — page views by day and path, top referring
+// sites, and the most recent browser errors.
+router.get('/telemetry', async (req, res) => {
+  const days = Math.min(90, Math.max(1, parseInt(req.query.days, 10) || 7));
+  try {
+    const [daily, paths, refs, errors] = await Promise.all([
+      pool.query(`SELECT day, SUM(views)::int AS views FROM page_views WHERE day > CURRENT_DATE - $1::int GROUP BY day ORDER BY day`, [days]),
+      pool.query(`SELECT path, SUM(views)::int AS views FROM page_views WHERE day > CURRENT_DATE - $1::int GROUP BY path ORDER BY views DESC LIMIT 25`, [days]),
+      pool.query(`SELECT referrer_host, SUM(views)::int AS views FROM page_views WHERE day > CURRENT_DATE - $1::int AND referrer_host <> '' GROUP BY referrer_host ORDER BY views DESC LIMIT 25`, [days]),
+      pool.query(`SELECT message, source, path, release, count, first_seen, last_seen FROM client_errors WHERE last_seen > NOW() - make_interval(days => $1::int) ORDER BY last_seen DESC LIMIT 50`, [days]),
+    ]);
+    res.json({ days, daily: daily.rows, paths: paths.rows, referrers: refs.rows, errors: errors.rows });
+  } catch (e) {
+    console.error('[admin/telemetry]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
 export default router;

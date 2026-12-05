@@ -8,7 +8,7 @@ import { useOffseason } from '../hooks/useOffseason.js';
 import { usePageMeta } from '../hooks/usePageMeta.js';
 import { TEAMS, teamName } from '../lib/teams.js';
 import { CURRENT_DRAFT_YEAR } from '../lib/draftYear.js';
-import { capitalTable, needFit, ordinal, supplyByPosition, teamNeeds, teamPicks } from '../lib/draftCapital.js';
+import { applyPickTrades, capitalTable, needFit, ordinal, supplyByPosition, teamNeeds, teamPicks } from '../lib/draftCapital.js';
 import { normalizePos } from '../lib/botPicker.js';
 import { TeamMasthead, MastheadTabs } from '../components/TeamMasthead.jsx';
 import { TeamPicker } from '../components/TeamPicker.jsx';
@@ -25,7 +25,7 @@ import { FreeAgentDrawer } from '../components/FreeAgentDrawer.jsx';
 import { OfficeDraft } from './TeamMock.jsx';
 import { applyNeedsOrder, needNames, rosterNeeds } from '../lib/teamNeeds.js';
 import { useNeedsOrder } from '../hooks/useNeedsOrder.js';
-import { capTotals, effectivePicks, placeholderDraft, previewMove, replay } from '../lib/offseason.js';
+import { capTotals, placeholderDraft, previewMove, replay } from '../lib/offseason.js';
 
 const moneyShort = (v) => (v == null ? '—' : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`);
 const ROUND_LABEL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'];
@@ -94,7 +94,14 @@ export default function FrontOffice() {
       });
   }, [tab, team]);
 
-  const picks = useMemo(() => teamPicks(order, team), [order, team]);
+  // The draft order after the open offseason's pick trades, so the pick
+  // count, first-rounders, capital and pick list match what the team holds.
+  const offPickState = off.result?.state;
+  const tradedOrder = useMemo(
+    () => (offPickState ? applyPickTrades(order, team, offPickState.picksIn || [], offPickState.picksOut || [], offPickState.pickOwner || {}) : order),
+    [order, team, offPickState]
+  );
+  const picks = useMemo(() => teamPicks(tradedOrder, team), [tradedOrder, team]);
   const scoutNeeds = useMemo(() => teamNeeds(order, team), [order, team]);
   // One list of needs everywhere: from the live roster against the league
   // (lib/teamNeeds.js) once contracts load; the order's list until then.
@@ -106,7 +113,8 @@ export default function FrontOffice() {
   const classCost = useMemo(() => {
     const st = off.result?.state;
     if (!st || st.drafted || !picks?.length || !order) return null;
-    const mine = effectivePicks(picks, st).filter((x) => x.round >= 1 && x.round <= 7);
+    // `picks` already reflects the offseason's trades.
+    const mine = picks.filter((x) => (x.round ?? 1) >= 1 && (x.round ?? 1) <= 7);
     if (!mine.length) return null;
     const pv = previewMove(st, placeholderDraft(mine));
     return pv.error ? null : { delta: pv.delta, after: pv.after.capSpace, count: mine.length };
@@ -114,7 +122,7 @@ export default function FrontOffice() {
   // Free agents at a position, in a drawer over the current view.
   const [shopPos, setShopPos] = useState(null);
   useEffect(() => { setShopPos(null); }, [team]);
-  const capital = useMemo(() => capitalTable(order), [order]);
+  const capital = useMemo(() => capitalTable(tradedOrder), [tradedOrder]);
   const myCapital = capital.find((c) => c.team === team);
   const supply = useMemo(() => supplyByPosition(players), [players]);
 

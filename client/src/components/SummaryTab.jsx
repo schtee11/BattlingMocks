@@ -7,24 +7,43 @@ import { OffseasonSummary } from './OffseasonSummary.jsx';
 import { Button } from './ui/Button.jsx';
 import { Skeleton } from './ui/Skeleton.jsx';
 
-// The open offseason as a summary, with ways to pass it on: copy as text
-// (anyone), or a public link (signed in; the link holds a fixed copy until
-// it's updated).
+// Signed-out links made on this device: save id → { slug, key, updated_at }.
+// The key is the link's edit key, needed to update or take it down.
+const ANON_KEY = 'gmdesk_anon_shares';
+function readAnon() {
+  try { return JSON.parse(localStorage.getItem(ANON_KEY) || '{}') || {}; } catch { return {}; }
+}
+function writeAnon(saveId, entry) {
+  try {
+    const all = readAnon();
+    if (entry) all[saveId] = entry; else delete all[saveId];
+    localStorage.setItem(ANON_KEY, JSON.stringify(all));
+  } catch { /* storage blocked: the link still works, it just can't be edited later */ }
+}
+
+// The open offseason as a summary, with ways to pass it on: copy as text,
+// or a public link (the link holds a fixed copy until it's updated). Signed
+// in, the link belongs to the account; signed out, this device keeps the key
+// that can update or take it down.
 export function SummaryTab({ cap, off, onStart }) {
   const navigate = useNavigate();
   const save = off.active;
   const summary = useMemo(() => (cap && save ? summarize(cap, { name: save.name, moves: off.moves }) : null), [cap, save, off.moves]);
-  const [share, setShare] = useState(null); // { slug, updated_at } | null
+  const [share, setShare] = useState(null); // { slug, updated_at, key? } | null
   const [busy, setBusy] = useState(false);
-  const canLink = off.signedIn && save && typeof save.id === 'number';
+  const accountLink = off.signedIn && save && typeof save.id === 'number';
+  const anonLink = !off.signedIn && !!save;
+  const canLink = accountLink || anonLink;
 
   useEffect(() => {
     setShare(null);
-    if (!canLink) return;
+    if (!save) return undefined;
+    if (anonLink) { setShare(readAnon()[String(save.id)] || null); return undefined; }
+    if (!accountLink) return undefined;
     let live = true;
     api.getOffseasonShare(save.id).then((r) => live && setShare(r)).catch(() => {});
     return () => { live = false; };
-  }, [canLink, save?.id]);
+  }, [accountLink, anonLink, save?.id]);
 
   if (!cap || off.loading) return <div className="max-w-[1680px] mx-auto px-4 sm:px-6 mt-6"><Skeleton className="h-64" /></div>;
   if (!save) {
@@ -45,7 +64,19 @@ export function SummaryTab({ cap, off, onStart }) {
   const makeLink = async () => {
     setBusy(true);
     try {
-      const r = await api.shareOffseason(save.id, summary);
+      let r;
+      if (accountLink) {
+        r = await api.shareOffseason(save.id, summary);
+      } else {
+        try {
+          r = await api.shareOffseasonAnon(summary, share?.key ? { slug: share.slug, key: share.key } : {});
+        } catch (e) {
+          // The old link is gone (taken down elsewhere): make a new one.
+          if (e.status !== 404 || !share) throw e;
+          r = await api.shareOffseasonAnon(summary);
+        }
+        writeAnon(String(save.id), { slug: r.slug, key: r.key, updated_at: r.updated_at });
+      }
       setShare(r);
       await copy(`${window.location.origin}/o/${r.slug}`, share ? 'Link updated and copied' : 'Link created and copied');
     } catch (e) {
@@ -56,7 +87,19 @@ export function SummaryTab({ cap, off, onStart }) {
   };
   const stop = async () => {
     setBusy(true);
-    try { await api.unshareOffseason(save.id); setShare(null); toast.success('Link taken down'); } catch (e) { toast.error(e.message || 'Couldn’t take the link down'); } finally { setBusy(false); }
+    try {
+      if (accountLink) await api.unshareOffseason(save.id);
+      else if (share?.key) {
+        try { await api.unshareOffseasonAnon(share.slug, share.key); } catch (e) { if (e.status !== 404) throw e; }
+        writeAnon(String(save.id), null);
+      }
+      setShare(null);
+      toast.success('Link taken down');
+    } catch (e) {
+      toast.error(e.message || 'Couldn’t take the link down');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -68,7 +111,9 @@ export function SummaryTab({ cap, off, onStart }) {
             {url
               ? <>Shared at <a href={url} target="_blank" rel="noreferrer" className="text-accent underline break-all">{url.replace(/^https?:\/\//, '')}</a>, as of {new Date(share.updated_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.{' '}
                 {stale ? <b className="text-text-primary">You’ve made moves since. Update the link to show them.</b> : 'Update the link after more moves.'}</>
-              : canLink ? 'A link shows this summary as it is when you share it.' : 'Sign in to share a link. Anyone can copy the summary as text.'}
+              : accountLink ? 'A link shows this summary as it is when you share it.'
+                : anonLink ? 'A link shows this summary as it is when you share it. No account needed; you can update or take it down from this browser.'
+                  : 'Anyone can copy the summary as text.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -77,11 +122,10 @@ export function SummaryTab({ cap, off, onStart }) {
             <>
               {url && <Button size="sm" variant="secondary" onClick={() => copy(url, 'Link copied')}>Copy link</Button>}
               <Button size="sm" onClick={makeLink} disabled={busy}>{url ? 'Update the link' : 'Share a link'}</Button>
-              {url && <Button size="sm" variant="ghost" onClick={stop} disabled={busy}>Stop sharing</Button>}
+              {url && (accountLink || share?.key) && <Button size="sm" variant="ghost" onClick={stop} disabled={busy}>Stop sharing</Button>}
+              {anonLink && <Button size="sm" variant="ghost" onClick={() => navigate('/join')}>Sign in to keep it</Button>}
             </>
-          ) : !off.signedIn && (
-            <Button size="sm" onClick={() => navigate('/join')}>Sign in to share</Button>
-          )}
+          ) : null}
         </div>
       </section>
       <OffseasonSummary summary={summary} />
