@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
@@ -217,6 +217,93 @@ router.get('/shared/:slug/card.png', cardLimit, slugParam, async (req, res) => {
     res.send(png);
   } catch (e) {
     console.error('[offseasons:card]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// ── Signed-out sharing ──────────────────────────────────────────────────
+// Anyone can share a link without an account. The link holds the same fixed
+// summary; there's no save or user behind it. Whoever made it gets a secret
+// edit key (kept in their browser) to update or take it down; the server
+// stores only the key's hash. Abuse limits: 5 links a minute and 20 a day
+// per network, counted by a keyed hash of the IP address that is cleared
+// after two days.
+const anonShareLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too many links at once, please wait a minute' },
+});
+const ANON_DAILY_MAX = 20;
+const sha256 = (v) => createHash('sha256').update(v).digest('hex');
+const ipHash = (req) => sha256(`${req.ip || ''}|${process.env.JWT_SECRET || 'gmdesk'}`);
+const newEditKey = () => randomBytes(18).toString('base64url');
+function keyMatches(key, hash) {
+  if (typeof key !== 'string' || !key || typeof hash !== 'string' || hash.length !== 64) return false;
+  return timingSafeEqual(Buffer.from(sha256(key), 'hex'), Buffer.from(hash, 'hex'));
+}
+const editKey = z.string().min(10).max(64).regex(/^[A-Za-z0-9_-]+$/);
+
+// POST /api/offseasons/shared { summary, slug?, key? } — create a signed-out
+// link, or (with its slug and edit key) refresh its summary.
+router.post('/shared', anonShareLimit, validate({ body: z.object({ summary, slug: z.string().regex(/^[A-Za-z0-9_-]{6,16}$/).optional(), key: editKey.optional() }) }), async (req, res) => {
+  try {
+    const body = JSON.stringify(req.body.summary);
+    const { slug, key } = req.body;
+    if (slug && key) {
+      const { rows: [row] } = await pool.query('SELECT edit_key_hash FROM offseason_shares WHERE slug = $1 AND user_id IS NULL', [slug]);
+      if (!row || !keyMatches(key, row.edit_key_hash)) return res.status(404).json({ error: 'not found' });
+      const { rows } = await pool.query(
+        'UPDATE offseason_shares SET summary = $2::jsonb, team = $3, season = $4, updated_at = NOW() WHERE slug = $1 RETURNING slug, updated_at',
+        [slug, body, req.body.summary.team, req.body.summary.season]
+      );
+      return res.json({ ...rows[0], key });
+    }
+
+    const ip = ipHash(req);
+    if (Math.random() < 0.05) {
+      pool.query("UPDATE offseason_shares SET creator_ip_hash = NULL WHERE creator_ip_hash IS NOT NULL AND created_at < NOW() - INTERVAL '2 days'").catch(() => {});
+    }
+    const { rows: [{ n }] } = await pool.query(
+      "SELECT COUNT(*)::int AS n FROM offseason_shares WHERE user_id IS NULL AND creator_ip_hash = $1 AND created_at > NOW() - INTERVAL '1 day'",
+      [ip]
+    );
+    if (n >= ANON_DAILY_MAX) return res.status(429).json({ error: 'daily limit for links reached; sign in to share more' });
+
+    const newKey = newEditKey();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO offseason_shares (slug, save_id, user_id, team, season, summary, edit_key_hash, creator_ip_hash)
+           VALUES ($1, NULL, NULL, $2, $3, $4::jsonb, $5, $6)
+           RETURNING slug, updated_at`,
+          [newSlug(), req.body.summary.team, req.body.summary.season, body, sha256(newKey), ip]
+        );
+        return res.status(201).json({ ...rows[0], key: newKey });
+      } catch (e) {
+        if (e.code === '23505' && /pkey/.test(e.constraint || '')) continue; // slug collision: try another
+        throw e;
+      }
+    }
+    res.status(500).json({ error: 'could not create a link' });
+  } catch (e) {
+    console.error('[offseasons:anon-share]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// DELETE /api/offseasons/shared/:slug (header X-Share-Key) — take a
+// signed-out link down.
+router.delete('/shared/:slug', anonShareLimit, slugParam, async (req, res) => {
+  try {
+    const key = req.get('x-share-key');
+    const { rows: [row] } = await pool.query('SELECT edit_key_hash FROM offseason_shares WHERE slug = $1 AND user_id IS NULL', [req.params.slug]);
+    if (!row || !keyMatches(key, row.edit_key_hash)) return res.status(404).json({ error: 'not found' });
+    await pool.query('DELETE FROM offseason_shares WHERE slug = $1 AND user_id IS NULL', [req.params.slug]);
+    res.status(204).end();
+  } catch (e) {
+    console.error('[offseasons:anon-unshare]', e);
     res.status(500).json({ error: 'server error' });
   }
 });

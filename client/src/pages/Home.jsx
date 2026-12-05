@@ -141,6 +141,8 @@ export default function Home() {
           <span>{BRAND_NAME}, the {DRAFT_YEAR} NFL offseason</span>
           <Link to="/guide" className="hover:text-text-primary">Mock draft guide</Link>
           <Link to="/about" className="hover:text-text-primary">About</Link>
+          <Link to="/privacy" className="hover:text-text-primary">Privacy</Link>
+          <Link to="/terms" className="hover:text-text-primary">Terms</Link>
         </span>
         <span>Data: ESPN standings and rosters, Wikipedia traded-pick records, NFL Mock Draft Database consensus board.</span>
       </footer>

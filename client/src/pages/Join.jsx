@@ -128,7 +128,7 @@ export default function Join() {
             >
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            We only read your public name and avatar.
+            We only receive your name, avatar and, from Google, your email address.
           </li>
           <li className="flex items-start gap-2">
             <svg
@@ -161,6 +161,10 @@ export default function Join() {
             100% free, no paywall.
           </li>
         </ul>
+        <p className="mt-4 text-[12px] text-text-muted">
+          See our <Link to="/privacy" className="underline hover:text-text-primary">privacy policy</Link> and{' '}
+          <Link to="/terms" className="underline hover:text-text-primary">terms of use</Link>.
+        </p>
       </Card>
 
       <div className="text-center mt-5">

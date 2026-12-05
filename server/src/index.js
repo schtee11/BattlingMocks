@@ -23,6 +23,8 @@ import analytics from './routes/analytics.js';
 import boards from './routes/boards.js';
 import predictionMocks from './routes/predictionMocks.js';
 import offseasons from './routes/offseasons.js';
+import telemetry from './routes/telemetry.js';
+import { adminFailureLimit } from './middleware/adminAuth.js';
 import { pool } from './db/pool.js';
 import { CURRENT_DRAFT_YEAR } from './config.js';
 
@@ -104,8 +106,11 @@ app.get('/version', (_req, res) => res.json(BUILD_STAMP));
 // Request-level log for production diagnostics. Writes to stdout which
 // Railway tails into the deployment logs, so every hit (including the
 // failing POST /api/team-mocks) should surface here.
+// Sign-in URLs carry one-time codes and tickets in the query string, so
+// they're logged without it.
 app.use((req, _res, next) => {
-  console.log(`[req] ${req.method} ${req.originalUrl}`);
+  const url = req.originalUrl.startsWith('/api/auth') ? req.originalUrl.split('?')[0] : req.originalUrl;
+  console.log(`[req] ${req.method} ${url}`);
   next();
 });
 
@@ -144,7 +149,7 @@ app.use('/api/players', players);
 app.use('/api/users', users);
 app.use('/api/mocks', mocks);
 app.use('/api/leaderboard', leaderboard);
-app.use('/api/admin', admin);
+app.use('/api/admin', adminFailureLimit, admin);
 app.use('/api/draft-order', draftOrder);
 app.use('/api/stats', stats);
 app.use('/api/actual-picks', actuals);
@@ -159,6 +164,7 @@ app.use('/api/analytics', analytics);
 app.use('/api/boards', boards);
 app.use('/api/prediction-mocks', predictionMocks);
 app.use('/api/offseasons', offseasons);
+app.use('/api/t', telemetry);
 
 // Catch-all 404 — log the path so Railway deploy logs show exactly what
 // route missed. Critical for debugging the "POST /api/team-mocks 404"

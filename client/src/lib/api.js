@@ -6,13 +6,12 @@ export const API_BASE = BASE;
 export const DISCORD_AUTH_URL = `${BASE}/api/auth/discord`;
 export const GOOGLE_AUTH_URL = `${BASE}/api/auth/google`;
 
-// Build a link-intent OAuth URL for an already-authenticated user. The
-// server reads `link=1&user=<uuid>` to know this is a link flow, not a new
-// sign-in, and attaches the resulting identity to the given user instead
-// of creating a new account.
-export function linkProviderUrl(provider, userId) {
-  const qs = new URLSearchParams({ link: '1', user: userId });
-  return `${BASE}/api/auth/${provider}?${qs.toString()}`;
+// Start linking another sign-in provider to the signed-in account. The
+// server checks who's signed in and returns the URL to send the browser to
+// (it carries a two-minute ticket for this account).
+export async function startProviderLink(provider) {
+  const { url } = await request(`/api/auth/${encodeURIComponent(provider)}/link-start`, { method: 'POST' });
+  return url;
 }
 
 // Routes an ESPN CDN image URL through our server-side proxy so html-to-image
@@ -83,40 +82,89 @@ export async function fetchImageAsDataUrl(url, maxSize = 128, { signal } = {}) {
   }
 }
 
-// Fallback access token for mobile browsers where cross-origin cookies are
-// blocked (Safari ITP, private browsing). Stored in localStorage and sent
-// as an Authorization: Bearer header. Desktop browsers still use cookies.
+// Tokens for browsers that block cross-origin cookies (Safari ITP, private
+// browsing). Desktop browsers use the server's HttpOnly cookies and never
+// need these.
+//   - The refresh token (7 days) is kept in localStorage so a phone stays
+//     signed in across visits. The server only accepts it at
+//     POST /api/auth/refresh, never as a credential for anything else.
+//   - The access token (15 minutes) lives in memory only and is sent as an
+//     Authorization: Bearer header. When it expires, the app trades the
+//     refresh token for a new one and retries the request once.
 const TOKEN_KEY = 'mds_token';
+let accessToken = null;
+let refreshing = null;
 
-export function setAccessToken(token) {
+export function setRefreshToken(token) {
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
   } catch {}
 }
 
-export function getAccessToken() {
+export function getRefreshToken() {
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
 }
 
-async function request(path, { method = 'GET', body, adminKey } = {}) {
-  const headers = {};
+export function setAccessToken(token) {
+  accessToken = token || null;
+}
+
+// Sign-out: forget both tokens on this device.
+export function clearTokens() {
+  accessToken = null;
+  setRefreshToken(null);
+}
+
+// Trade the stored refresh token for a fresh access token. Concurrent
+// callers share one request. Resolves true if a new access token was set.
+async function refreshAccess() {
+  const stored = getRefreshToken();
+  if (!stored) return false;
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const res = await fetch(`${BASE}/api/auth/refresh`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${stored}` },
+          credentials: 'include',
+        });
+        if (res.status === 401) { setRefreshToken(null); return false; }
+        if (!res.ok) return false;
+        const { access } = await res.json();
+        accessToken = access || null;
+        return !!access;
+      } catch {
+        return false;
+      } finally {
+        setTimeout(() => { refreshing = null; }, 0);
+      }
+    })();
+  }
+  return refreshing;
+}
+
+async function request(path, { method = 'GET', body, adminKey, headers: extra, retried = false } = {}) {
+  const headers = { ...(extra || {}) };
   // Only set Content-Type when there's a body to send. Sending it on GET
   // requests triggers a CORS preflight (application/json is not a "simple"
   // content type), which can interfere with cookie handling on mobile
   // browsers that have strict third-party cookie policies.
   if (body) headers['Content-Type'] = 'application/json';
   if (adminKey) headers['X-Admin-Key'] = adminKey;
-  // Send the stored access token as a Bearer header so authenticated
+  // Send the in-memory access token as a Bearer header so authenticated
   // requests work even when cross-origin cookies are blocked.
-  const token = getAccessToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers,
     credentials: 'include',
     body: body ? JSON.stringify(body) : undefined,
   });
+  // Expired or missing access token: refresh once and retry.
+  if (res.status === 401 && !retried && !path.startsWith('/api/auth/refresh') && getRefreshToken()) {
+    if (await refreshAccess()) return request(path, { method, body, adminKey, headers: extra, retried: true });
+  }
   if (!res.ok) {
     let err;
     try { err = await res.json(); } catch { err = { error: res.statusText }; }
@@ -153,6 +201,8 @@ export function invalidateCache(prefix) {
 export const api = {
   // Auth — cookie-based JWT session
   getMe: () => request('/api/auth/me'),
+  // Trade the one-time code from the sign-in callback for tokens.
+  exchangeSignInCode: (code) => request('/api/auth/exchange', { method: 'POST', body: { code } }),
   signOut: () => request('/api/auth/sign-out', { method: 'POST' }),
 
   // public — cached where safe
@@ -272,6 +322,12 @@ export const api = {
   shareOffseason: (id, summary) => request(`/api/offseasons/${id}/share`, { method: 'POST', body: { summary } }),
   unshareOffseason: (id) => request(`/api/offseasons/${id}/share`, { method: 'DELETE' }),
   getSharedOffseason: (slug) => request(`/api/offseasons/shared/${encodeURIComponent(slug)}`),
+  // Signed-out links: no account; the edit key (kept on this device) lets
+  // the maker update or take the link down.
+  shareOffseasonAnon: (summary, { slug, key } = {}) =>
+    request('/api/offseasons/shared', { method: 'POST', body: slug && key ? { summary, slug, key } : { summary } }),
+  unshareOffseasonAnon: (slug, key) =>
+    request(`/api/offseasons/shared/${encodeURIComponent(slug)}`, { method: 'DELETE', headers: { 'X-Share-Key': key } }),
   listPredictionMocks: () => request('/api/prediction-mocks'),
   savePredictionMock: (name, picks, draftOrder) =>
     request('/api/prediction-mocks', {

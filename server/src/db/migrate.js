@@ -481,6 +481,43 @@ CREATE TABLE IF NOT EXISTS offseason_shares (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+-- Signed-out sharing: a link made without an account has no save or user
+-- behind it. It holds the same fixed summary, and whoever made it can
+-- update or take it down with a secret edit key (only its hash is kept).
+ALTER TABLE offseason_shares ALTER COLUMN save_id DROP NOT NULL;
+ALTER TABLE offseason_shares ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE offseason_shares ADD COLUMN IF NOT EXISTS edit_key_hash VARCHAR(64);
+ALTER TABLE offseason_shares ADD COLUMN IF NOT EXISTS creator_ip_hash VARCHAR(64);
+CREATE INDEX IF NOT EXISTS idx_offseason_shares_anon_ip ON offseason_shares(creator_ip_hash, created_at) WHERE user_id IS NULL;
+-- One-time sign-in codes that have been used (so each works once).
+CREATE TABLE IF NOT EXISTS auth_codes_used (
+  jti VARCHAR(64) PRIMARY KEY,
+  used_at TIMESTAMPTZ DEFAULT NOW()
+);
+-- First-party usage counts: page views per day, path and referring site.
+-- No cookies, no user ids, no IP addresses.
+CREATE TABLE IF NOT EXISTS page_views (
+  day DATE NOT NULL,
+  path VARCHAR(120) NOT NULL,
+  referrer_host VARCHAR(120) NOT NULL DEFAULT '',
+  views INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, path, referrer_host)
+);
+-- Errors reported by the app in people's browsers, grouped by message and
+-- where it happened, with a count and the last time it was seen.
+CREATE TABLE IF NOT EXISTS client_errors (
+  id SERIAL PRIMARY KEY,
+  fingerprint VARCHAR(64) NOT NULL UNIQUE,
+  message VARCHAR(500) NOT NULL,
+  source VARCHAR(300),
+  stack TEXT,
+  path VARCHAR(120),
+  release VARCHAR(40),
+  count INTEGER NOT NULL DEFAULT 1,
+  first_seen TIMESTAMPTZ DEFAULT NOW(),
+  last_seen TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_client_errors_last_seen ON client_errors(last_seen DESC);
 `.replaceAll('__YEAR__', String(CURRENT_DRAFT_YEAR));
 
 // Split the migration SQL into individual statements and run them one at a

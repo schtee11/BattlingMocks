@@ -4,8 +4,15 @@ import rateLimit from 'express-rate-limit';
 import { pool } from '../db/pool.js';
 import {
   setAuthCookies,
+  setAccessCookie,
   clearAuthCookies,
   requireAuth,
+  signAccessToken,
+  signPurposeToken,
+  verifyTyped,
+  bearerToken,
+  TOKEN_TYPES,
+  REFRESH_COOKIE,
 } from '../middleware/requireAuth.js';
 
 const router = Router();
@@ -19,10 +26,76 @@ const oauthInitLimit = rateLimit({
   message: { error: 'too many sign-in attempts, please wait a minute' },
 });
 
-// In-memory CSRF state store. Fine for single-instance server.
-// Entries older than 10 minutes are swept on each callback.
-// Value shape: { provider, createdAt, intent?: 'link', linkingUserId?: string }
-const stateStore = new Map();
+// Limits on the token endpoints: trading a sign-in code, and refreshing.
+const exchangeLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too many sign-in attempts, please wait a minute' },
+});
+const refreshLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too many requests, please wait a minute' },
+});
+
+// OAuth CSRF state, with nothing kept in server memory, so sign-in works
+// across restarts and any number of server instances. The state is a signed,
+// 10-minute token naming the provider (and, for a link, the user), plus a
+// random nonce. The same nonce goes in a short-lived HttpOnly cookie on the
+// browser that started sign-in; the callback only completes if both match,
+// so a sign-in started in one browser can't be finished in another.
+const OAUTH_NONCE_COOKIE = 'mds_oauth';
+const OAUTH_STATE_TTL_S = 10 * 60;
+
+function oauthNonceCookieOpts() {
+  const isProd = process.env.NODE_ENV === 'production';
+  // Lax: the provider sends the browser back with a top-level GET, which
+  // carries Lax cookies.
+  return { httpOnly: true, secure: isProd, sameSite: 'lax', path: '/api/auth', maxAge: OAUTH_STATE_TTL_S * 1000 };
+}
+
+function issueOAuthState(res, { provider, linkingUserId = null }) {
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const payload = { p: provider, n: nonce };
+  if (linkingUserId) {
+    payload.i = 'link';
+    payload.u = linkingUserId;
+  }
+  res.cookie(OAUTH_NONCE_COOKIE, nonce, oauthNonceCookieOpts());
+  return signPurposeToken(payload, TOKEN_TYPES.oauthState, OAUTH_STATE_TTL_S);
+}
+
+// Returns { provider, intent, linkingUserId } or null.
+function checkOAuthState(req, res, state, providerKey) {
+  const cookieNonce = req.cookies?.[OAUTH_NONCE_COOKIE];
+  res.clearCookie(OAUTH_NONCE_COOKIE, { path: '/api/auth' });
+  if (typeof state !== 'string' || !state) return null;
+  const payload = verifyTyped(state, TOKEN_TYPES.oauthState);
+  if (!payload || payload.p !== providerKey || typeof payload.n !== 'string') return null;
+  if (typeof cookieNonce !== 'string' || cookieNonce.length !== payload.n.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(cookieNonce), Buffer.from(payload.n))) return null;
+  return { provider: payload.p, intent: payload.i || null, linkingUserId: payload.u || null };
+}
+
+// One-time sign-in code. The callback used to put the long-lived refresh
+// token in the URL; now it puts this 60-second code there instead, and the
+// app trades it for tokens with a POST (bodies aren't logged or kept in
+// history). Each code works once: its id is recorded on first use.
+const EXCHANGE_TTL_S = 60;
+
+function issueExchangeCode(userId) {
+  return signPurposeToken({ sub: userId, jti: crypto.randomBytes(16).toString('hex') }, TOKEN_TYPES.exchange, EXCHANGE_TTL_S);
+}
+
+// Absolute URL of this API, as the browser reached it.
+function apiOrigin(req) {
+  const proto = req.get('x-forwarded-proto') || req.protocol;
+  return `${proto}://${req.get('host')}`;
+}
 
 // Per-provider OAuth config. Adding a new provider means adding an entry here
 // plus the matching *_CLIENT_ID / *_CLIENT_SECRET env vars — no new routes.
@@ -102,15 +175,13 @@ function redirectToFrontend(res, pathWithHash) {
   res.redirect(`${frontendUrl()}${pathWithHash}`);
 }
 
-// Kick off the OAuth flow for any configured provider. Supports two modes:
+// Kick off the OAuth flow for any configured provider. Two modes:
 //   - Normal sign-in: GET /api/auth/:provider
-//   - Link intent:    GET /api/auth/:provider?link=1&user=<uuid>
-// Link intent attaches the resulting identity to an existing user instead of
-// creating a new one. The user id is stashed in the state token so the
-// callback knows who to link to. Security note: this trusts the client's
-// assertion of user id (same threat model as the rest of the app's
-// localStorage-based session). If the session model is upgraded later, this
-// should be replaced with a server-validated session.
+//   - Link:           GET /api/auth/:provider?link_token=<ticket>
+// A link attaches the resulting identity to an existing user instead of
+// creating a new one. The ticket comes from POST /:provider/link-start,
+// which requires the user to be signed in, so the user being linked is the
+// one who asked; a bare user id in the URL is no longer accepted.
 router.get('/:provider', oauthInitLimit, async (req, res, next) => {
   const providerKey = req.params.provider;
   if (!PROVIDERS[providerKey]) return next();
@@ -120,16 +191,14 @@ router.get('/:provider', oauthInitLimit, async (req, res, next) => {
     return redirectToFrontend(res, '/auth/callback#error=not_configured');
   }
 
-  // Link-intent validation: the target user must exist.
-  const isLink = req.query.link === '1';
   let linkingUserId = null;
-  if (isLink) {
-    const rawUser = typeof req.query.user === 'string' ? req.query.user : null;
-    if (!rawUser) {
+  if (req.query.link_token !== undefined || req.query.link !== undefined) {
+    const ticket = typeof req.query.link_token === 'string' ? verifyTyped(req.query.link_token, TOKEN_TYPES.link) : null;
+    if (!ticket?.sub || ticket.p !== providerKey) {
       return redirectToFrontend(res, '/auth/callback#error=link_user_missing');
     }
     try {
-      const { rows } = await pool.query('SELECT id FROM users WHERE id = $1', [rawUser]);
+      const { rows } = await pool.query('SELECT id FROM users WHERE id = $1', [ticket.sub]);
       if (!rows.length) {
         return redirectToFrontend(res, '/auth/callback#error=link_user_missing');
       }
@@ -140,13 +209,7 @@ router.get('/:provider', oauthInitLimit, async (req, res, next) => {
     }
   }
 
-  const state = crypto.randomBytes(16).toString('hex');
-  const entry = { provider: providerKey, createdAt: Date.now() };
-  if (isLink) {
-    entry.intent = 'link';
-    entry.linkingUserId = linkingUserId;
-  }
-  stateStore.set(state, entry);
+  const state = issueOAuthState(res, { provider: providerKey, linkingUserId });
 
   const url = new URL(cfg.authUrl);
   url.searchParams.set('client_id', cfg.clientId);
@@ -158,6 +221,18 @@ router.get('/:provider', oauthInitLimit, async (req, res, next) => {
     url.searchParams.set(k, v);
   }
   res.redirect(url.toString());
+});
+
+// POST /api/auth/:provider/link-start — signed-in users only. Returns the
+// URL that starts linking this provider to the signed-in account, carrying a
+// two-minute ticket for that account.
+router.post('/:provider/link-start', oauthInitLimit, requireAuth, (req, res, next) => {
+  const providerKey = req.params.provider;
+  if (!PROVIDERS[providerKey]) return next();
+  if (!getProviderConfig(providerKey)) return res.status(400).json({ error: 'not_configured' });
+  const ticket = signPurposeToken({ sub: req.userId, p: providerKey }, TOKEN_TYPES.link, 120);
+  const qs = new URLSearchParams({ link_token: ticket });
+  res.json({ url: `${apiOrigin(req)}/api/auth/${providerKey}?${qs.toString()}` });
 });
 
 // Handle the callback for any provider: exchange code → token → profile →
@@ -175,19 +250,13 @@ router.get('/:provider/callback', async (req, res, next) => {
     return redirectToFrontend(res, `/auth/callback#error=${encodeURIComponent(error)}`);
   }
 
-  // Validate state (CSRF) + sweep old entries. State is bound to the provider
-  // it was issued for, so a Discord-issued state can't be reused to complete
-  // a Google callback (or vice versa).
-  const now = Date.now();
-  for (const [k, v] of stateStore) {
-    if (now - v.createdAt > 600_000) stateStore.delete(k);
-  }
-  const entry = state ? stateStore.get(state) : null;
-  if (!code || !entry || entry.provider !== providerKey) {
-    if (state) stateStore.delete(state);
+  // Validate state (CSRF). State is bound to the provider it was issued for,
+  // so a Discord-issued state can't be reused to complete a Google callback
+  // (or vice versa), and to the browser that started sign-in.
+  const entry = checkOAuthState(req, res, state, providerKey);
+  if (!code || !entry) {
     return redirectToFrontend(res, '/auth/callback#error=invalid_state');
   }
-  stateStore.delete(state);
 
   try {
     // Exchange code → access_token
@@ -312,13 +381,12 @@ router.get('/:provider/callback', async (req, res, next) => {
     }
 
     // Set HttpOnly JWT cookies so the server can validate subsequent requests.
-    const { refresh } = setAuthCookies(res, user.id);
-    // The id + a long-lived token are passed in the hash so the frontend can
-    // store the token for mobile browsers where cross-origin cookies are
-    // blocked (Safari ITP, private browsing). The hash fragment is never sent
-    // to servers or logged by proxies. Desktop browsers that support cookies
-    // will use cookies; the token is a fallback sent as Authorization: Bearer.
-    return redirectToFrontend(res, `/auth/callback#id=${user.id}&token=${refresh}`);
+    setAuthCookies(res, user.id);
+    // For browsers that block cross-origin cookies (Safari ITP, private
+    // browsing) the app also needs a token of its own. Instead of putting a
+    // long-lived token in the URL, hand over a one-time, 60-second code that
+    // the app trades for tokens at POST /api/auth/exchange.
+    return redirectToFrontend(res, `/auth/callback#id=${user.id}&code=${issueExchangeCode(user.id)}`);
   } catch (e) {
     console.error(`[${providerKey} auth]`, e);
     return redirectToFrontend(res, '/auth/callback#error=auth_failed');
@@ -327,9 +395,8 @@ router.get('/:provider/callback', async (req, res, next) => {
 
 // ---------------------------------------------------------------------------
 // Identity management — list + unlink linked providers for a user. Used by
-// the Account Settings page. These endpoints trust the caller's assertion
-// of user id (same session model as the rest of the app). When the session
-// model is hardened, add auth middleware here.
+// the Account Settings page. Both require sign-in and only act on the
+// signed-in user's own account.
 // ---------------------------------------------------------------------------
 
 // List all linked providers for a user (authenticated, owner only).
@@ -419,6 +486,52 @@ router.get('/me', requireAuth, async (req, res) => {
     console.error('[auth/me]', e);
     res.status(500).json({ error: 'server error' });
   }
+});
+
+// POST /api/auth/exchange { code } — trade the one-time sign-in code for
+// tokens. Sets the cookies again (for browsers that keep them) and returns
+// a short-lived access token plus the refresh token, which the app keeps for
+// browsers that block cross-origin cookies.
+router.post('/exchange', exchangeLimit, async (req, res) => {
+  const code = typeof req.body?.code === 'string' ? req.body.code : null;
+  const payload = code ? verifyTyped(code, TOKEN_TYPES.exchange) : null;
+  if (!payload?.sub || typeof payload.jti !== 'string') {
+    return res.status(400).json({ error: 'invalid_code' });
+  }
+  try {
+    const { rowCount } = await pool.query(
+      'INSERT INTO auth_codes_used (jti) VALUES ($1) ON CONFLICT (jti) DO NOTHING',
+      [payload.jti]
+    );
+    if (!rowCount) return res.status(400).json({ error: 'invalid_code' });
+    // Codes live 60 seconds, so day-old records are safe to drop.
+    if (Math.random() < 0.05) {
+      pool.query("DELETE FROM auth_codes_used WHERE used_at < NOW() - INTERVAL '1 day'").catch(() => {});
+    }
+    const { rows } = await pool.query('SELECT id FROM users WHERE id = $1', [payload.sub]);
+    if (!rows.length) return res.status(400).json({ error: 'invalid_code' });
+    const { access, refresh } = setAuthCookies(res, payload.sub);
+    res.json({ id: payload.sub, access, refresh });
+  } catch (e) {
+    console.error('[auth/exchange]', e);
+    res.status(500).json({ error: 'server error' });
+  }
+});
+
+// POST /api/auth/refresh — trade a refresh token (Bearer header, or the
+// refresh cookie) for a fresh 15-minute access token. This is the only place
+// a refresh token is accepted.
+router.post('/refresh', refreshLimit, (req, res) => {
+  const candidates = [bearerToken(req), req.cookies?.[REFRESH_COOKIE]].filter(Boolean);
+  for (const token of candidates) {
+    const payload = verifyTyped(token, TOKEN_TYPES.refresh);
+    if (payload?.sub) {
+      const access = signAccessToken(payload.sub);
+      setAccessCookie(res, access);
+      return res.json({ access });
+    }
+  }
+  return res.status(401).json({ error: 'authentication required' });
 });
 
 // POST /api/auth/sign-out — clear auth cookies.

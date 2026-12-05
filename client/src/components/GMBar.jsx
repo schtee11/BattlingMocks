@@ -8,28 +8,49 @@ import { UndoButton } from './UndoButton.jsx';
 // (and where it goes), the top needs (each opens the free-agent drawer at
 // that position), the last move with its effect and Undo, and save status.
 
-function useCountUp(value, ms = 600) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
+// Counts the cap figure from what's on screen to the new value. Each count
+// starts from the number currently shown (not the last one that finished),
+// so a change that lands mid-count can't jump back to a stale figure.
+// Loading, a switch of team or save, or any jump bigger than the whole cap
+// snaps straight to the new value instead of counting through it.
+function useCountUp(value, { ms = 600, snapOver = Infinity } = {}) {
+  const [shown, setShown] = useState(Number.isFinite(value) ? value : 0);
+  const shownRef = useRef(Number.isFinite(value) ? value : null);
   useEffect(() => {
+    // No figure yet (still loading): show nothing to count from, so the
+    // first real figure appears as is.
+    if (!Number.isFinite(value)) { shownRef.current = null; setShown(0); return undefined; }
+    const target = value;
+    const from = shownRef.current;
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (from == null || !Number.isFinite(from) || reduce || Math.abs(target - from) > snapOver) {
+      shownRef.current = target;
+      setShown(target);
+      return undefined;
+    }
+    if (from === target) return undefined;
     const start = performance.now();
-    const a = from.current;
     let raf;
     const step = (t) => {
       const k = Math.min(1, (t - start) / ms);
-      const v = a + (value - a) * (1 - (1 - k) ** 3);
+      const v = k >= 1 ? target : from + (target - from) * (1 - (1 - k) ** 3);
+      shownRef.current = v;
       setShown(v);
-      if (k < 1) raf = requestAnimationFrame(step); else from.current = value;
+      if (k < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [value, ms]);
+  }, [value, ms, snapOver]);
   return shown;
 }
 
 export function GMBar({ off, cap, classCost, needs = [], onNeed }) {
   const totals = off?.result?.totals;
-  const space = useCountUp(totals?.capSpace ?? 0);
+  // Snap on any change larger than the cap itself: that's data loading or a
+  // different save, not a move.
+  const space = useCountUp(totals?.capSpace ?? null, { snapOver: cap?.cap_limit || Infinity });
+  // Hooks stay above the early return so their order never changes.
+  const [noted, setNoted] = useState(() => { try { return !!localStorage.getItem('gmdesk_guest_note'); } catch { return true; } });
   if (!totals || !cap) return null;
   const ledger = off.result?.ledger || [];
   const lastIndex = ledger.map((l, i) => (l.error ? -1 : i)).filter((i) => i >= 0).pop();
@@ -40,7 +61,6 @@ export function GMBar({ off, cap, classCost, needs = [], onNeed }) {
   const top = needs.filter((n) => !n.dismissed).slice(0, 3);
   const saved = off.status === 'saving' ? 'Saving' : off.status === 'error' ? 'Not saved' : off.active ? (off.signedIn ? 'Saved' : 'Saved on this device') : null;
   // Signed out: the first move gets a one-time note on where the work lives.
-  const [noted, setNoted] = useState(() => { try { return !!localStorage.getItem('gmdesk_guest_note'); } catch { return true; } });
   const showNote = !off.signedIn && off.moves.length > 0 && !noted;
   const dismiss = () => { setNoted(true); try { localStorage.setItem('gmdesk_guest_note', '1'); } catch { /* ignore */ } };
 
@@ -49,8 +69,10 @@ export function GMBar({ off, cap, classCost, needs = [], onNeed }) {
     <div className="sticky top-[var(--nav-h)] z-30 max-w-[1680px] mx-auto px-4 sm:px-6 mt-3">
       <div className="bg-panel border border-border-subtle rounded-lg px-3 sm:px-4 py-2 flex flex-wrap items-center gap-x-5 gap-y-2 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.45)]">
         <div className="flex items-baseline gap-2 shrink-0">
-          <span className="text-[12px] text-text-muted">{over ? 'Over the cap' : 'Cap space'}</span>
-          <span className={`figure text-[22px] sm:text-[24px] leading-none tabular ${over ? 'text-bad' : 'text-good'}`}>{money(Math.abs(space))}</span>
+          {/* Label and color follow the figure on screen, so a count that
+              crosses zero never reads as "over the cap" with a positive number. */}
+          <span className="text-[12px] text-text-muted">{space < 0 ? 'Over the cap' : 'Cap space'}</span>
+          <span className={`figure text-[22px] sm:text-[24px] leading-none tabular ${space < 0 ? 'text-bad' : 'text-good'}`}>{money(Math.abs(space))}</span>
         </div>
         <div className="flex-1 min-w-[120px] grid gap-1">
           <div className="h-2 rounded-full bg-bg-elevated overflow-hidden flex" role="img"

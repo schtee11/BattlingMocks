@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { api, setAccessToken } from '../lib/api.js';
+import { api, setAccessToken, setRefreshToken } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { prettyName } from '../lib/displayName.js';
 import { Card } from '../components/ui/Card.jsx';
@@ -35,7 +35,7 @@ const ERRORS = {
   },
   already_linked_other: {
     title: 'Already linked elsewhere',
-    body: 'This account is already linked to a different Battling Mocks user. Sign in as that user to manage it, or unlink it there first.',
+    body: 'This account is already linked to a different GM Desk user. Sign in as that user to manage it, or unlink it there first.',
     backTo: '/settings',
   },
 };
@@ -55,13 +55,12 @@ export default function AuthCallback() {
     const params = new URLSearchParams(hash);
     const err = params.get('error');
     const id = params.get('id');
-    const token = params.get('token');
+    const code = params.get('code');
     const linked = params.get('linked');
     const provider = params.get('provider');
 
-    // Store the access token so it can be sent as a Bearer header on mobile
-    // browsers where cross-origin cookies are blocked.
-    if (token) setAccessToken(token);
+    // Take the one-time code out of the address bar and history right away.
+    window.history.replaceState(null, '', '/auth/callback');
 
     if (err) {
       setError(ERRORS[err] || { title: 'Sign-in error', body: err });
@@ -93,6 +92,21 @@ export default function AuthCallback() {
 
     (async () => {
       try {
+        // Trade the one-time code for tokens, kept for browsers that block
+        // cross-origin cookies (the server has also set its cookies).
+        if (code) {
+          try {
+            const t = await api.exchangeSignInCode(code);
+            setAccessToken(t.access);
+            setRefreshToken(t.refresh);
+          } catch {
+            // The code expired or was used already. If the server's cookies
+            // took, the session works anyway; otherwise ask to sign in again.
+            try { await api.getMe(); } catch {
+              throw new Error('The sign-in link expired. Please sign in again.');
+            }
+          }
+        }
         const u = await api.getUser(id);
         setUser(u);
         toast.success(`Welcome, ${prettyName(u.display_name)}`);

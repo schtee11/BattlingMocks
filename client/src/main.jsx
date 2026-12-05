@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import './index.css';
+import { installErrorReporting } from './lib/telemetry.js';
+
+// Send uncaught browser errors to GM Desk's own server (lib/telemetry.js).
+installErrorReporting();
 
 // Safety net for Vite code-split stale-hash errors. After a deploy the old
 // tab references hashed JS filenames that no longer exist on the CDN —
